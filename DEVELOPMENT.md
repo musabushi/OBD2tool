@@ -113,6 +113,44 @@ Conclusion: the 32-bit host path works and all three drivers load and expose the
 surface. No adapter was physically attached at test time. This is a driver test, not a vehicle
 test, and no protocol or PID claim follows from it.
 
+### Adapter hardware status (2026-12-07)
+
+The MongoosePro JLR adapter was then attached. Windows detects it:
+
+```
+Device    USB\VID_18E1&PID_0104\AOLHE0000003666A
+Friendly  MongoosePro JLR J2534 Interface
+Status    Error / CM_PROB_DRIVER_FAILED_LOAD (code 39)
+Service   dtmonpro
+System    The driver \Driver\dtmonpro failed to load. Status: 0xC000026C
+```
+
+The kernel function driver never starts, so `PassThruOpen` keeps returning
+`8 ERR_DEVICE_NOT_CONNECTED` even though the hardware is present.
+
+Evidence about the installed driver package:
+
+| Property | Value |
+| --- | --- |
+| INF | `oem82.inf`, `DriverVer=09/26/2012,1.1.0.0` |
+| Binary | `C:\Windows\System32\drivers\dtmonpro.sys`, 33 048 bytes, PE machine `0x8664` (x64) |
+| Signature | Authenticode valid, but the signer certificate expired 2015-09-18 |
+| Framework | KMDF 1.9 (`WdfCoInstaller01009.dll` is shipped with the package) |
+| Driver store | only one Drew package is staged, so no newer version is available locally |
+
+This is a 2012-era driver on Windows 11 build 26300. The architecture is correct and the file is
+intact, which rules out the two easy explanations; what remains is an incompatible or blocked
+driver load. `AudiAI.Bridge32` cannot work around it — the J2534 DLL talks to the adapter through
+`dtmonpro.sys`, and no user-mode code can replace that.
+
+Required fix: install a current Drew Technologies driver for the MongoosePro JLR (the version
+bundled with current JLR SDD/Pathfinder software, or from Drew's support channel). After the
+device shows no problem in Device Manager, re-run `AudiAI.Bridge32 --probe` and expect
+`STATUS_NOERROR` instead of code 8.
+
+Installing a kernel driver is a deliberate, user-approved action; this tooling never does it
+silently. `pnputil /restart-device` also requires elevation and was not performed.
+
 ## Testing
 
 ```powershell

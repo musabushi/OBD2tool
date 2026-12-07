@@ -75,6 +75,11 @@ The bridge was published self-contained for `win-x86` and used to probe all thre
 time. This proves the 32-bit path works; it does **not** prove any vehicle communication.
 Details and the exact vendor messages are in `DEVELOPMENT.md`.
 
+When the MongoosePro JLR adapter was attached, Windows detected it but reported code 39
+(`CM_PROB_DRIVER_FAILED_LOAD`): the 2012-era `dtmonpro.sys` does not start on Windows 11. Until a
+current Drew Technologies driver is installed, the adapter cannot be used even though the J2534
+DLL loads correctly. See "Adapter hardware status" in `DEVELOPMENT.md`.
+
 Note that the installed Drew Technologies adapter is **MongoosePro JLR**, not the VAG variant.
 Whether it can communicate with an A3 8P is unverified and must not be claimed before it is
 tested on the car.
