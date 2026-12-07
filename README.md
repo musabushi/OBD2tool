@@ -66,7 +66,7 @@ Discovery is read-only and reports what it actually found. On this machine the 6
 | Drew Technologies - MongoosePro JLR | `monpj432.dll` 1.1.16.0 | x86 | Incompatible with this 64-bit process |
 | SPX Corporation - SPX-MVCI | `C:\SPX\spxvci32.dll` | x86 | Incompatible with this 64-bit process |
 | DENSO - TIS Techstream VIM | `ComTol32.dll` 13.0.12.0 | x86 | Incompatible with this 64-bit process |
-| VAS 6154 | - | - | Not connected (no PnP device) |
+| VAS 6154 | usbrndis6 (ACTIA I+ME) | USB/RNDIS | Connected: `USB\VID_103A&PID_6154\111111`, `192.168.13.240`, enhet på `192.168.13.69`. Inte en J2534-enhet — DoIP-kabel, kommunikation inte verifierad (fas 5). |
 
 "0 of 4 ready" is therefore the honest result: every installed J2534 driver is 32-bit and cannot
 be loaded into the 64-bit UI process. `AudiAI.Bridge32` is the x86 host for them.

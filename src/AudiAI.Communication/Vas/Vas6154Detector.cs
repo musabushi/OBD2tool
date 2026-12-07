@@ -19,6 +19,16 @@ public sealed class Vas6154Detector
         "SPX MVCI"
     ];
 
+    /// <summary>
+    /// The VAS 6154A that was tested enumerates as a USB RNDIS network adapter, whose display name
+    /// happened to contain "VAS6154". Matching the hardware id as well keeps detection working when
+    /// the display name is localised, renamed or shown as a generic "USB-enhet".
+    /// </summary>
+    private static readonly string[] DeviceIdMarkers =
+    [
+        @"VID_103A&PID_6154"
+    ];
+
     private readonly IPnpDeviceEnumerator _enumerator;
 
     public Vas6154Detector(IPnpDeviceEnumerator enumerator) => _enumerator = enumerator;
@@ -29,7 +39,8 @@ public sealed class Vas6154Detector
 
         foreach (var device in _enumerator.GetDevices())
         {
-            if (NameMarkers.Any(marker => device.Name.Contains(marker, StringComparison.OrdinalIgnoreCase)))
+            if (NameMarkers.Any(marker => device.Name.Contains(marker, StringComparison.OrdinalIgnoreCase)) ||
+                DeviceIdMarkers.Any(marker => device.DeviceId.Contains(marker, StringComparison.OrdinalIgnoreCase)))
             {
                 match = device;
                 break;

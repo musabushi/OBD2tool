@@ -253,8 +253,26 @@ adapter speaks the protocol an A3 8P needs, or that any ECU answers. `PassThruCo
 called against the car, and the device is the JLR variant. The next test is a connect attempt with
 the ignition on and the engine off, from the native backend that is still to be implemented.
 
-## Bridge protocol (Phase 3, step 2)
+### VAS 6154 (2026-12-08)
 
+A VAS 6154A was connected by USB. It enumerates as a USB RNDIS network adapter, not as a J2534 device:
+
+```
+Device    USB\VID_103A&PID_6154\111111
+Friendly  VAS6154 (USB)
+Class     Net
+Service   usbrndis6
+Driver    ACTIA I+ME GmbH, oem77.inf, 1.0.0.0 (2005-07-24)
+Problem   0
+IP        192.168.13.240/24
+Device på nätet: 192.168.13.69 svarar på ping, tcp/13400 (DoIP) lyssnar inte
+```
+
+Volkswagens egna PDU API finns installerat (`C:\Program Files\VW_PDUAPI_OE`, `C:\Program Files (x86)\VCTool\PDU-APIs\...`, `C:\ProgramData\Volkswagen\VW_D_PDU_API_*` med `PDUAPI_VW.dll`, `PduProtocolLayer.J2534.exe` osv.), så det finns en leverantörsgodkänd väg till kabeln om fas 5 skulle vilja använda den. Den vägen är inte utvärderad av den här appen ännu.
+
+`Vas6154Detector` matchar nu också på hårdvaru-id `VID_103A&PID_6154` utöver visningsnamnet, så kabeln rapporteras som `DevicePresent` även om den visas som en generisk "USB-enhet". Kommunikation är inte påstådd — bara att enheten finns.
+
+## Bridge protocol (Phase 3, step 2)
 The 64-bit application and the 32-bit bridge talk over the child process's stdin/stdout:
 
 - one JSON object per line, UTF-8, no BOM;
@@ -317,7 +335,7 @@ vehicle.
 dotnet test tests\AudiAI.Tests\AudiAI.Tests.csproj -c Release
 ```
 
-59 tests, no hardware required. They cover:
+60 tests, no hardware required. They cover:
 
 - J2534 classification for missing drivers, wrong bitness, unknown architecture and ordering;
 - PE header reading, including managed assemblies and non-PE files;
