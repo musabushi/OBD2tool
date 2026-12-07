@@ -78,9 +78,13 @@ time. This proves the 32-bit path works; it does **not** prove any vehicle commu
 Details and the exact vendor messages are in `DEVELOPMENT.md`.
 
 When the MongoosePro JLR adapter was attached, Windows detected it but reported code 39
-(`CM_PROB_DRIVER_FAILED_LOAD`): the 2012-era `dtmonpro.sys` does not start on Windows 11. Until a
-current Drew Technologies driver is installed, the adapter cannot be used even though the J2534
-DLL loads correctly. See "Adapter hardware status" in `DEVELOPMENT.md`.
+(`CM_PROB_DRIVER_FAILED_LOAD`). The cause is not a missing or outdated driver: the current official
+download from Drew Technologies/OPUS IVS ships a byte-identical 2012 `dtmonpro.sys`, and the block
+is the **Windows Driver Policy** added by the 2026 security updates, which no longer trusts drivers
+signed only through the old cross-signing program (`sha1RSA`, 2013). Code Integrity event 3077
+names the driver and policy `{8F9CB695-5D48-48D6-A329-7202B44607E3}`. Memory integrity is not the
+blocker. Details, evidence and the two available remedies are in "Adapter hardware status" in
+`DEVELOPMENT.md`; `tools\WindowsDriverPolicy.ps1` reproduces the diagnosis.
 
 Note that the installed Drew Technologies adapter is **MongoosePro JLR**, not the VAG variant.
 Whether it can communicate with an A3 8P is unverified and must not be claimed before it is
@@ -101,6 +105,8 @@ src/
   AudiAI.Bridge32/       x86 helper host: driver probe and bridge protocol server
 tests/
   AudiAI.Tests/          xUnit tests for discovery, profiles, storage, view models and the bridge
+tools/
+  WindowsDriverPolicy.ps1  diagnoses (and optionally disables) the 2026 driver-signing policy
 ```
 
 ## What is simulated

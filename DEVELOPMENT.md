@@ -138,20 +138,63 @@ Evidence about the installed driver package:
 | Binary | `C:\Windows\System32\drivers\dtmonpro.sys`, 33 048 bytes, PE machine `0x8664` (x64) |
 | Signature | Authenticode valid, but the signer certificate expired 2015-09-18 |
 | Framework | KMDF 1.9 (`WdfCoInstaller01009.dll` is shipped with the package) |
-| Driver store | only one Drew package is staged, so no newer version is available locally |
+| Driver store | one Drew package (`oem82`); the current vendor download is byte-identical, so there is no newer driver anywhere |
 
-This is a 2012-era driver on Windows 11 build 26300. The architecture is correct and the file is
-intact, which rules out the two easy explanations; what remains is an incompatible or blocked
-driver load. `AudiAI.Bridge32` cannot work around it — the J2534 DLL talks to the adapter through
-`dtmonpro.sys`, and no user-mode code can replace that.
+The architecture is correct (`0x8664`) and the signature verifies under the kernel policy
+(`signtool verify /kp /c oem82.CAT dtmonpro.sys` → 0 errors), so neither bitness nor a corrupt
+file is the cause. The block is the **Windows Driver Policy**.
 
-Required fix: install a current Drew Technologies driver for the MongoosePro JLR (the version
-bundled with current JLR SDD/Pathfinder software, or from Drew's support channel). After the
-device shows no problem in Device Manager, re-run `AudiAI.Bridge32 --probe` and expect
-`STATUS_NOERROR` instead of code 8.
+Code Integrity, event 3077, names both the driver and the policy:
+
+```
+Requested Signing Level     4
+Validated Signing Level     1
+Status                      0xC0E90002
+PolicyName                  Microsoft Windows Cross Certificates for Code Integrity Exceptions Policy
+PolicyID                    8F9CB695-5D48-48D6-A329-7202B44607E3
+```
+
+That GUID is the enforcement half of the Windows Driver Policy introduced by the 2026 security
+updates (`{784C4414-…}` is its audit half, which logged the same driver as event 3076). Only
+WHCP-signed drivers and a Microsoft allow list are trusted in enforcement mode; drivers from the
+expired cross-signing program are not. `dtmonpro.sys` is `sha1RSA`, signed 2013 through
+VeriSign, which is exactly that category.
+
+Two findings that remove the obvious fixes:
+
+1. **There is no newer driver.** The current official download
+   (`J2534_MongoosePro_JLR_x64.zip` from OPUS IVS, the current Drew Technologies owner) contains a
+   `dtmonpro.sys` that is byte-identical to the installed one:
+   `C3A5B6DBDA2EB38CF4AA46C2C1660148F4FF0B7F51D96E1BCFE6875E29C12B4A`, 33 048 bytes, 2012-09-26.
+   Reinstalling or "updating" the vendor driver therefore cannot change anything.
+2. **Memory integrity is not the blocker here.** HVCI is enabled on this machine, but the event
+   that blocks the driver cites the Windows Driver Policy, not the vulnerable-driver blocklist.
+   Turning memory integrity off would not remove the block by itself.
+
+What can be done, in order of preference:
+
+- **Use a WHCP-signed interface.** Nothing on the machine has to be weakened, and it is the only
+  option that keeps working across updates. Check any candidate before buying:
+  `Get-AuthenticodeSignature .\driver.sys | Select Status, @{n='Alg';e={$_.SignerCertificate.SignatureAlgorithm.FriendlyName}}`
+  must show `sha256RSA` on a certificate issued after 2015.
+- **Disable the policy** with Microsoft's documented command from an elevated terminal:
+  `CiTool.exe --remove-policy "{8F9CB695-5D48-48D6-A329-7202B44607E3}"`, then restart.
+  `tools\WindowsDriverPolicy.ps1` collects the evidence above and, with `-Action Remove`, runs
+  exactly that command and nothing else. On some builds, including 26300, Windows answers
+  `0x80070005` even when elevated; the fallback (disable Secure Boot, delete the `.cip` from the
+  EFI partition, rename the copy under `CiPolicies\Reserved`) is unsupported and Windows may
+  re-apply the policy with a later update. The script deliberately does not perform it.
+- **Keep the policy and the old adapter.** Not possible: `AudiAI.Bridge32` cannot work around a
+  driver that never loads. The J2534 DLL reaches the adapter only through `dtmonpro.sys`, and no
+  user-mode code can replace it.
+
+Separately from all of this, the adapter is a **JLR** variant. Even with a loaded driver, whether
+it speaks the protocols an A3 8P needs is unverified and must not be claimed before it is tested
+on the car.
 
 Installing a kernel driver is a deliberate, user-approved action; this tooling never does it
-silently. `pnputil /restart-device` also requires elevation and was not performed.
+silently. `pnputil /restart-device` and `CiTool --remove-policy` both require elevation and were
+not performed.
 
 ## Bridge protocol (Phase 3, step 2)
 
