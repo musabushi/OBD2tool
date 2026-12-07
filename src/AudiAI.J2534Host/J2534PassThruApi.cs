@@ -25,14 +25,16 @@ public sealed class J2534PassThruApi : IPassThruApi
     [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
     private static extern IntPtr GetProcAddress(IntPtr hModule, string lpProcName);
 
+    // Per SAE J2534-1, DeviceId and ChannelId are PWORD (16-bit). Use ushort for the OUT
+    // parameters so the native callee's 2-byte write lands in a correctly sized slot.
     [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
-    private delegate int PassThruOpenDelegate(string name, out uint deviceId);
+    private delegate int PassThruOpenDelegate(string name, out ushort deviceId);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     private delegate int PassThruCloseDelegate(uint deviceId);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
-    private delegate int PassThruConnectDelegate(uint deviceId, string protocol, uint baud, out uint channelId);
+    private delegate int PassThruConnectDelegate(uint deviceId, string protocol, uint baud, out ushort channelId);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     private delegate int PassThruDisconnectDelegate(uint deviceId, uint channelId);

@@ -26,6 +26,10 @@ internal static class Program
             case "--j2534":
                 return await RunJ2534BridgeAsync().ConfigureAwait(false);
 
+            case "--probe" when args.Length >= 2:
+                var allowOpen = !args.Contains("--no-open", StringComparer.OrdinalIgnoreCase);
+                return J2534NativeProbe.Run(args[1], allowOpen);
+
             case "--bridge":
                 var simulate = args.Contains("--simulate", StringComparer.OrdinalIgnoreCase);
                 if (!simulate)
@@ -90,6 +94,7 @@ internal static class Program
         Console.Error.WriteLine("Användning:");
         Console.Error.WriteLine("  AudiAI.J2534Host --selftest");
         Console.Error.WriteLine("  AudiAI.J2534Host --j2534");
+        Console.Error.WriteLine("  AudiAI.J2534Host --probe <j2534-dll> [--no-open]");
         Console.Error.WriteLine("  AudiAI.J2534Host --bridge --simulate");
     }
 }
