@@ -86,6 +86,10 @@ names the driver and policy `{8F9CB695-5D48-48D6-A329-7202B44607E3}`. Memory int
 blocker. Details, evidence and the two available remedies are in "Adapter hardware status" in
 `DEVELOPMENT.md`; `tools\WindowsDriverPolicy.ps1` reproduces the diagnosis.
 
+The documented `CiTool --remove-policy` call is refused with `0x80070005` on this build, so the
+enforcement policy was removed manually on 2026-12-07 (with backups) and awaits a restart. Whether
+that makes the adapter usable is still unverified; see "Manual policy removal" in `DEVELOPMENT.md`.
+
 Note that the installed Drew Technologies adapter is **MongoosePro JLR**, not the VAG variant.
 Whether it can communicate with an A3 8P is unverified and must not be claimed before it is
 tested on the car.

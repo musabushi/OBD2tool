@@ -196,6 +196,47 @@ Installing a kernel driver is a deliberate, user-approved action; this tooling n
 silently. `pnputil /restart-device` and `CiTool --remove-policy` both require elevation and were
 not performed.
 
+### Manual policy removal, 2026-12-07
+
+`CiTool.exe --remove-policy "{8F9CB695-…}"` was run from an elevated terminal and was refused with
+`0x80070005`, which matches other reports for this build (26300). Because the policy is
+`IsSystemPolicy: true`, Microsoft documents this as expected rather than as a bug to work around.
+
+The owner decided to take the unsupported route anyway. Preflight first:
+
+| Check | Result |
+| --- | --- |
+| Secure Boot | already **off** (`UEFISecureBootEnabled = 0`) |
+| BitLocker on `C:` | **Fully decrypted**, protection off — no recovery key at risk |
+| ESP copy | `\EFI\Microsoft\Boot\CiPolicies\Active\{8F9CB695-…}.CIP` |
+| Windows copy | `…\CodeIntegrity\CiPolicies\Reserved\{8F9CB695-…}.cip` |
+
+Both files were byte-identical (SHA-256 `209DB379926121029A566F71C1B2EED1B2C7611AC7CC32A6F26752E89F9A2CE4`,
+196 494 bytes) and were copied to `artifacts\driverpolicy-backup\` before anything changed.
+
+Then:
+
+1. the enforcement copy on the EFI system partition was deleted;
+2. the copy under `CiPolicies\Reserved` was renamed to `.cip.disabled`. The first attempt failed
+   with access denied: `TrustedInstaller` owns the file and grants Administrators only
+   `ReadAndExecute`. `takeown /f … /a` followed by `icacls … /grant *S-1-5-32-544:(F)` allowed the
+   rename.
+
+Outcome: the policy is no longer on disk anywhere Windows loads it from, and the machine has to
+restart before the change takes effect. This is unsupported, weakens a system-wide protection
+(every legacy cross-signed driver becomes loadable again), and Windows may re-apply the policy with
+a later update. To undo it, copy the two `.cip` files back and restart.
+
+The claim that the adapter then works is **not** established. After the restart the checks are:
+
+```powershell
+Get-PnpDevice -InstanceId 'USB\VID_18E1&PID_0104*' | Select-Object Status, Problem
+& artifacts\bridge32\AudiAI.Bridge32.exe --probe "C:\Program Files\Drew Technologies, Inc\J2534\MongoosePro JLR\monpj432.dll"
+```
+
+The device has to leave code 39 and the probe has to answer `STATUS_NOERROR` instead of
+`8 ERR_DEVICE_NOT_CONNECTED`. Anything less means the policy was not the only obstacle.
+
 ## Bridge protocol (Phase 3, step 2)
 
 The 64-bit application and the 32-bit bridge talk over the child process's stdin/stdout:
