@@ -7,14 +7,14 @@ Technical notes for AUDI AI DIAGNOSTIC. Read `README.md` first for the product-l
 ```
 AudiAI.App (WPF, net10.0-windows10.0.19041.0)
    |  references everything, owns DI, theming, view models
-   +--> AudiAI.Communication (net10.0-windows)  read-only discovery
+   +--> AudiAI.Communication (net10.0-windows)  discovery + bridge protocol/client
    +--> AudiAI.Vehicle       (net10.0)          profiles and sensor definitions
    +--> AudiAI.AI            (net10.0)          provider settings + placeholder
    +--> AudiAI.Storage       (net10.0)          EF Core / SQLite
    +--> AudiAI.Reporting     (net10.0)          report contract placeholder
-   +--> AudiAI.Core          (net10.0)          models + interfaces, no dependencies
+   +--> AudiAI.Core          (net10.0)          models, interfaces, bridge wire format
 
-AudiAI.Bridge32 (x86 console host) --> AudiAI.Core only
+AudiAI.Bridge32 (x86 console host) --> AudiAI.Communication, AudiAI.Core
 ```
 
 Rules:
@@ -22,7 +22,9 @@ Rules:
 - `AudiAI.Core` has no project or package references. Everything may depend on it.
 - No library references WPF or the application layer.
 - Hardware communication never lives in the UI project.
-- `AudiAI.Communication` owns registry, PE-header and WMI access.
+- `AudiAI.Communication` owns registry, PE-header, WMI and bridge-process access.
+- `AudiAI.Bridge32` is the only project that runs as a 32-bit process. It contains no protocol
+  logic of its own: it hosts `BridgeServer` from `AudiAI.Communication`.
 
 ## Decisions
 
@@ -151,13 +153,71 @@ device shows no problem in Device Manager, re-run `AudiAI.Bridge32 --probe` and 
 Installing a kernel driver is a deliberate, user-approved action; this tooling never does it
 silently. `pnputil /restart-device` also requires elevation and was not performed.
 
+## Bridge protocol (Phase 3, step 2)
+
+The 64-bit application and the 32-bit bridge talk over the child process's stdin/stdout:
+
+- one JSON object per line, UTF-8, no BOM;
+- one response line per request line, in order, echoing the request `id`;
+- stdout carries only protocol lines; diagnostics go to stderr;
+- `v` is the protocol version. Version 1 is the only version this build speaks, and both sides
+  reject anything else instead of guessing.
+
+Request and response shapes:
+
+```json
+{"v":1,"id":2,"method":"open","params":{}}
+{"v":1,"id":2,"ok":true,"result":{"deviceId":1}}
+{"v":1,"id":3,"ok":false,"error":{"code":"PassThruError","message":"ERR_DEVICE_NOT_CONNECTED","j2534Status":8}}
+```
+
+| Method | Params | Result | Purpose |
+| --- | --- | --- | --- |
+| `ping` | none | `pong`, `protocol`, `backend` | Health check and backend name |
+| `open` | optional `deviceName` | `deviceId` | `PassThruOpen` |
+| `close` | `deviceId` | `closed` | `PassThruClose` |
+| `connect` | `deviceId`, `protocol`, `baud` | `channelId` | `PassThruConnect` |
+| `disconnect` | `deviceId`, `channelId` | `disconnected` | `PassThruDisconnect` |
+
+Safety properties enforced by code and tests:
+
+- there is no method that writes a message, starts a filter, issues an IOCTL or clears codes;
+- any unknown method (including names that look like vehicle writes) is rejected with
+  `UnknownMethod`;
+- malformed JSON produces `InvalidRequest` and the loop keeps running;
+- driver failures keep their documented J2534 status (`PassThruError` + `j2534Status`), so
+  `8` still means "no adapter" rather than a generic failure.
+
+`BridgeClient` (in `AudiAI.Communication`) starts the process, serialises concurrent requests,
+matches response ids, enforces a timeout (10 s by default) and owns the process: closing stdin
+ends the loop, and a wedged process is killed on dispose.
+
+`SimulatedPassThru` is the in-memory backend used by the tests and by
+`AudiAI.Bridge32 --bridge --simulate`. It follows the same state machine: an open device is
+required before `connect`, the protocol must be `iso15765` or `iso9141`, the baud rate must be
+250 000 or 500 000, and every failure uses the documented status code.
+
+```powershell
+dotnet publish src\AudiAI.Bridge32 -c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts\bridge32
+
+# Interactive: type one JSON request per line, Ctrl+Z then Enter to end the stream.
+& artifacts\bridge32\AudiAI.Bridge32.exe --bridge --simulate
+
+# Or pipe a request file through it.
+Get-Content requests.jsonl | & artifacts\bridge32\AudiAI.Bridge32.exe --bridge --simulate
+```
+
+The native backend (`--bridge` without `--simulate`) is deliberately not implemented yet: it
+returns exit code 3 and writes an explanation to stderr rather than pretending to talk to a
+vehicle.
+
 ## Testing
 
 ```powershell
 dotnet test tests\AudiAI.Tests\AudiAI.Tests.csproj -c Release
 ```
 
-38 tests, no hardware required. They cover:
+59 tests, no hardware required. They cover:
 
 - J2534 classification for missing drivers, wrong bitness, unknown architecture and ordering;
 - PE header reading, including managed assemblies and non-PE files;
@@ -166,10 +226,16 @@ dotnet test tests\AudiAI.Tests\AudiAI.Tests.csproj -c Release
 - vehicle profile validity, absence of invented support and VIN, PID honesty, decoding maths;
 - SQLite migrations and persistence of a session with DTC and measurement;
 - view model behaviour, including "never report Connected";
-- placeholder services refusing to fabricate output.
+- placeholder services refusing to fabricate output;
+- the bridge protocol: ping/open/connect/disconnect, wrong version, malformed JSON, missing
+  parameters, unknown methods, J2534 error mapping and the rule that no write method exists;
+- the client: framing over a real stream pair, concurrency, id matching, response version
+  validation, timeout and closed-connection handling;
+- an opt-in real-process test: set `AUDIAI_BRIDGE32_EXE` to the published bridge and the client
+  starts it, completes the open/connect/disconnect/close round trip and shuts it down.
 
-Tests use fakes for the registry, filesystem, PE probe and PnP enumerator. They never touch real
-hardware and never load a vendor DLL.
+Tests use fakes for the registry, filesystem, PE probe and PnP enumerator, and a real in-memory
+pipe for the bridge. They never touch real hardware and never load a vendor DLL.
 
 ## Adding a vehicle profile
 
@@ -196,7 +262,7 @@ retention. Unhandled dispatcher exceptions are logged as Fatal and shown to the 
 | --- | --- | --- |
 | 1 (done) | Solution, dashboard, vehicle profile, discovery | Release build 0 warnings, all tests green, app launches |
 | 2 | Interface status details, persisted interface history | Discovery still cannot claim `Connected` |
-| 3 | 32-bit bridge, `PassThruOpen`/`Connect`, timeouts | Works against a simulator, no real vehicle required yet |
+| 3 | 32-bit bridge protocol (done), native J2534 backend, UI connect button, timeouts | Works against the simulator, then against an attached adapter with ignition on and engine off |
 | 4 | OBD-II read-only: VIN, ECU id, DTCs, PIDs, live data | Verified on the actual A3 8P |
 | 5 | VAG-specific functions after protocol verification | Documented, authorised API only |
 | 6 | Live charts | Data source verified in Phase 4 |

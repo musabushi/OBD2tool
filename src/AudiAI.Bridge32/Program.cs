@@ -1,41 +1,80 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using AudiAI.Communication.Bridge;
 
 namespace AudiAI.Bridge32;
 
 /// <summary>
-/// 32-bit helper process for J2534 drivers. Phase 1 proves the host is 32-bit; the probe mode
-/// verifies an installed vendor driver without sending anything to a vehicle. The full
-/// load-connect-read protocol is implemented in Phase 3.
+/// 32-bit helper process for J2534 drivers. It hosts the line protocol used by the 64-bit
+/// application and can verify an installed vendor driver without sending anything to a vehicle.
 /// </summary>
 internal static class Program
 {
-    private static int Main(string[] args)
+    private const int NativeBackendNotImplemented = 3;
+
+    private static async Task<int> Main(string[] args)
     {
-        Console.OutputEncoding = Encoding.UTF8;
+        Console.InputEncoding = new UTF8Encoding(false);
+        Console.OutputEncoding = new UTF8Encoding(false);
 
-        if (args.Length >= 2 && args[0].Equals("--probe", StringComparison.OrdinalIgnoreCase))
+        if (args.Length == 0 || args.Contains("--selftest", StringComparer.OrdinalIgnoreCase))
         {
-            var allowOpen = !args.Contains("--no-open", StringComparer.OrdinalIgnoreCase);
-            return J2534NativeProbe.Run(args[1], allowOpen);
+            return SelfTest();
         }
 
-        if (args.Length > 0 && !args.Contains("--selftest", StringComparer.OrdinalIgnoreCase))
+        switch (args[0].ToLowerInvariant())
         {
-            Console.Error.WriteLine("Användning:");
-            Console.Error.WriteLine("  AudiAI.Bridge32 --selftest");
-            Console.Error.WriteLine("  AudiAI.Bridge32 --probe <j2534-dll> [--no-open]");
-            return 2;
-        }
+            case "--probe" when args.Length >= 2:
+                var allowOpen = !args.Contains("--no-open", StringComparer.OrdinalIgnoreCase);
+                return J2534NativeProbe.Run(args[1], allowOpen);
 
+            case "--bridge":
+                var simulate = args.Contains("--simulate", StringComparer.OrdinalIgnoreCase);
+                return await RunBridgeAsync(simulate).ConfigureAwait(false);
+
+            default:
+                Usage();
+                return 2;
+        }
+    }
+
+    private static int SelfTest()
+    {
         var is32Bit = RuntimeInformation.ProcessArchitecture == Architecture.X86;
 
         Console.WriteLine("AudiAI.Bridge32 selftest");
         Console.WriteLine($"  ProcessArchitecture : {RuntimeInformation.ProcessArchitecture}");
         Console.WriteLine($"  Is32BitProcess      : {is32Bit}");
         Console.WriteLine($"  Framework           : {RuntimeInformation.FrameworkDescription}");
-        Console.WriteLine("  J2534-anrop         : inga (använd --probe för att verifiera en drivrutin)");
+        Console.WriteLine("  J2534-anrop         : inga (använd --probe eller --bridge)");
 
         return is32Bit ? 0 : 1;
+    }
+
+    private static async Task<int> RunBridgeAsync(bool simulate)
+    {
+        if (!simulate)
+        {
+            Console.Error.WriteLine("Den inbyggda J2534-backenden är inte implementerad ännu (fas 3, steg 3).");
+            Console.Error.WriteLine("Kör med --bridge --simulate för att använda simulatorn.");
+            return NativeBackendNotImplemented;
+        }
+
+        var server = new BridgeServer(
+            new SimulatedPassThru(),
+            Console.In,
+            Console.Out,
+            message => Console.Error.WriteLine(message));
+
+        await server.RunAsync().ConfigureAwait(false);
+        return 0;
+    }
+
+    private static void Usage()
+    {
+        Console.Error.WriteLine("Användning:");
+        Console.Error.WriteLine("  AudiAI.Bridge32 --selftest");
+        Console.Error.WriteLine("  AudiAI.Bridge32 --probe <j2534-dll> [--no-open]");
+        Console.Error.WriteLine("  AudiAI.Bridge32 --bridge --simulate");
     }
 }

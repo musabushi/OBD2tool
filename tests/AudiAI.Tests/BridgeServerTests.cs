@@ -1,0 +1,181 @@
+using System.Text.Json;
+using AudiAI.Communication.Bridge;
+using AudiAI.Core.Bridge;
+using Xunit;
+
+namespace AudiAI.Tests;
+
+public sealed class BridgeServerTests
+{
+    private static BridgeResponse Handle(BridgeServer server, string json) => server.Handle(json);
+
+    private static string Json(int id, string method, object? parameters = null, int version = BridgeProtocol.Version) =>
+        JsonSerializer.Serialize(
+            new { v = version, id, method, @params = parameters },
+            BridgeJson.Options);
+
+    private static BridgeServer Server(SimulatedPassThru? api = null) =>
+        new(api ?? new SimulatedPassThru(), TextReader.Null, TextWriter.Null);
+
+    private static int DeviceId(BridgeResponse response) =>
+        response.Result!.Value.GetProperty("deviceId").GetInt32();
+
+    private static int ChannelId(BridgeResponse response) =>
+        response.Result!.Value.GetProperty("channelId").GetInt32();
+
+    [Fact]
+    public void Ping_ReportsProtocolVersionAndBackend()
+    {
+        var response = Handle(Server(), Json(1, "ping"));
+
+        Assert.True(response.Ok);
+        Assert.Equal(1, response.Id);
+        Assert.Equal(BridgeProtocol.Version, response.Result!.Value.GetProperty("protocol").GetInt32());
+        Assert.Equal("simulator", response.Result.Value.GetProperty("backend").GetString());
+    }
+
+    [Fact]
+    public void Open_ReturnsADeviceId()
+    {
+        var response = Handle(Server(), Json(2, "open", new { }));
+
+        Assert.True(response.Ok);
+        Assert.True(DeviceId(response) > 0);
+    }
+
+    [Fact]
+    public void Open_WithoutAnAttachedAdapter_ReturnsDeviceNotConnected()
+    {
+        var server = Server(new SimulatedPassThru(attached: false));
+
+        var response = Handle(server, Json(3, "open", new { }));
+
+        Assert.False(response.Ok);
+        Assert.Equal(BridgeErrorCodes.PassThruError, response.Error!.Code);
+        Assert.Equal(8, response.Error.J2534Status);
+        Assert.Contains("ERR_DEVICE_NOT_CONNECTED", response.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Connect_OnAnUnknownDevice_ReturnsInvalidDeviceId()
+    {
+        var response = Handle(Server(),
+            Json(4, "connect", new { deviceId = 99, protocol = "iso15765", baud = 500000 }));
+
+        Assert.False(response.Ok);
+        Assert.Equal(0x1A, response.Error!.J2534Status);
+    }
+
+    [Fact]
+    public void Connect_WithAnUnsupportedProtocol_ReturnsInvalidProtocolId()
+    {
+        var server = Server();
+        var open = DeviceId(Handle(server, Json(5, "open", new { })));
+
+        var response = Handle(server,
+            Json(6, "connect", new { deviceId = open, protocol = "kline", baud = 500000 }));
+
+        Assert.False(response.Ok);
+        Assert.Equal(0x03, response.Error!.J2534Status);
+    }
+
+    [Fact]
+    public void Connect_WithAnUnsupportedBaudRate_ReturnsInvalidBaudRate()
+    {
+        var server = Server();
+        var open = DeviceId(Handle(server, Json(7, "open", new { })));
+
+        var response = Handle(server,
+            Json(8, "connect", new { deviceId = open, protocol = "iso15765", baud = 115200 }));
+
+        Assert.False(response.Ok);
+        Assert.Equal(0x19, response.Error!.J2534Status);
+    }
+
+    [Fact]
+    public void ConnectAndDisconnect_ReturnAChannelAndRejectReuse()
+    {
+        var server = Server();
+        var open = DeviceId(Handle(server, Json(9, "open", new { })));
+
+        var connected = Handle(server,
+            Json(10, "connect", new { deviceId = open, protocol = "iso15765", baud = 500000 }));
+        Assert.True(connected.Ok);
+        var channel = ChannelId(connected);
+
+        var disconnected = Handle(server,
+            Json(11, "disconnect", new { deviceId = open, channelId = channel }));
+        Assert.True(disconnected.Ok);
+
+        var again = Handle(server,
+            Json(12, "disconnect", new { deviceId = open, channelId = channel }));
+        Assert.False(again.Ok);
+        Assert.Equal(0x02, again.Error!.J2534Status);
+    }
+
+    [Fact]
+    public void Close_OnAnUnknownDevice_ReturnsInvalidDeviceId()
+    {
+        var response = Handle(Server(), Json(13, "close", new { deviceId = 42 }));
+
+        Assert.False(response.Ok);
+        Assert.Equal(0x1A, response.Error!.J2534Status);
+    }
+
+    [Fact]
+    public void UnknownMethod_IsRejected()
+    {
+        var response = Handle(Server(), Json(14, "write", new { }));
+
+        Assert.False(response.Ok);
+        Assert.Equal(BridgeErrorCodes.UnknownMethod, response.Error!.Code);
+    }
+
+    [Fact]
+    public void UnsupportedProtocolVersion_IsRejected()
+    {
+        var response = Handle(Server(), Json(15, "ping", version: 2));
+
+        Assert.False(response.Ok);
+        Assert.Equal(BridgeErrorCodes.ProtocolVersion, response.Error!.Code);
+    }
+
+    [Fact]
+    public void MissingParameters_AreRejected()
+    {
+        var response = Handle(Server(), Json(16, "connect"));
+
+        Assert.False(response.Ok);
+        Assert.Equal(BridgeErrorCodes.InvalidRequest, response.Error!.Code);
+    }
+
+    [Fact]
+    public async Task MalformedJson_DoesNotStopTheLoop()
+    {
+        var output = new StringWriter();
+        var server = new BridgeServer(new SimulatedPassThru(), new StringReader("not json\n" + Json(17, "ping")), output);
+
+        await server.RunAsync();
+
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, lines.Length);
+
+        var first = JsonSerializer.Deserialize<BridgeResponse>(lines[0], BridgeJson.Options)!;
+        Assert.Equal(BridgeErrorCodes.InvalidRequest, first.Error!.Code);
+
+        var second = JsonSerializer.Deserialize<BridgeResponse>(lines[1], BridgeJson.Options)!;
+        Assert.True(second.Ok);
+    }
+
+    [Fact]
+    public void Server_NeverExposesVehicleWrites()
+    {
+        foreach (var method in new[] { "writemsg", "ioctl", "startmsgfilter", "clearDtc", "securityAccess" })
+        {
+            var response = Handle(Server(), Json(18, method, new { }));
+
+            Assert.False(response.Ok);
+            Assert.Equal(BridgeErrorCodes.UnknownMethod, response.Error!.Code);
+        }
+    }
+}
