@@ -4,9 +4,9 @@ using System.Text;
 namespace AudiAI.Bridge32;
 
 /// <summary>
-/// 32-bit helper process for J2534 drivers. In Phase 1 it only proves that the host itself is
-/// 32-bit and reachable; it loads no vendor DLL and performs no vehicle communication.
-/// The stdin/stdout JSON protocol is added in Phase 3 together with PassThruOpen.
+/// 32-bit helper process for J2534 drivers. Phase 1 proves the host is 32-bit; the probe mode
+/// verifies an installed vendor driver without sending anything to a vehicle. The full
+/// load-connect-read protocol is implemented in Phase 3.
 /// </summary>
 internal static class Program
 {
@@ -14,20 +14,27 @@ internal static class Program
     {
         Console.OutputEncoding = Encoding.UTF8;
 
-        var is32Bit = RuntimeInformation.ProcessArchitecture == Architecture.X86;
-        var selfTest = args.Length == 0 || args.Contains("--selftest", StringComparer.OrdinalIgnoreCase);
-
-        if (!selfTest)
+        if (args.Length >= 2 && args[0].Equals("--probe", StringComparison.OrdinalIgnoreCase))
         {
-            Console.Error.WriteLine("Endast --selftest stöds i fas 1.");
+            var allowOpen = !args.Contains("--no-open", StringComparer.OrdinalIgnoreCase);
+            return J2534NativeProbe.Run(args[1], allowOpen);
+        }
+
+        if (args.Length > 0 && !args.Contains("--selftest", StringComparer.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine("Användning:");
+            Console.Error.WriteLine("  AudiAI.Bridge32 --selftest");
+            Console.Error.WriteLine("  AudiAI.Bridge32 --probe <j2534-dll> [--no-open]");
             return 2;
         }
+
+        var is32Bit = RuntimeInformation.ProcessArchitecture == Architecture.X86;
 
         Console.WriteLine("AudiAI.Bridge32 selftest");
         Console.WriteLine($"  ProcessArchitecture : {RuntimeInformation.ProcessArchitecture}");
         Console.WriteLine($"  Is32BitProcess      : {is32Bit}");
         Console.WriteLine($"  Framework           : {RuntimeInformation.FrameworkDescription}");
-        Console.WriteLine("  J2534-anrop         : inga (fas 3)");
+        Console.WriteLine("  J2534-anrop         : inga (använd --probe för att verifiera en drivrutin)");
 
         return is32Bit ? 0 : 1;
     }

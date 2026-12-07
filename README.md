@@ -17,6 +17,7 @@ manual transmission**.
 | J2534 discovery across the 64-bit **and** 32-bit registry views | Working |
 | J2534 driver architecture check from the PE header (no DLL is loaded) | Working |
 | VAS 6154 detection through USB / Plug and Play | Working |
+| 32-bit bridge probe: loads a J2534 driver, checks exports, calls `PassThruOpen`/`Close` | Working (no channel, no vehicle traffic) |
 | SQLite database created by EF Core migration | Working |
 | File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
 | Automated tests | 38 passing |
@@ -66,7 +67,13 @@ Discovery is read-only and reports what it actually found. On this machine the 6
 | VAS 6154 | - | - | Not connected (no PnP device) |
 
 "0 of 4 ready" is therefore the honest result: every installed J2534 driver is 32-bit and cannot
-be loaded into the 64-bit UI process. `AudiAI.Bridge32` will host those drivers from Phase 3.
+be loaded into the 64-bit UI process. `AudiAI.Bridge32` is the x86 host for them.
+
+The bridge was published self-contained for `win-x86` and used to probe all three drivers
+(`--probe <dll>`). Each one loaded, exposed the complete documented J2534 export set, and answered
+`PassThruOpen` with `8 ERR_DEVICE_NOT_CONNECTED` — no adapter was physically attached at test
+time. This proves the 32-bit path works; it does **not** prove any vehicle communication.
+Details and the exact vendor messages are in `DEVELOPMENT.md`.
 
 Note that the installed Drew Technologies adapter is **MongoosePro JLR**, not the VAG variant.
 Whether it can communicate with an A3 8P is unverified and must not be claimed before it is
@@ -84,7 +91,7 @@ src/
   AudiAI.AI/             AI provider settings and the not-configured placeholder
   AudiAI.Storage/        EF Core DbContext, entities, migrations
   AudiAI.Reporting/      report contract placeholder
-  AudiAI.Bridge32/       x86 helper host (architecture self-test only in Phase 1)
+  AudiAI.Bridge32/       x86 helper host with a J2534 driver probe (Phase 1/3)
 tests/
   AudiAI.Tests/          xUnit tests for discovery, profiles, storage and view models
 ```
@@ -96,10 +103,13 @@ placeholders:
 
 - `UnavailableAiMechanicService` returns "not activated in this phase".
 - `UnavailableReportGenerator` returns a failure instead of writing a fake PDF.
-- `AudiAI.Bridge32` performs no J2534 call yet.
+- `AudiAI.Bridge32` can load a driver and open/close the device, but it never connects a
+  channel, never writes a message and never sends anything to a vehicle.
 
 ## Next phase
 
-Phase 2/3: verify interface status handling in the UI, then implement the 32-bit bridge and
-`PassThruOpen`/`PassThruConnect` against a **simulated** adapter before any real vehicle is
-touched. See `DEVELOPMENT.md` for the full roadmap and the reasoning behind each decision.
+Implement the bridge protocol and a simulator: versioned JSON over stdin/stdout, `PassThruConnect`
+and `PassThruDisconnect` behind `IPassThruApi`, timeouts, error mapping and process-lifecycle
+handling. Prove the full round trip against the simulator first, then against a physically
+attached adapter with the ignition on and the engine off. OBD-II reads (VIN, DTCs, supported PIDs,
+live data) come after that. See `DEVELOPMENT.md` for the roadmap and its gates.

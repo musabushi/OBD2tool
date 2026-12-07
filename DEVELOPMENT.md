@@ -87,6 +87,32 @@ dotnet tool install --global dotnet-ef --version 10.0.15
 dotnet ef migrations add <Name> --project src\AudiAI.Storage --startup-project src\AudiAI.Storage --output-dir Migrations
 ```
 
+## Bridge probe (Phase 3, step 1)
+
+No x86 shared runtime is installed on the development machine, so the bridge is published
+self-contained:
+
+```powershell
+dotnet publish src\AudiAI.Bridge32 -c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts\bridge32
+artifacts\bridge32\AudiAI.Bridge32.exe --probe "<vendor>.dll" [--no-open]
+```
+
+The probe loads the DLL, verifies the documented PassThru exports and calls
+`PassThruOpen`/`PassThruClose` only. It never connects a channel, never writes a message and
+never sends anything to a vehicle. Do not run it while ODIS or VCDS is open.
+
+Verified on 2026-12-07, all three J2534 registrations on this machine:
+
+| Driver | Load | Core exports | PassThruOpen |
+| --- | --- | --- | --- |
+| `monpj432.dll` (MongoosePro JLR) | OK | complete | `8 ERR_DEVICE_NOT_CONNECTED`, vendor: "No MongoosePro's detected" |
+| `spxvci32.dll` (SPX-MVCI) | OK | complete | `8 ERR_DEVICE_NOT_CONNECTED`, vendor: "Could not establish connection with device" |
+| `ComTol32.dll` (DENSO TIS) | OK | complete | `8 ERR_DEVICE_NOT_CONNECTED` |
+
+Conclusion: the 32-bit host path works and all three drivers load and expose the full J2534
+surface. No adapter was physically attached at test time. This is a driver test, not a vehicle
+test, and no protocol or PID claim follows from it.
+
 ## Testing
 
 ```powershell
