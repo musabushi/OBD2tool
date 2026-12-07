@@ -18,7 +18,7 @@ manual transmission**.
 | J2534 discovery across the 64-bit **and** 32-bit registry views | Working |
 | J2534 driver architecture check from the PE header (no DLL is loaded) | Working |
 | VAS 6154 detection through USB / Plug and Play | Working |
-| 32-bit bridge probe: loads a J2534 driver, checks exports, calls `PassThruOpen`/`Close` | Working (no channel, no vehicle traffic) |
+| 32-bit bridge probe: loads a J2534 driver, checks exports, calls `PassThruOpen`/`Close` | Working — the attached adapter answers `STATUS_NOERROR` (no channel, no vehicle traffic) |
 | 32-bit bridge protocol: `ping`/`open`/`connect`/`close` over JSON lines, with timeout and error mapping | Working against the simulator |
 | SQLite database created by EF Core migration | Working |
 | File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
@@ -87,8 +87,9 @@ blocker. Details, evidence and the two available remedies are in "Adapter hardwa
 `DEVELOPMENT.md`; `tools\WindowsDriverPolicy.ps1` reproduces the diagnosis.
 
 The documented `CiTool --remove-policy` call is refused with `0x80070005` on this build, so the
-enforcement policy was removed manually on 2026-12-07 (with backups) and awaits a restart. Whether
-that makes the adapter usable is still unverified; see "Manual policy removal" in `DEVELOPMENT.md`.
+enforcement policy was removed manually on 2026-12-07 (with backups). After the restart the adapter
+answers `PassThruOpen` with `STATUS_NOERROR`; whether it can talk to an A3 8P is still unverified.
+See "Manual policy removal" in `DEVELOPMENT.md`.
 
 Note that the installed Drew Technologies adapter is **MongoosePro JLR**, not the VAG variant.
 Whether it can communicate with an A3 8P is unverified and must not be claimed before it is
@@ -143,13 +144,15 @@ instead of pretending to talk to a vehicle. Details in `DEVELOPMENT.md`.
 
 ## Next phase
 
-The protocol and simulator are done. Three things remain in Phase 3:
+The protocol and simulator are done, and the attached adapter now opens (`STATUS_NOERROR`). Three
+things remain in Phase 3:
 
 1. implement the native J2534 backend behind `IPassThruApi` (load the driver, `PassThruOpen`,
    `PassThruConnect`) and select it with `--bridge`;
 2. add a connect button and honest per-interface status in the UI, with crash and timeout
    handling when the bridge process dies;
-3. prove the round trip against the attached adapter with the ignition on and the engine off.
+3. prove `PassThruConnect` against the car with the ignition on and the engine off — the JLR
+   variant's ability to speak the A3 8P protocol is still unverified.
 
 OBD-II reads (VIN, DTCs, supported PIDs, live data) come after that. See `DEVELOPMENT.md` for the
 roadmap and its gates.

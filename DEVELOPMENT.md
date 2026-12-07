@@ -222,20 +222,36 @@ Then:
    `ReadAndExecute`. `takeown /f … /a` followed by `icacls … /grant *S-1-5-32-544:(F)` allowed the
    rename.
 
-Outcome: the policy is no longer on disk anywhere Windows loads it from, and the machine has to
-restart before the change takes effect. This is unsupported, weakens a system-wide protection
-(every legacy cross-signed driver becomes loadable again), and Windows may re-apply the policy with
-a later update. To undo it, copy the two `.cip` files back and restart.
+Outcome: the policy is no longer on disk anywhere Windows loads it from. This is unsupported,
+weakens a system-wide protection (every legacy cross-signed driver becomes loadable again), and
+Windows may re-apply the policy with a later update. To undo it, copy the two `.cip` files back and
+restart.
 
-The claim that the adapter then works is **not** established. After the restart the checks are:
+After the restart (2026-12-07 23:57) the driver loads and the adapter is reachable:
 
-```powershell
-Get-PnpDevice -InstanceId 'USB\VID_18E1&PID_0104*' | Select-Object Status, Problem
-& artifacts\bridge32\AudiAI.Bridge32.exe --probe "C:\Program Files\Drew Technologies, Inc\J2534\MongoosePro JLR\monpj432.dll"
+```
+Get-PnpDevice …   Status OK, DEVPKEY_Device_ProblemCode = 0
+Code Integrity    no 3077 since boot; 3076 (audit, allowed) only
 ```
 
-The device has to leave code 39 and the probe has to answer `STATUS_NOERROR` instead of
-`8 ERR_DEVICE_NOT_CONNECTED`. Anything less means the policy was not the only obstacle.
+```powershell
+& artifacts\bridge32\AudiAI.Bridge32.exe --probe "C:\Program Files (x86)\Drew Technologies, Inc\J2534\MongoosePro JLR\monpj432.dll"
+
+  LoadLibrary      : OK
+  exports          : all core J2534 functions present
+  PassThruOpen     : 0 [STATUS_NOERROR] deviceId=1
+  PassThruClose    : 0 [STATUS_NOERROR]
+  result           : ADAPTER PRESENT (no channel opened)
+```
+
+The J2534 DLL path is under `Program Files (x86)`; the first probe attempt used the wrong root and
+reported `FILE MISSING`.
+
+What this proves: the policy was the blocker, the driver starts, the 32-bit host can open and close
+the device, and no vehicle traffic was needed for that. What it does **not** prove: that the
+adapter speaks the protocol an A3 8P needs, or that any ECU answers. `PassThruConnect` has not been
+called against the car, and the device is the JLR variant. The next test is a connect attempt with
+the ignition on and the engine off, from the native backend that is still to be implemented.
 
 ## Bridge protocol (Phase 3, step 2)
 
