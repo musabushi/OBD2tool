@@ -1,0 +1,108 @@
+<UserControl x:Class="AudiAI.App.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+            <Border Style="{StaticResource BannerBorder}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="⚠" FontSize="15" Foreground="{StaticResource WarningBrush}"
+                               Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding SafetyNotice}" Foreground="#F0D9A8"
+                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="FORDON" Style="{StaticResource CardTitle}" />
+                        <TextBlock Text="{Binding VehicleTitle}" Style="{StaticResource CardValue}" />
+                        <TextBlock Text="{Binding VehicleSubtitle}"
+                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding DrivetrainTitle}"
+                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                        <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,14" />
+                        <TextBlock Text="{Binding PhaseNotice}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="GRÄNSSNITT" Style="{StaticResource CardTitle}" />
+                        <TextBlock Text="{Binding InterfaceSummary}"
+                                   Style="{StaticResource CardValue}" FontSize="17" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding Interfaces}" Margin="0,12,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Ellipse Width="7" Height="7" VerticalAlignment="Center"
+                                                     Margin="0,0,6,0"
+                                                     Fill="{Binding Availability, Converter={StaticResource AvailabilityBrush}}" />
+                                            <TextBlock Text="{Binding StatusText}" FontSize="12"
+                                                       Foreground="{Binding Availability, Converter={StaticResource AvailabilityBrush}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="KLART I DENNA FAS" Style="{StaticResource CardTitle}" />
+                        <ItemsControl ItemsSource="{Binding Implemented}" Margin="0,10,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <TextBlock Text="✓" Foreground="{StaticResource SuccessBrush}" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="ÅTERSTÅR" Style="{StaticResource CardTitle}" />
+                        <ItemsControl ItemsSource="{Binding Pending}" Margin="0,10,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <TextBlock Text="○" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

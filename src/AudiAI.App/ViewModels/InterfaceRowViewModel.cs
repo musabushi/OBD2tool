@@ -1,0 +1,38 @@
+using AudiAI.Core.Models;
+using AudiAI.App.Services;
+
+namespace AudiAI.App.ViewModels;
+
+/// <summary>Row wrapper for the interface table.</summary>
+public sealed class InterfaceRowViewModel
+{
+    public InterfaceRowViewModel(DiagnosticInterfaceDescriptor descriptor) => Descriptor = descriptor;
+
+    public DiagnosticInterfaceDescriptor Descriptor { get; }
+
+    public string DisplayName => Descriptor.DisplayName;
+
+    public string Technology => Descriptor.Technology;
+
+    public string Vendor => string.IsNullOrWhiteSpace(Descriptor.Vendor) ? "–" : Descriptor.Vendor;
+
+    public string BitnessText => Descriptor.Bitness switch
+    {
+        TransportBitness.X86 => "x86 (32-bit)",
+        TransportBitness.X64 => "x64 (64-bit)",
+        TransportBitness.Arm64 => "ARM64",
+        _ => "okänd"
+    };
+
+    public InterfaceAvailability Availability => Descriptor.Availability;
+
+    public string StatusText => InterfaceStatusText.ToSwedish(Descriptor.Availability);
+
+    public string StatusReason => Descriptor.StatusReason;
+
+    public string LibraryPath => string.IsNullOrWhiteSpace(Descriptor.LibraryPath) ? "–" : Descriptor.LibraryPath;
+
+    public bool IsReady => Descriptor.Availability is InterfaceAvailability.DriverReady
+        or InterfaceAvailability.DevicePresent
+        or InterfaceAvailability.Connected;
+}

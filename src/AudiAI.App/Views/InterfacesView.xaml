@@ -1,0 +1,67 @@
+<UserControl x:Class="AudiAI.App.Views.InterfacesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="18,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <TextBlock Text="LOKALT INSTALLERADE GRÄNSSNITT" Style="{StaticResource CardTitle}" />
+                    <TextBlock Text="{Binding LastScanText}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Content="Uppdatera"
+                        Command="{Binding RefreshCommand}"
+                        VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource CardBorder}" Padding="0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <DataGrid Grid.Row="0" ItemsSource="{Binding Interfaces}" Margin="6,6,6,0">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Namn" Binding="{Binding DisplayName}" Width="190" />
+                        <DataGridTextColumn Header="Teknik" Binding="{Binding Technology}" Width="90" />
+                        <DataGridTextColumn Header="Leverantör" Binding="{Binding Vendor}" Width="190" />
+                        <DataGridTextColumn Header="Bitness" Binding="{Binding BitnessText}" Width="110" />
+                        <DataGridTemplateColumn Header="Status" Width="130">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                 Fill="{Binding Availability, Converter={StaticResource AvailabilityBrush}}" />
+                                        <TextBlock Text="{Binding StatusText}"
+                                                   Foreground="{Binding Availability, Converter={StaticResource AvailabilityBrush}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Orsak" Binding="{Binding StatusReason}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <Border Grid.Row="1" Background="{StaticResource SurfaceAltBrush}" Padding="14,10"
+                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Text="J2534-drivrutiner är nästan alltid 32-bitars. Denna 64-bitarsprocess läser därför endast DLL-huvudet och rapporterar arkitektur — den läser aldrig in drivrutinen. Verifierad kommunikation kräver 32-bitarsbron som byggs i fas 3." />
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

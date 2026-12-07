@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>AudiAI.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AudiAI.Core\AudiAI.Core.csproj" />
+    <ProjectReference Include="..\..\src\AudiAI.Communication\AudiAI.Communication.csproj" />
+    <ProjectReference Include="..\..\src\AudiAI.Vehicle\AudiAI.Vehicle.csproj" />
+    <ProjectReference Include="..\..\src\AudiAI.AI\AudiAI.AI.csproj" />
+    <ProjectReference Include="..\..\src\AudiAI.Storage\AudiAI.Storage.csproj" />
+    <ProjectReference Include="..\..\src\AudiAI.App\AudiAI.App.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+</Project>

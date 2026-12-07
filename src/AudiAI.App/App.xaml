@@ -1,0 +1,39 @@
+<Application x:Class="AudiAI.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:AudiAI.App.ViewModels"
+             xmlns:views="clr-namespace:AudiAI.App.Views"
+             xmlns:conv="clr-namespace:AudiAI.App.Converters"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Theme.Dark.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <conv:AvailabilityToBrushConverter x:Key="AvailabilityBrush" />
+
+            <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
+                <views:DashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:InterfacesViewModel}">
+                <views:InterfacesView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:VehicleViewModel}">
+                <views:VehicleView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+                <views:SettingsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
+                <views:PlaceholderView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:AiMechanicViewModel}">
+                <views:PlaceholderView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
+                <views:PlaceholderView />
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

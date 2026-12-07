@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Company>AUDI AI DIAGNOSTIC</Company>
+    <Product>AUDI AI DIAGNOSTIC</Product>
+    <Version>0.1.0</Version>
+    <NeutralLanguage>sv-SE</NeutralLanguage>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

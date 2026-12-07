@@ -1,0 +1,105 @@
+# AUDI AI DIAGNOSTIC
+
+A Windows workshop application for read-only vehicle diagnostics with an AI-assisted fault
+analysis layer. The first supported vehicle is an **Audi A3 8P, model year 2007, 1.6 MPI (BGU),
+manual transmission**.
+
+> **Status: Phase 1 complete.** The application starts, discovers installed diagnostic
+> interfaces and stores its data. It does **not** talk to a vehicle yet, and it never will unless
+> the communication layer is implemented and verified in a later phase.
+
+## What works today
+
+| Area | State |
+| --- | --- |
+| WPF shell, dark workshop theme, sidebar navigation | Working |
+| Audi A3 8P / 1.6 MPI BGU vehicle profile with 14 sensor definitions | Working |
+| J2534 discovery across the 64-bit **and** 32-bit registry views | Working |
+| J2534 driver architecture check from the PE header (no DLL is loaded) | Working |
+| VAS 6154 detection through USB / Plug and Play | Working |
+| SQLite database created by EF Core migration | Working |
+| File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
+| Automated tests | 38 passing |
+| OBD-II communication, fault code reading, live data | **Not implemented** (Phase 4) |
+| VAG-specific diagnostics | **Not implemented** (Phase 5) |
+| AI analysis | **Not implemented** (Phase 7) |
+| PDF reports, history | **Not implemented** (Phase 8) |
+
+## Safety
+
+This build is strictly read-only. There is no ECU flashing, no immobilizer access, no security
+access bypass, no actuator activation and no undocumented write. Fault codes are never cleared
+automatically. No AI-generated command can reach a vehicle: the AI layer can only analyse data it
+is handed.
+
+## Requirements
+
+- Windows 10 version 2004 (build 19041) or later, or Windows 11
+- .NET 10 SDK (this repository is pinned to `10.0.404` in `global.json`)
+- No ODIS installation is required or modified
+
+## Build, run and test
+
+```powershell
+dotnet restore
+dotnet build AudiAIDiagnostic.sln -c Release
+dotnet test tests\AudiAI.Tests\AudiAI.Tests.csproj -c Release
+dotnet run --project src\AudiAI.App
+```
+
+The application writes to `%LOCALAPPDATA%\AudiAIDiagnostic`:
+
+- `audi-ai-diagnostic.db` - SQLite database
+- `logs\audi-ai-YYYYMMDD.log` - rolling log
+- `settings.json` - created only when settings are saved
+
+## Interface discovery on the development machine
+
+Discovery is read-only and reports what it actually found. On this machine the 64-bit
+`HKLM\SOFTWARE\PassThruSupport.04.04` key does not exist; all providers live in the 32-bit view:
+
+| Provider | Driver | Architecture | Reported state |
+| --- | --- | --- | --- |
+| Drew Technologies - MongoosePro JLR | `monpj432.dll` 1.1.16.0 | x86 | Incompatible with this 64-bit process |
+| SPX Corporation - SPX-MVCI | `C:\SPX\spxvci32.dll` | x86 | Incompatible with this 64-bit process |
+| DENSO - TIS Techstream VIM | `ComTol32.dll` 13.0.12.0 | x86 | Incompatible with this 64-bit process |
+| VAS 6154 | - | - | Not connected (no PnP device) |
+
+"0 of 4 ready" is therefore the honest result: every installed J2534 driver is 32-bit and cannot
+be loaded into the 64-bit UI process. `AudiAI.Bridge32` will host those drivers from Phase 3.
+
+Note that the installed Drew Technologies adapter is **MongoosePro JLR**, not the VAG variant.
+Whether it can communicate with an A3 8P is unverified and must not be claimed before it is
+tested on the car.
+
+## Repository layout
+
+```
+AudiAIDiagnostic.sln
+src/
+  AudiAI.App/            WPF shell, MVVM view models, views, theme, settings
+  AudiAI.Core/           domain models and all transport interfaces (no dependencies)
+  AudiAI.Communication/  read-only J2534 and VAS 6154 discovery
+  AudiAI.Vehicle/        vehicle profiles, sensor catalogue, profile validation
+  AudiAI.AI/             AI provider settings and the not-configured placeholder
+  AudiAI.Storage/        EF Core DbContext, entities, migrations
+  AudiAI.Reporting/      report contract placeholder
+  AudiAI.Bridge32/       x86 helper host (architecture self-test only in Phase 1)
+tests/
+  AudiAI.Tests/          xUnit tests for discovery, profiles, storage and view models
+```
+
+## What is simulated
+
+Nothing is simulated as if it were real. The only non-live components are clearly labelled
+placeholders:
+
+- `UnavailableAiMechanicService` returns "not activated in this phase".
+- `UnavailableReportGenerator` returns a failure instead of writing a fake PDF.
+- `AudiAI.Bridge32` performs no J2534 call yet.
+
+## Next phase
+
+Phase 2/3: verify interface status handling in the UI, then implement the 32-bit bridge and
+`PassThruOpen`/`PassThruConnect` against a **simulated** adapter before any real vehicle is
+touched. See `DEVELOPMENT.md` for the full roadmap and the reasoning behind each decision.

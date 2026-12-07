@@ -1,0 +1,109 @@
+using AudiAI.App.Services;
+using AudiAI.App.ViewModels;
+using AudiAI.Core.Models;
+using AudiAI.Vehicle;
+using Xunit;
+
+namespace AudiAI.Tests;
+
+public sealed class ViewModelTests
+{
+    private static DiagnosticInterfaceDescriptor Descriptor(
+        InterfaceAvailability availability = InterfaceAvailability.DriverReady) => new()
+    {
+        Id = "j2534:Test",
+        DisplayName = "Test PassThru",
+        Technology = "J2534",
+        Vendor = "Test",
+        LibraryPath = @"C:\drivers\test.dll",
+        Bitness = TransportBitness.X86,
+        Availability = availability,
+        StatusReason = "Testorsak"
+    };
+
+    private static MainViewModel CreateMain(InterfacesViewModel interfaces)
+    {
+        var profile = AudiA3_8P_Bgu.Create();
+        return new MainViewModel(
+            profile,
+            new DashboardViewModel(profile),
+            interfaces,
+            new VehicleViewModel(profile),
+            new DiagnosticsViewModel(),
+            new AiMechanicViewModel(),
+            new HistoryViewModel(),
+            new SettingsViewModel(new AppSettingsService()));
+    }
+
+    [Fact]
+    public async Task InterfacesViewModel_PopulatesRowsFromDiscovery()
+    {
+        var viewModel = new InterfacesViewModel(new FakeDiscoveryService(Descriptor()));
+
+        await viewModel.RefreshAsync();
+
+        var row = Assert.Single(viewModel.Interfaces);
+        Assert.Equal("Test PassThru", row.DisplayName);
+        Assert.True(row.IsReady);
+        Assert.Contains("1 gränssnitt", viewModel.LastScanText, StringComparison.Ordinal);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public void MainViewModel_ExposesSevenPagesAndStartsOnOverview()
+    {
+        var interfaces = new InterfacesViewModel(new FakeDiscoveryService());
+        var viewModel = CreateMain(interfaces);
+
+        Assert.Equal(7, viewModel.Pages.Count);
+        Assert.Equal("dashboard", viewModel.Pages[0].Key);
+        Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
+    }
+
+    [Fact]
+    public async Task MainViewModel_InitializeAsyncUpdatesSummaries()
+    {
+        var interfaces = new InterfacesViewModel(new FakeDiscoveryService(Descriptor()));
+        var viewModel = CreateMain(interfaces);
+
+        await viewModel.InitializeAsync();
+
+        Assert.Contains("1 av 1", viewModel.ConnectionSummary, StringComparison.Ordinal);
+        Assert.Contains("BGU", viewModel.VehicleSummary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DashboardViewModel_CountsReadyInterfaces()
+    {
+        var dashboard = new DashboardViewModel(AudiA3_8P_Bgu.Create());
+
+        dashboard.Apply(
+        [
+            new InterfaceRowViewModel(Descriptor()),
+            new InterfaceRowViewModel(Descriptor(InterfaceAvailability.NotConnected))
+        ]);
+
+        Assert.Equal(2, dashboard.Interfaces.Count);
+        Assert.Contains("1 av 2", dashboard.InterfaceSummary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DashboardViewModel_NeverClaimsAVerifiedConnection()
+    {
+        var dashboard = new DashboardViewModel(AudiA3_8P_Bgu.Create());
+
+        dashboard.Apply([new InterfaceRowViewModel(Descriptor(InterfaceAvailability.DriverReady))]);
+
+        Assert.DoesNotContain(dashboard.Interfaces, row => row.Availability == InterfaceAvailability.Connected);
+    }
+
+    [Fact]
+    public void VehicleViewModel_ShowsSensorsAsUnverified()
+    {
+        var viewModel = new VehicleViewModel(AudiA3_8P_Bgu.Create());
+
+        Assert.NotEmpty(viewModel.Sensors);
+        Assert.All(viewModel.Sensors, row => Assert.Equal("Ej verifierat", row.SupportText));
+        Assert.Equal("Inte läst från fordon", viewModel.VinText);
+    }
+}
