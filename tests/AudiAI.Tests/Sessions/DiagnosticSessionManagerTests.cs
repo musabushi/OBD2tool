@@ -1,0 +1,128 @@
+using System.IO.Pipelines;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading.Tasks;
+using AudiAI.Communication.Bridge;
+using AudiAI.Communication.Sessions;
+using AudiAI.Core.Models;
+using Xunit;
+
+namespace AudiAI.Tests.Sessions;
+
+public sealed class DiagnosticSessionManagerTests
+{
+    [Fact]
+    public async Task Manager_OnlyOneInterface_AutoSelects()
+    {
+        var descriptor = new DiagnosticInterfaceDescriptor
+        {
+            Id = "j2534:MongoosePro JLR",
+            DisplayName = "MongoosePro JLR",
+            Technology = "J2534",
+            Vendor = "Test",
+            LibraryPath = @"C:\drivers\mjpr.dll",
+        };
+        var discovery = new FakeDiscoveryService(descriptor);
+
+        var (client, serverTask) = CreateBridgeChain();
+        var manager = new DiagnosticSessionManager(
+            discovery,
+            @"C:\tools\AudiAI.Bridge32.exe",
+            _ => client,
+            vasHost: "127.0.0.1",
+            vasPort: 13400);
+
+        var interfaces = await manager.GetAvailableInterfaces();
+        Assert.Single(interfaces);
+        Assert.Equal("j2534:MongoosePro JLR", interfaces[0].Id);
+        Assert.Equal("J2534", interfaces[0].Technology);
+
+        var session = await manager.OpenSession("j2534:MongoosePro JLR");
+        Assert.True(session.IsOpen);
+        Assert.Equal("J2534", session.InterfaceName);
+
+        await manager.CloseSession("j2534:MongoosePro JLR");
+        Assert.False(session.IsOpen);
+
+        await serverTask;
+    }
+
+    [Fact]
+    public async Task Manager_TwoInterfaces_ListedSeparately_NeverMixed()
+    {
+        var j2534Descriptor = new DiagnosticInterfaceDescriptor
+        {
+            Id = "j2534:MongoosePro JLR",
+            DisplayName = "MongoosePro JLR",
+            Technology = "J2534",
+        };
+        var vasDescriptor = new DiagnosticInterfaceDescriptor
+        {
+            Id = "vas6154",
+            DisplayName = "VAS 6154",
+            Technology = "VAS 6154",
+        };
+        var discovery = new FakeDiscoveryService(j2534Descriptor, vasDescriptor);
+
+        var (j2534Client, j2534ServerTask) = CreateBridgeChain();
+
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var vasPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        var manager = new DiagnosticSessionManager(
+            discovery,
+            @"C:\tools\AudiAI.Bridge32.exe",
+            _ => j2534Client,
+            vasHost: "127.0.0.1",
+            vasPort: vasPort);
+
+        var interfaces = await manager.GetAvailableInterfaces();
+        Assert.Equal(2, interfaces.Count);
+        Assert.Contains(interfaces, i => i.Technology == "J2534");
+        Assert.Contains(interfaces, i => i.Technology == "VAS 6154");
+
+        // Opening one does not open the other; open each separately.
+        var j2534Session = await manager.OpenSession("j2534:MongoosePro JLR");
+        Assert.True(j2534Session.IsOpen);
+        Assert.Equal("J2534", j2534Session.InterfaceName);
+
+        var vasSession = await manager.OpenSession("vas6154");
+        Assert.True(vasSession.IsOpen);
+        Assert.Equal("VAS 6154", vasSession.InterfaceName);
+
+        // Both open simultaneously but are separate sessions.
+        Assert.NotSame(j2534Session, vasSession);
+
+        // Close J2534; VAS stays open.
+        await manager.CloseSession("j2534:MongoosePro JLR");
+        Assert.False(j2534Session.IsOpen);
+        Assert.True(vasSession.IsOpen);
+
+        await manager.CloseSession("vas6154");
+        Assert.False(vasSession.IsOpen);
+
+        await j2534ServerTask;
+    }
+
+    private static (BridgeClient Client, Task ServerTask) CreateBridgeChain()
+    {
+        var toServer = new Pipe();
+        var toClient = new Pipe();
+
+        var server = new BridgeServer(
+            new SimulatedPassThru(),
+            new StreamReader(toServer.Reader.AsStream(), Encoding.UTF8),
+            new StreamWriter(toClient.Writer.AsStream(), new UTF8Encoding(false)) { AutoFlush = true });
+
+        var serverTask = server.RunAsync();
+
+        var client = new BridgeClient(
+            toClient.Reader.AsStream(),
+            toServer.Writer.AsStream(),
+            TimeSpan.FromSeconds(5));
+
+        return (client, serverTask);
+    }
+}
