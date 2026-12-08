@@ -57,6 +57,16 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
             return existing;
         }
 
+        // One interface at a time: the cables must never be mixed, and the UI presents a single
+        // conscious choice. Opening a second interface is rejected instead of silently stacking.
+        if (_sessions.Count > 0)
+        {
+            var activeInterfaceId = _sessions.Keys.First();
+            throw new InvalidOperationException(
+                $"A session is already open for interface '{activeInterfaceId}'. " +
+                $"Close it before opening '{interfaceId}'.");
+        }
+
         var interfaces = await GetAvailableInterfaces(ct);
         var descriptor = interfaces.FirstOrDefault(d => d.Id == interfaceId)
             ?? throw new KeyNotFoundException($"No interface with id '{interfaceId}' was discovered.");
@@ -69,9 +79,20 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
                 $"Technology '{descriptor.Technology}' is not supported for interface '{interfaceId}'.")
         };
 
-        var openResult = await session.OpenAsync(ct);
+        OperationResult openResult;
+        try
+        {
+            openResult = await session.OpenAsync(ct);
+        }
+        catch
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
         if (!openResult.Success)
         {
+            await session.DisposeAsync().ConfigureAwait(false);
             throw new InvalidOperationException(
                 $"Failed to open session for interface '{interfaceId}': {openResult.Message}");
         }
@@ -89,9 +110,15 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
 
         if (_sessions.TryGetValue(interfaceId, out var session))
         {
-            _sessions.Remove(interfaceId);
-            await session.CloseAsync(ct).ConfigureAwait(false);
-            await session.DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await session.CloseAsync(ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                await session.DisposeAsync().ConfigureAwait(false);
+                _sessions.Remove(interfaceId);
+            }
         }
     }
 }

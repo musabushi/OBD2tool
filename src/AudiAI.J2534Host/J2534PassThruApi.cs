@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using AudiAI.Communication.J2534;
 using AudiAI.Core.Bridge;
 
 namespace AudiAI.J2534Host;
@@ -25,28 +26,16 @@ public sealed class J2534PassThruApi : IPassThruApi
     [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
     private static extern IntPtr GetProcAddress(IntPtr hModule, string lpProcName);
 
-    // Per SAE J2534-1, DeviceId and ChannelId are PWORD (16-bit). Use ushort for the OUT
-    // parameters so the native callee's 2-byte write lands in a correctly sized slot.
-    [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
-    private delegate int PassThruOpenDelegate(string name, out ushort deviceId);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PassThruCloseDelegate(uint deviceId);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
-    private delegate int PassThruConnectDelegate(uint deviceId, string protocol, uint baud, out ushort channelId);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PassThruDisconnectDelegate(uint deviceId, uint channelId);
-
+    // Per SAE J2534-1, DeviceId and ChannelId are unsigned long (32-bit on Windows). The exact
+    // delegate shapes live in J2534NativeAbi so an architecture-neutral test can pin them.
     private const uint LOAD_WITH_ALTERED_SEARCH_PATH = 0x00000008;
 
     private readonly string _dllPath;
     private IntPtr _module;
-    private PassThruOpenDelegate? _open;
-    private PassThruCloseDelegate? _close;
-    private PassThruConnectDelegate? _connect;
-    private PassThruDisconnectDelegate? _disconnect;
+    private J2534NativeAbi.PassThruOpenDelegate? _open;
+    private J2534NativeAbi.PassThruCloseDelegate? _close;
+    private J2534NativeAbi.PassThruConnectDelegate? _connect;
+    private J2534NativeAbi.PassThruDisconnectDelegate? _disconnect;
 
     public string Name => "j2534-native";
 
@@ -73,7 +62,8 @@ public sealed class J2534PassThruApi : IPassThruApi
     public int Connect(int deviceId, string protocol, int baud)
     {
         EnsureLoaded();
-        var status = _connect!((uint)deviceId, protocol, (uint)baud, out var channelId);
+        var protocolId = J2534NativeAbi.MapProtocolId(protocol);
+        var status = _connect!((uint)deviceId, protocolId, 0, (uint)baud, out var channelId);
         ThrowIfError(status, "PassThruConnect");
         return (int)channelId;
     }
@@ -81,7 +71,7 @@ public sealed class J2534PassThruApi : IPassThruApi
     public void Disconnect(int deviceId, int channelId)
     {
         EnsureLoaded();
-        var status = _disconnect!((uint)deviceId, (uint)channelId);
+        var status = _disconnect!((uint)channelId);
         ThrowIfError(status, "PassThruDisconnect");
     }
 
@@ -108,10 +98,10 @@ public sealed class J2534PassThruApi : IPassThruApi
                 $"Could not load J2534 DLL '{_dllPath}' (Win32 error {Marshal.GetLastWin32Error()}).");
         }
 
-        _open = GetDelegate<PassThruOpenDelegate>("PassThruOpen");
-        _close = GetDelegate<PassThruCloseDelegate>("PassThruClose");
-        _connect = GetDelegate<PassThruConnectDelegate>("PassThruConnect");
-        _disconnect = GetDelegate<PassThruDisconnectDelegate>("PassThruDisconnect");
+        _open = GetDelegate<J2534NativeAbi.PassThruOpenDelegate>("PassThruOpen");
+        _close = GetDelegate<J2534NativeAbi.PassThruCloseDelegate>("PassThruClose");
+        _connect = GetDelegate<J2534NativeAbi.PassThruConnectDelegate>("PassThruConnect");
+        _disconnect = GetDelegate<J2534NativeAbi.PassThruDisconnectDelegate>("PassThruDisconnect");
     }
 
     private TDelegate GetDelegate<TDelegate>(string procName)

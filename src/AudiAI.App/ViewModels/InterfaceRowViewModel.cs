@@ -37,6 +37,16 @@ public sealed partial class InterfaceRowViewModel : ObservableObject
         or InterfaceAvailability.DevicePresent
         or InterfaceAvailability.Connected;
 
+    /// <summary>
+    /// True when this row can open a session. A 32-bit J2534 driver is deliberately reported as
+    /// <see cref="InterfaceAvailability.IncompatibleBitness"/> in this 64-bit process, but the
+    /// session runs in the 32-bit host, so it is still connectable.
+    /// </summary>
+    public bool IsSessionCapable => IsReady
+        || (Descriptor.Technology == "J2534"
+            && Descriptor.Availability == InterfaceAvailability.IncompatibleBitness
+            && Descriptor.Bitness == TransportBitness.X86);
+
     /// <summary>True while a diagnostic session is open for this interface.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SessionText))]
@@ -45,6 +55,6 @@ public sealed partial class InterfaceRowViewModel : ObservableObject
 
     public string SessionText => IsConnected ? "Ansluten" : "Ej ansluten";
 
-    /// <summary>False when the interface is already in use or not ready for a session.</summary>
-    public bool CanConnect => IsReady && !IsConnected;
+    /// <summary>False when the interface is already in use or cannot host a session.</summary>
+    public bool CanConnect => IsSessionCapable && !IsConnected;
 }

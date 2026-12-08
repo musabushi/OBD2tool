@@ -76,7 +76,7 @@ public sealed class J2534RegistrationScanner
         if (incompatible)
         {
             var remedy = _processIs64Bit
-                ? "Kräver 32-bitarsbron (AudiAI.Bridge32, fas 3)."
+                ? "Kan öppnas via 32-bitarshosten (AudiAI.J2534Host)."
                 : "Kräver en 64-bitarsprocess.";
 
             return common with

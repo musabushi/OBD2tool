@@ -134,7 +134,7 @@ Verification status:
 | Check | Result |
 | --- | --- |
 | `dotnet build -c Release` | 0 warnings, 0 errors |
-| `dotnet test` | 81 passed (79 `AudiAI.Tests` + 2 `AudiAI.J2534HostTests`) |
+| `dotnet test` | 84 passed (82 `AudiAI.Tests` + 2 `AudiAI.J2534HostTests`) |
 | J2534 host finds the driver and answers `PassThruOpen` | Verified earlier, `STATUS_NOERROR` |
 | `PassThruConnect` against an A3 8P | **Not run** |
 | VAS DoIP connect | **Not verified** (port 13400 not listening when checked) |

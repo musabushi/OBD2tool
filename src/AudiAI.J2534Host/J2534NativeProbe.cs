@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using AudiAI.Communication.J2534;
 
 namespace AudiAI.J2534Host;
 
@@ -25,12 +26,6 @@ internal static class J2534NativeProbe
         "PassThruIoctl",
         "PassThruGetLastError"
     ];
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
-    private delegate int PassThruOpenDelegate(string name, out ushort deviceId);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PassThruCloseDelegate(uint deviceId);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadLibraryEx(string lpFileName, IntPtr hFile, uint dwFlags);
@@ -97,7 +92,7 @@ internal static class J2534NativeProbe
             return 1;
         }
 
-        var open = Marshal.GetDelegateForFunctionPointer<PassThruOpenDelegate>(openPtr);
+        var open = Marshal.GetDelegateForFunctionPointer<J2534NativeAbi.PassThruOpenDelegate>(openPtr);
         var status = open(string.Empty, out var deviceId);
         Console.WriteLine($"  PassThruOpen     : {status} [{status:X2}] deviceId={deviceId}");
 
@@ -106,7 +101,7 @@ internal static class J2534NativeProbe
             var closePtr = GetProcAddress(module, "PassThruClose");
             if (closePtr != IntPtr.Zero)
             {
-                var close = Marshal.GetDelegateForFunctionPointer<PassThruCloseDelegate>(closePtr);
+                var close = Marshal.GetDelegateForFunctionPointer<J2534NativeAbi.PassThruCloseDelegate>(closePtr);
                 var closeStatus = close(deviceId);
                 Console.WriteLine($"  PassThruClose    : {closeStatus} [{closeStatus:X2}]");
             }

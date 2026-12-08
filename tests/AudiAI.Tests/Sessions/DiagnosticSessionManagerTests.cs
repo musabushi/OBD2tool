@@ -49,7 +49,7 @@ public sealed class DiagnosticSessionManagerTests
     }
 
     [Fact]
-    public async Task Manager_TwoInterfaces_ListedSeparately_NeverMixed()
+    public async Task Manager_TwoInterfaces_ListedSeparately_NeverOpenAtOnce()
     {
         var j2534Descriptor = new DiagnosticInterfaceDescriptor
         {
@@ -83,22 +83,26 @@ public sealed class DiagnosticSessionManagerTests
         Assert.Contains(interfaces, i => i.Technology == "J2534");
         Assert.Contains(interfaces, i => i.Technology == "VAS 6154");
 
-        // Opening one does not open the other; open each separately.
+        // Open one; opening a second while one is active is rejected — cables are never mixed.
         var j2534Session = await manager.OpenSession("j2534:MongoosePro JLR");
         Assert.True(j2534Session.IsOpen);
         Assert.Equal("J2534", j2534Session.InterfaceName);
 
+        var second = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            manager.OpenSession("vas6154"));
+        Assert.Contains("already open", second.Message);
+
+        // Close the first; now the second may open. Never both simultaneously.
+        await manager.CloseSession("j2534:MongoosePro JLR");
+        Assert.False(j2534Session.IsOpen);
+
+        using var vasTcp = new TcpClient();
+        await vasTcp.ConnectAsync("127.0.0.1", vasPort);
+        vasTcp.Dispose();
+
         var vasSession = await manager.OpenSession("vas6154");
         Assert.True(vasSession.IsOpen);
         Assert.Equal("VAS 6154", vasSession.InterfaceName);
-
-        // Both open simultaneously but are separate sessions.
-        Assert.NotSame(j2534Session, vasSession);
-
-        // Close J2534; VAS stays open.
-        await manager.CloseSession("j2534:MongoosePro JLR");
-        Assert.False(j2534Session.IsOpen);
-        Assert.True(vasSession.IsOpen);
 
         await manager.CloseSession("vas6154");
         Assert.False(vasSession.IsOpen);

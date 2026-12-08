@@ -34,8 +34,23 @@ public sealed class Vas6154DiagnosticSession : IDiagnosticSession
 
     public async Task<OperationResult> OpenAsync(CancellationToken ct = default)
     {
-        _client = new TcpClient();
-        await _client.ConnectAsync(Host, Port, ct).ConfigureAwait(false);
+        if (_client is not null)
+        {
+            return OperationResult.Ok("VAS 6154 session is already open.");
+        }
+
+        var client = new TcpClient();
+        try
+        {
+            await client.ConnectAsync(Host, Port, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
+
+        _client = client;
         return OperationResult.Ok();
     }
 

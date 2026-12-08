@@ -33,10 +33,6 @@ public sealed partial class InterfacesViewModel : ObservableObject
     [ObservableProperty]
     private string connectionStatusText = "Ingen session öppnad.";
 
-    /// <summary>True when a session is currently open for the given row's interface.</summary>
-    public bool IsConnected(InterfaceRowViewModel row) =>
-        row is not null && row.IsConnected;
-
     [RelayCommand]
     public async Task RefreshAsync()
     {

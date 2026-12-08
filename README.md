@@ -25,7 +25,7 @@ manual transmission**.
 | Per-interface **Anslut** / **Koppla från** in the interface table, with honest success/error text | Working |
 | SQLite database created by EF Core migration | Working |
 | File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
-| Automated tests | 81 passing |
+| Automated tests | 84 passing |
 | OBD-II communication, fault code reading, live data | **Not implemented** (Phase 4) |
 | VAG-specific diagnostics | **Not implemented** (Phase 5) |
 | AI analysis | **Not implemented** (Phase 7) |

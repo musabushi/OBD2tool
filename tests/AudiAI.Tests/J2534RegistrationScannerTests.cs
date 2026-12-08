@@ -42,7 +42,7 @@ public sealed class J2534RegistrationScannerTests
         var descriptor = Assert.Single(result);
         Assert.Equal(InterfaceAvailability.IncompatibleBitness, descriptor.Availability);
         Assert.Equal(TransportBitness.X86, descriptor.Bitness);
-        Assert.Contains("Bridge32", descriptor.StatusReason, StringComparison.Ordinal);
+        Assert.Contains("J2534Host", descriptor.StatusReason, StringComparison.Ordinal);
     }
 
     [Fact]
