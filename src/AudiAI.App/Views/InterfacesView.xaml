@@ -57,17 +57,20 @@
                         <DataGridTemplateColumn Header="Session" Width="180">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="Anslut"
-                                                Command="{Binding DataContext.ConnectCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                CommandParameter="{Binding}"
-                                                IsEnabled="{Binding CanConnect}"
-                                                Padding="8,2" Margin="0,0,4,0" />
-                                        <Button Content="Koppla från"
-                                                Command="{Binding DataContext.DisconnectCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                CommandParameter="{Binding}"
-                                                IsEnabled="{Binding IsConnected}"
-                                                Padding="8,2" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SessionText}" Margin="0,0,0,2" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Anslut"
+                                                    Command="{Binding DataContext.ConnectCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}"
+                                                    IsEnabled="{Binding CanConnect}"
+                                                    Padding="8,2" Margin="0,0,4,0" />
+                                            <Button Content="Koppla från"
+                                                    Command="{Binding DataContext.DisconnectCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}"
+                                                    IsEnabled="{Binding IsConnected}"
+                                                    Padding="8,2" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

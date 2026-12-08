@@ -74,6 +74,32 @@ public sealed class InterfacesSessionTests
     }
 
     [Fact]
+    public async Task DisconnectAsync_WithoutOpenSessionReportsNoSessionAndDoesNotClose()
+    {
+        var (viewModel, row, manager) = await CreateWithManagerAsync();
+
+        await viewModel.DisconnectAsync(row);
+
+        Assert.False(row.IsConnected);
+        Assert.Empty(manager.Closed);
+        Assert.Contains("Ingen session", viewModel.ConnectionStatusText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_PreservesConnectedStateForOpenSession()
+    {
+        var (viewModel, row, _) = await CreateWithManagerAsync();
+        await viewModel.ConnectAsync(row);
+
+        await viewModel.RefreshAsync();
+
+        var refreshed = Assert.Single(viewModel.Interfaces);
+        Assert.True(refreshed.IsConnected);
+        Assert.Equal("Ansluten", refreshed.SessionText);
+        Assert.False(refreshed.CanConnect);
+    }
+
+    [Fact]
     public async Task ConnectAsync_WithoutManagerReportsUnavailableInsteadOfThrowing()
     {
         var viewModel = new InterfacesViewModel(new FakeDiscoveryService(Descriptor()));

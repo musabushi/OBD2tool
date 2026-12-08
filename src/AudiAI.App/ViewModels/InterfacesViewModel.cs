@@ -12,6 +12,7 @@ public sealed partial class InterfacesViewModel : ObservableObject
 {
     private readonly IInterfaceDiscoveryService _discovery;
     private readonly IDiagnosticSessionManager? _sessions;
+    private readonly HashSet<string> _connectedInterfaceIds = new(StringComparer.Ordinal);
 
     public InterfacesViewModel(
         IInterfaceDiscoveryService discovery,
@@ -45,14 +46,18 @@ public sealed partial class InterfacesViewModel : ObservableObject
         }
 
         IsBusy = true;
-        Interfaces.Clear();
 
         try
         {
             var discovered = await _discovery.DiscoverAsync();
+
+            Interfaces.Clear();
             foreach (var descriptor in discovered)
             {
-                Interfaces.Add(new InterfaceRowViewModel(descriptor));
+                var row = new InterfaceRowViewModel(descriptor);
+                // Keep the session state across a rescan: an open session is still open.
+                row.IsConnected = _connectedInterfaceIds.Contains(descriptor.Id);
+                Interfaces.Add(row);
             }
 
             LastScanText = $"Senast skannad {DateTime.Now:HH:mm:ss} - {Interfaces.Count} gränssnitt hittade.";
@@ -92,6 +97,7 @@ public sealed partial class InterfacesViewModel : ObservableObject
         try
         {
             await _sessions.OpenSession(interfaceId);
+            _connectedInterfaceIds.Add(interfaceId);
             row.IsConnected = true;
             ConnectionStatusText = $"Session öppnad för {row.DisplayName}. Ingen biltrafik har skickats.";
             Log.Information("Opened diagnostic session for {InterfaceId}", interfaceId);
@@ -112,11 +118,18 @@ public sealed partial class InterfacesViewModel : ObservableObject
             return;
         }
 
+        if (!row.IsConnected)
+        {
+            ConnectionStatusText = $"Ingen session är öppen för {row.DisplayName}.";
+            return;
+        }
+
         var interfaceId = row.Descriptor.Id;
 
         try
         {
             await _sessions.CloseSession(interfaceId);
+            _connectedInterfaceIds.Remove(interfaceId);
             row.IsConnected = false;
             ConnectionStatusText = $"Session stängd för {row.DisplayName}.";
             Log.Information("Closed diagnostic session for {InterfaceId}", interfaceId);
