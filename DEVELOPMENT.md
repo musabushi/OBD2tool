@@ -15,7 +15,12 @@ AudiAI.App (WPF, net10.0-windows10.0.19041.0)
    +--> AudiAI.Core          (net10.0)          models, interfaces, bridge wire format
 
 AudiAI.Bridge32 (x86 console host) --> AudiAI.Communication, AudiAI.Core
+AudiAI.J2534Host (x86 console host, native backend) --> AudiAI.Communication, AudiAI.Core
 ```
+
+`AudiAI.J2534Host` is the host used by `J2534DiagnosticSession`. It implements `IPassThruApi`
+with real P/Invoke against the vendor DLL and serves the same line protocol through
+`BridgeServer`. `AudiAI.Bridge32` remains the probe/simulator host.
 
 Rules:
 
@@ -87,6 +92,61 @@ without starting WPF.
 ```powershell
 dotnet tool install --global dotnet-ef --version 10.0.15
 dotnet ef migrations add <Name> --project src\AudiAI.Storage --startup-project src\AudiAI.Storage --output-dir Migrations
+```
+
+### D9 - Two separate session transports, never mixed
+
+A diagnostic session is bound to exactly one discovered interface. `DiagnosticSessionManager`
+selects the implementation from `descriptor.Technology`:
+
+- `J2534` → `J2534DiagnosticSession` over a `BridgeClient` that starts
+  `AudiAI.J2534Host --j2534` as a 32-bit process. The session opens the device
+  (`PassThruOpen`) and closes it; no channel is connected and no message is sent.
+- `VAS 6154` → `Vas6154DiagnosticSession` over a direct TCP/IP DoIP connection to
+  `192.168.13.69:13400`. The USB path is an explicit `OpenUsbAsync` stub that throws
+  `NotSupportedException`; it is not silently tried through TCP.
+
+The manager caches one open session per interface id and refuses unknown technologies. There is
+no shared transport and no fallback from one cable to the other: mixing them would make it
+impossible to say which adapter produced a result. The session types are constructed inside the
+manager because their constructors take transport arguments; they are deliberately **not**
+DI-registered. `ValidateOnBuild` is enabled so a future unresolvable registration fails at
+startup rather than at first use.
+
+`J2534HostLocator` resolves the published host: it looks next to the app first and then walks up
+towards the repository root, which is how `dotnet run` finds `artifacts\j2534host`. If nothing is
+found it returns that conventional path and `BridgeClient.StartProcess` reports the missing
+executable verbatim; the UI shows that error instead of pretending to be connected.
+
+## Dual-interface sessions (Phase 3, step 2)
+
+Implemented in commits `70cb06b`..`42d34c0` (plan base `7097520`):
+
+- `J2534DiagnosticSession`, `Vas6154DiagnosticSession`, `IDiagnosticSessionManager` and
+  `DiagnosticSessionManager`;
+- `AudiAI.J2534Host` with `J2534PassThruApi` (P/Invoke, `out ushort` for J2534 `PWORD`) and
+  `--probe`;
+- per-interface **Anslut**/**Koppla från** in `InterfacesView.xaml`, backed by observable row
+  state (`IsConnected`, `SessionText`, `CanConnect`) and a dedicated `ConnectionStatusText`.
+
+Verification status:
+
+| Check | Result |
+| --- | --- |
+| `dotnet build -c Release` | 0 warnings, 0 errors |
+| `dotnet test` | 79 passed (77 `AudiAI.Tests` + 2 `AudiAI.J2534HostTests`) |
+| J2534 host finds the driver and answers `PassThruOpen` | Verified earlier, `STATUS_NOERROR` |
+| `PassThruConnect` against an A3 8P | **Not run** |
+| VAS DoIP connect | **Not verified** (port 13400 not listening when checked) |
+| VAS USB path | **Not implemented** (explicit stub) |
+| Any vehicle message | Never sent |
+
+Remaining hardware gates are unchanged: do not claim A3 8P communication, protocol support or
+ECU data until `PassThruConnect` or DoIP has been exercised on the car. Results must be written
+here with the date and the exact adapter/vehicle state.
+
+```powershell
+dotnet publish src\AudiAI.J2534Host -c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts\j2534host
 ```
 
 ## Bridge probe (Phase 3, step 1)

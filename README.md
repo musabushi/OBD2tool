@@ -4,10 +4,11 @@ A Windows workshop application for read-only vehicle diagnostics with an AI-assi
 analysis layer. The first supported vehicle is an **Audi A3 8P, model year 2007, 1.6 MPI (BGU),
 manual transmission**.
 
-> **Status: Phase 1 complete; Phase 3 in progress.** The application starts, discovers installed
-> diagnostic interfaces, stores its data and can talk to the 32-bit bridge through a versioned
-> protocol (simulator backend). It does **not** talk to a vehicle yet, and it never will unless the
-> communication layer is implemented and verified in a later phase.
+> **Status: Phase 1 complete; Phase 3 (communication) in progress.** The application starts,
+> discovers installed diagnostic interfaces, stores its data and can open a diagnostic session on
+> exactly one discovered interface at a time: J2534 through the 32-bit host, VAS 6154 through a
+> TCP/IP DoIP connection. No ECU is read, no fault code is requested and no vehicle message is
+> sent yet.
 
 ## What works today
 
@@ -19,10 +20,12 @@ manual transmission**.
 | J2534 driver architecture check from the PE header (no DLL is loaded) | Working |
 | VAS 6154 detection through USB / Plug and Play | Working |
 | 32-bit bridge probe: loads a J2534 driver, checks exports, calls `PassThruOpen`/`Close` | Working — the attached adapter answers `STATUS_NOERROR` (no channel, no vehicle traffic) |
-| 32-bit bridge protocol: `ping`/`open`/`connect`/`close` over JSON lines, with timeout and error mapping | Working against the simulator |
+| 32-bit bridge protocol: `ping`/`open`/`connect`/`close` over JSON lines, with timeout and error mapping | Working against the simulator and the J2534 host |
+| Dual-interface diagnostic sessions, one interface per session (never mixed) | Implemented; J2534 device open verified, VAS TCP/DoIP not yet reachable on the test bench |
+| Per-interface **Anslut** / **Koppla från** in the interface table, with honest success/error text | Working |
 | SQLite database created by EF Core migration | Working |
 | File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
-| Automated tests | 59 passing |
+| Automated tests | 79 passing |
 | OBD-II communication, fault code reading, live data | **Not implemented** (Phase 4) |
 | VAG-specific diagnostics | **Not implemented** (Phase 5) |
 | AI analysis | **Not implemented** (Phase 7) |
@@ -46,9 +49,19 @@ is handed.
 ```powershell
 dotnet restore
 dotnet build AudiAIDiagnostic.sln -c Release
-dotnet test tests\AudiAI.Tests\AudiAI.Tests.csproj -c Release
+dotnet test AudiAIDiagnostic.sln -c Release
 dotnet run --project src\AudiAI.App
 ```
+
+The J2534 session needs the separate 32-bit host. Publish it once (x86 .NET runtime is not
+installed system-wide, so the host is self-contained):
+
+```powershell
+dotnet publish src\AudiAI.J2534Host -c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts\j2534host
+```
+
+During development `J2534HostLocator` finds `artifacts\j2534host` from the repository root; a
+published app looks for the same folder next to `AudiAI.App.exe`.
 
 The application writes to `%LOCALAPPDATA%\AudiAIDiagnostic`:
 
@@ -66,7 +79,7 @@ Discovery is read-only and reports what it actually found. On this machine the 6
 | Drew Technologies - MongoosePro JLR | `monpj432.dll` 1.1.16.0 | x86 | Incompatible with this 64-bit process |
 | SPX Corporation - SPX-MVCI | `C:\SPX\spxvci32.dll` | x86 | Incompatible with this 64-bit process |
 | DENSO - TIS Techstream VIM | `ComTol32.dll` 13.0.12.0 | x86 | Incompatible with this 64-bit process |
-| VAS 6154 | usbrndis6 (ACTIA I+ME) | USB/RNDIS | Connected: `USB\VID_103A&PID_6154\111111`, `192.168.13.240`, enhet på `192.168.13.69`. Inte en J2534-enhet — DoIP-kabel, kommunikation inte verifierad (fas 5). |
+| VAS 6154 | usbrndis6 (ACTIA I+ME) | USB/RNDIS | Connected: `USB\VID_103A&PID_6154\111111`, `192.168.13.240`, enhet på `192.168.13.69`. Inte en J2534-enhet — DoIP-sessionen är implementerad men port 13400 svarade inte vid kontroll. |
 
 "0 of 4 ready" is therefore the honest result: every installed J2534 driver is 32-bit and cannot
 be loaded into the 64-bit UI process. `AudiAI.Bridge32` is the x86 host for them.
@@ -102,14 +115,16 @@ AudiAIDiagnostic.sln
 src/
   AudiAI.App/            WPF shell, MVVM view models, views, theme, settings
   AudiAI.Core/           domain models and all transport interfaces (no dependencies)
-  AudiAI.Communication/  read-only J2534/VAS discovery and the bridge protocol/client
+  AudiAI.Communication/  read-only J2534/VAS discovery, bridge protocol/client and sessions
   AudiAI.Vehicle/        vehicle profiles, sensor catalogue, profile validation
   AudiAI.AI/             AI provider settings and the not-configured placeholder
   AudiAI.Storage/        EF Core DbContext, entities, migrations
   AudiAI.Reporting/      report contract placeholder
   AudiAI.Bridge32/       x86 helper host: driver probe and bridge protocol server
+  AudiAI.J2534Host/      x86 host for the native J2534 backend used by diagnostic sessions
 tests/
-  AudiAI.Tests/          xUnit tests for discovery, profiles, storage, view models and the bridge
+  AudiAI.Tests/          xUnit tests for discovery, profiles, storage, view models and sessions
+  AudiAI.J2534HostTests/ opt-in process test for the published 32-bit host
 tools/
   WindowsDriverPolicy.ps1  diagnoses (and optionally disables) the 2026 driver-signing policy
 ```
@@ -139,20 +154,50 @@ dotnet publish src\AudiAI.Bridge32 -c Release -r win-x86 --self-contained -p:Pub
 '{"v":1,"id":1,"method":"ping"}' | & artifacts\bridge32\AudiAI.Bridge32.exe --bridge --simulate
 ```
 
-The native backend (`--bridge` without `--simulate`) is not implemented yet; it exits with code 3
-instead of pretending to talk to a vehicle. Details in `DEVELOPMENT.md`.
+The simulator is used by the bridge tests and `--bridge --simulate`. The native J2534 backend
+lives in the separate 32-bit `AudiAI.J2534Host --j2534` process, which is what the diagnostic
+session starts; that host loads the real driver and calls `PassThruOpen`/`PassThruClose` only.
+No protocol method writes a message, starts a filter, issues an IOCTL or sends anything to a
+vehicle. Details in `DEVELOPMENT.md`.
+
+## Diagnostic sessions
+
+`InterfacesViewModel` exposes one **Anslut** button per discovered interface and one **Koppla
+från** button once connected. The session manager opens at most one session per interface and
+binds each session to exactly one transport:
+
+| Interface | Transport | Open step |
+| --- | --- | --- |
+| J2534 | `BridgeClient` → 32-bit `AudiAI.J2534Host --j2534` → vendor DLL | `PassThruOpen`, then `PassThruClose` on disconnect |
+| VAS 6154 | TCP/IP DoIP to `192.168.13.69:13400` | TCP connect, then close on disconnect |
+
+Rules enforced by the code and tests:
+
+- J2534 and VAS are never mixed in one session; the technology comes from the discovered
+  descriptor and an unknown technology is rejected.
+- Nothing connects automatically at startup. The user clicks **Anslut**.
+- A failed open keeps the row disconnected and shows the real exception text; it never reports a
+  false connection.
+- The USB path for the VAS cable is not implemented yet (`OpenUsbAsync` throws
+  `NotSupportedException`); only the DoIP/TCP path is wired.
+- Only device/TCP open-close happens. There is no ECU read, no DTC request and no vehicle message.
+
+The VAS DoIP port `13400` was not listening when checked on the test bench, so the VAS TCP path
+is implemented and unit-tested against a fake listener but unverified against the cable. The
+MongoosePro JLR adapter answers `PassThruOpen` (`STATUS_NOERROR`), but `PassThruConnect` against
+the car has not been run.
 
 ## Next phase
 
-The protocol and simulator are done, and the attached adapter now opens (`STATUS_NOERROR`). Three
-things remain in Phase 3:
+The dual-interface session layer is implemented and tested. What remains before any ECU data can
+be claimed:
 
-1. implement the native J2534 backend behind `IPassThruApi` (load the driver, `PassThruOpen`,
-   `PassThruConnect`) and select it with `--bridge`;
-2. add a connect button and honest per-interface status in the UI, with crash and timeout
-   handling when the bridge process dies;
-3. prove `PassThruConnect` against the car with the ignition on and the engine off — the JLR
-   variant's ability to speak the A3 8P protocol is still unverified.
+1. package the published `AudiAI.J2534Host` folder with the app (the locator finds it during
+   development, but a clean deployed build still needs the publish step above);
+2. prove `PassThruConnect` against the car with the ignition on and the engine off — the JLR
+   variant's ability to speak the A3 8P protocol is still unverified;
+3. verify the VAS 6154 DoIP path once port `13400` answers, and implement/verify the USB path;
+4. add honest crash and timeout handling when the bridge or TCP peer dies mid-session.
 
 OBD-II reads (VIN, DTCs, supported PIDs, live data) come after that. See `DEVELOPMENT.md` for the
 roadmap and its gates.
