@@ -6,6 +6,7 @@
     <RootNamespace>AudiAI.J2534Host</RootNamespace>
     <AssemblyName>AudiAI.J2534Host</AssemblyName>
     <PlatformTarget>x86</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

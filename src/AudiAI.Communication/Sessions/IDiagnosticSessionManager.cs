@@ -25,4 +25,12 @@ public interface IDiagnosticSessionManager
     Task CloseSession(
         string interfaceId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns true if a session is bound to <paramref name="interfaceId"/> and its
+    /// transport is still alive. False if no session exists or the transport died.
+    /// </summary>
+    Task<bool> TryGetSessionIsOpen(
+        string interfaceId,
+        CancellationToken ct = default);
 }

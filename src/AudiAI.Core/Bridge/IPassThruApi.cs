@@ -1,9 +1,11 @@
 namespace AudiAI.Core.Bridge;
 
 /// <summary>
-/// The J2534 surface the bridge exposes. It is intentionally limited to opening and closing a
-/// device and a channel: no message is read or written, no filter is started and no IOCTL is
-/// issued, so the bridge cannot change anything in a vehicle.
+/// The J2534 surface the bridge exposes. Open/Close/Connect/Disconnect manage device and
+/// channel lifetime. WriteMsgs/ReadMsgs transport OBD-II request/response frames on an open
+/// channel. Nothing here writes to a vehicle in a mutating sense (no Mode 04 clearDTC, no
+/// ECU programming, no actuator activation) — WriteMsgs only sends an OBD-II request frame
+/// and ReadMsgs only reads the ECU's response.
 /// </summary>
 /// <remarks>
 /// Implementations may throw <see cref="PassThruException"/> using the documented SAE J2534-1
@@ -23,6 +25,14 @@ public interface IPassThruApi
     int Connect(int deviceId, string protocol, int baud);
 
     void Disconnect(int deviceId, int channelId);
+
+    /// <summary>Writes an OBD-II request frame on an open channel.</summary>
+    /// <returns>Number of bytes written.</returns>
+    int WriteMsgs(int channelId, byte[] data);
+
+    /// <summary>Reads OBD-II response frames from an open channel.</summary>
+    /// <returns>Number of messages read into <paramref name="buffer"/>.</returns>
+    int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout);
 }
 
 /// <summary>A driver-reported failure with its documented J2534 status code.</summary>

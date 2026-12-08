@@ -30,6 +30,22 @@ public static class J2534NativeAbi
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate int PassThruDisconnectDelegate(uint channelId);
 
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate int PassThruWriteMsgsDelegate(
+        uint channelId,
+        IntPtr data,
+        uint dataSize,
+        out uint numMsgs,
+        uint timeout);
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate int PassThruReadMsgsDelegate(
+        uint channelId,
+        IntPtr buffer,
+        uint bufferSize,
+        out uint numMsgs,
+        uint timeout);
+
     /// <summary>Maps the bridge's protocol name to a J2534-1 ProtocolID.</summary>
     /// <remarks>
     /// Flags are not exposed by the bridge protocol yet; the host passes 0. Unknown names are

@@ -153,6 +153,11 @@ public sealed class InterfacesSessionTests
             Closed.Add(interfaceId);
             return Task.CompletedTask;
         }
+
+        public Task<bool> TryGetSessionIsOpen(
+            string interfaceId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Opened.Contains(interfaceId) && !Closed.Contains(interfaceId));
     }
 
     private sealed class StubSession : IDiagnosticSession

@@ -53,3 +53,7 @@ public sealed record PingResult(bool Pong, int Protocol, string Backend);
 public sealed record OpenResult(int DeviceId);
 
 public sealed record ConnectResult(int ChannelId);
+
+public sealed record ObdRequestParams(int ChannelId, string Data);
+
+public sealed record ObdRequestResult(string Data);

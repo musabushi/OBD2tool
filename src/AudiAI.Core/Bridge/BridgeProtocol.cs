@@ -7,12 +7,14 @@ namespace AudiAI.Core.Bridge;
 /// </summary>
 public static class BridgeProtocol
 {
-    public const int Version = 1;
+    public const int Version = 2;
 }
 
 /// <summary>
-/// The complete method surface of the bridge. It deliberately stops at opening a channel:
-/// there is no write, no IOCTL, no filter and no message method in this protocol.
+/// The complete method surface of the bridge. Open/Close/Connect/Disconnect manage device
+/// and channel lifetime. obdRequest transports OBD-II request/response frames on an open
+/// channel. There is no IOCTL, no filter and no mutating write (no Mode 04 clearDTC, no
+/// ECU programming, no actuator activation) in this protocol.
 /// </summary>
 public static class BridgeMethods
 {
@@ -21,6 +23,7 @@ public static class BridgeMethods
     public const string Close = "close";
     public const string Connect = "connect";
     public const string Disconnect = "disconnect";
+    public const string ObdRequest = "obdRequest";
 }
 
 /// <summary>Machine-readable error codes carried in a failed bridge response.</summary>

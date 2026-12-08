@@ -35,6 +35,14 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             return OperationResult.Ok("J2534 session is already open.");
         }
 
+        // If the bridge process died while a previous session was marked open,
+        // drop the stale state so the user can reconnect honestly.
+        if (_client.HasExited)
+        {
+            IsOpen = false;
+            _deviceId = -1;
+        }
+
         _deviceId = await _client.OpenAsync(null, cancellationToken).ConfigureAwait(false);
         IsOpen = true;
         return OperationResult.Ok();
@@ -47,6 +55,14 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             return OperationResult.Ok("J2534 session is not open.");
         }
 
+        if (_client.HasExited)
+        {
+            // Transport is already dead; just clear local state.
+            IsOpen = false;
+            _deviceId = -1;
+            return OperationResult.Ok("Bridge process had exited; session cleared.");
+        }
+
         await _client.CloseAsync(_deviceId, cancellationToken).ConfigureAwait(false);
         IsOpen = false;
         return OperationResult.Ok();
@@ -54,7 +70,7 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
 
     public async ValueTask DisposeAsync()
     {
-        if (IsOpen)
+        if (IsOpen && !_client.HasExited)
         {
             IsOpen = false;
             try
@@ -65,6 +81,11 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             {
                 // Best-effort close: the transport may already be gone.
             }
+        }
+        else if (IsOpen && _client.HasExited)
+        {
+            IsOpen = false;
+            _deviceId = -1;
         }
 
         await _client.DisposeAsync().ConfigureAwait(false);

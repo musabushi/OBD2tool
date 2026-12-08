@@ -134,7 +134,7 @@ public sealed class BridgeServerTests
     [Fact]
     public void UnsupportedProtocolVersion_IsRejected()
     {
-        var response = Handle(Server(), Json(15, "ping", version: 2));
+        var response = Handle(Server(), Json(15, "ping", version: 1));
 
         Assert.False(response.Ok);
         Assert.Equal(BridgeErrorCodes.ProtocolVersion, response.Error!.Code);

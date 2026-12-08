@@ -121,4 +121,22 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
             }
         }
     }
+
+    public async Task<bool> TryGetSessionIsOpen(
+        string interfaceId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(interfaceId))
+        {
+            return false;
+        }
+
+        if (!_sessions.TryGetValue(interfaceId, out var session))
+        {
+            return false;
+        }
+
+        // J2534: bridge process may have exited. VAS: TCP peer may have dropped.
+        return session.IsOpen;
+    }
 }

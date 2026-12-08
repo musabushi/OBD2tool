@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Abstractions;
@@ -47,11 +48,29 @@ public sealed partial class InterfacesViewModel : ObservableObject
         {
             var discovered = await _discovery.DiscoverAsync();
 
+            // Sync connected state with actual session health before rebuilding rows.
+            // If a transport died (bridge process or TCP peer), clear the stale flag.
+            if (_sessions is not null)
+            {
+                var toRemove = new List<string>();
+                foreach (var id in _connectedInterfaceIds)
+                {
+                    if (!await _sessions.TryGetSessionIsOpen(id))
+                    {
+                        toRemove.Add(id);
+                        Log.Warning("Session for {InterfaceId} is no longer open; clearing stale state.", id);
+                    }
+                }
+                foreach (var id in toRemove)
+                {
+                    _connectedInterfaceIds.Remove(id);
+                }
+            }
+
             Interfaces.Clear();
             foreach (var descriptor in discovered)
             {
                 var row = new InterfaceRowViewModel(descriptor);
-                // Keep the session state across a rescan: an open session is still open.
                 row.IsConnected = _connectedInterfaceIds.Contains(descriptor.Id);
                 Interfaces.Add(row);
             }
@@ -114,13 +133,17 @@ public sealed partial class InterfacesViewModel : ObservableObject
             return;
         }
 
-        if (!row.IsConnected)
+        var interfaceId = row.Descriptor.Id;
+
+        // Verify the session is actually alive before treating it as connected.
+        var isActuallyOpen = await _sessions.TryGetSessionIsOpen(interfaceId);
+        if (!isActuallyOpen)
         {
+            _connectedInterfaceIds.Remove(interfaceId);
+            row.IsConnected = false;
             ConnectionStatusText = $"Ingen session är öppen för {row.DisplayName}.";
             return;
         }
-
-        var interfaceId = row.Descriptor.Id;
 
         try
         {

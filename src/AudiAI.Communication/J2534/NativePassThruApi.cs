@@ -5,8 +5,9 @@ namespace AudiAI.Communication.J2534;
 /// <summary>
 /// Thin, testable wrapper around an injected <see cref="IPassThruApi"/>. It exposes the
 /// J2534-native surface ("j2534-native") and delegates every call to the backend.
-/// No message, filter or IOCTL methods are part of this surface; the bridge protocol
-/// stays read-only.
+/// WriteMsgs/ReadMsgs transport OBD-II request/response frames; nothing here writes to a
+/// vehicle in a mutating sense (no Mode 04 clearDTC, no ECU programming, no actuator
+/// activation).
 /// </summary>
 public sealed class NativePassThruApi : IPassThruApi
 {
@@ -23,4 +24,9 @@ public sealed class NativePassThruApi : IPassThruApi
     public int Connect(int deviceId, string protocol, int baud) => _inner.Connect(deviceId, protocol, baud);
 
     public void Disconnect(int deviceId, int channelId) => _inner.Disconnect(deviceId, channelId);
+
+    public int WriteMsgs(int channelId, byte[] data) => _inner.WriteMsgs(channelId, data);
+
+    public int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout)
+        => _inner.ReadMsgs(channelId, buffer, out numMsgs, timeout);
 }

@@ -99,6 +99,7 @@ public sealed class BridgeServer
                 BridgeMethods.Close => HandleClose(request),
                 BridgeMethods.Connect => HandleConnect(request),
                 BridgeMethods.Disconnect => HandleDisconnect(request),
+                BridgeMethods.ObdRequest => HandleObdRequest(request),
                 _ => Error(
                     request.Id,
                     BridgeErrorCodes.UnknownMethod,
@@ -165,6 +166,37 @@ public sealed class BridgeServer
         var parameters = RequireParams<DisconnectParams>(request);
         _api.Disconnect(parameters.DeviceId, parameters.ChannelId);
         return Ok(request.Id, new { disconnected = true });
+    }
+
+    private BridgeResponse HandleObdRequest(BridgeRequest request)
+    {
+        var parameters = RequireParams<ObdRequestParams>(request);
+
+        if (string.IsNullOrWhiteSpace(parameters.Data))
+        {
+            throw new BadRequestException("obdRequest requires a non-empty 'data' field (hex-encoded).");
+        }
+
+        byte[] requestBytes;
+        try
+        {
+            requestBytes = Convert.FromHexString(parameters.Data);
+        }
+        catch (FormatException ex)
+        {
+            throw new BadRequestException($"obdRequest 'data' is not valid hex: {ex.Message}");
+        }
+
+        var writeStatus = _api.WriteMsgs(parameters.ChannelId, requestBytes);
+        _log?.Invoke($"obdRequest: wrote {writeStatus} bytes on channel {parameters.ChannelId}");
+
+        var buffer = new byte[4096];
+        var bytesRead = _api.ReadMsgs(parameters.ChannelId, buffer, out var numMsgs, 1000);
+        _log?.Invoke($"obdRequest: read {bytesRead} byte(s) in {numMsgs} message(s) on channel {parameters.ChannelId}");
+
+        var responseBytes = bytesRead > 0 ? buffer.Take(bytesRead).ToArray() : Array.Empty<byte>();
+
+        return Ok(request.Id, new ObdRequestResult(Convert.ToHexString(responseBytes)));
     }
 
     private static T RequireParams<T>(BridgeRequest request) where T : class

@@ -120,7 +120,7 @@ public sealed class BridgeClientTests
             await reader.ReadLineAsync();
 
             var writer = new StreamWriter(responses.Writer.AsStream(), new UTF8Encoding(false)) { AutoFlush = true };
-            await writer.WriteLineAsync("""{"v":2,"id":1,"ok":true,"result":{}}""");
+            await writer.WriteLineAsync("""{"v":1,"id":1,"ok":true,"result":{}}""");
             await writer.FlushAsync();
         });
 

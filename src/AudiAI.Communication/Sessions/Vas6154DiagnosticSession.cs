@@ -36,7 +36,16 @@ public sealed class Vas6154DiagnosticSession : IDiagnosticSession
     {
         if (_client is not null)
         {
-            return OperationResult.Ok("VAS 6154 session is already open.");
+            // If the TCP peer dropped, clear the dead client so the user can reconnect.
+            if (!_client.Connected)
+            {
+                _client.Dispose();
+                _client = null;
+            }
+            else
+            {
+                return OperationResult.Ok("VAS 6154 session is already open.");
+            }
         }
 
         var client = new TcpClient();
@@ -56,7 +65,14 @@ public sealed class Vas6154DiagnosticSession : IDiagnosticSession
 
     public Task<OperationResult> CloseAsync(CancellationToken ct = default)
     {
-        _client?.Close();
+        if (_client is null || !_client.Connected)
+        {
+            _client?.Dispose();
+            _client = null;
+            return Task.FromResult(OperationResult.Ok("VAS 6154 session is not open."));
+        }
+
+        _client.Close();
         _client = null;
         return Task.FromResult(OperationResult.Ok());
     }

@@ -131,7 +131,7 @@ public sealed class BridgeClient : IAsyncDisposable
             new DisconnectParams(deviceId, channelId),
             cancellationToken).ConfigureAwait(false);
 
-    private async Task<JsonElement> SendAsync(
+    internal async Task<JsonElement> SendAsync(
         string method,
         object? parameters,
         CancellationToken cancellationToken)

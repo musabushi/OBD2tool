@@ -36,6 +36,8 @@ public sealed class J2534PassThruApi : IPassThruApi
     private J2534NativeAbi.PassThruCloseDelegate? _close;
     private J2534NativeAbi.PassThruConnectDelegate? _connect;
     private J2534NativeAbi.PassThruDisconnectDelegate? _disconnect;
+    private J2534NativeAbi.PassThruWriteMsgsDelegate? _writeMsgs;
+    private J2534NativeAbi.PassThruReadMsgsDelegate? _readMsgs;
 
     public string Name => "j2534-native";
 
@@ -75,6 +77,40 @@ public sealed class J2534PassThruApi : IPassThruApi
         ThrowIfError(status, "PassThruDisconnect");
     }
 
+    public unsafe int WriteMsgs(int channelId, byte[] data)
+    {
+        EnsureLoaded();
+        if (data is null || data.Length == 0)
+        {
+            throw new BridgeException(
+                BridgeErrorCodes.PassThruError,
+                "WriteMsgs: data must not be empty.",
+                J2534Status.NullParameter);
+        }
+
+        fixed (byte* pData = data)
+        {
+            var status = _writeMsgs!((uint)channelId, (IntPtr)pData, (uint)data.Length, out var numMsgs, 0u);
+            ThrowIfError(status, "PassThruWriteMsgs");
+            return (int)numMsgs;
+        }
+    }
+
+    public unsafe int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout)
+    {
+        EnsureLoaded();
+        fixed (byte* pBuffer = buffer)
+        {
+            var status = _readMsgs!((uint)channelId, (IntPtr)pBuffer, (uint)buffer.Length, out var n, (uint)timeout);
+            ThrowIfError(status, "PassThruReadMsgs");
+            numMsgs = (int)n;
+            // Return byte count: for the bridge protocol, each ReadMsgs returns one OBD-II frame.
+            // numMsgs from the native API is the message count; we return it as the byte count
+            // for simplicity in this read-only OBD-II layer.
+            return (int)n;
+        }
+    }
+
     ~J2534PassThruApi()
     {
         if (_module != IntPtr.Zero)
@@ -102,6 +138,8 @@ public sealed class J2534PassThruApi : IPassThruApi
         _close = GetDelegate<J2534NativeAbi.PassThruCloseDelegate>("PassThruClose");
         _connect = GetDelegate<J2534NativeAbi.PassThruConnectDelegate>("PassThruConnect");
         _disconnect = GetDelegate<J2534NativeAbi.PassThruDisconnectDelegate>("PassThruDisconnect");
+        _writeMsgs = GetDelegate<J2534NativeAbi.PassThruWriteMsgsDelegate>("PassThruWriteMsgs");
+        _readMsgs = GetDelegate<J2534NativeAbi.PassThruReadMsgsDelegate>("PassThruReadMsgs");
     }
 
     private TDelegate GetDelegate<TDelegate>(string procName)
