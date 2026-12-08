@@ -3,8 +3,10 @@ using System.Windows;
 using AudiAI.AI;
 using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
+using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Discovery;
 using AudiAI.Communication.J2534;
+using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Vas;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
@@ -95,6 +97,30 @@ public partial class App : Application
         services.AddSingleton<Vas6154Detector>();
 
         services.AddSingleton<IInterfaceDiscoveryService, InterfaceDiscoveryService>();
+
+        // Diagnostic sessions (Task 6). The manager is a singleton and owns one open session
+        // per discovered interface. Each session type is transient so a fresh BridgeClient /
+        // process is created per open; the manager caches open sessions by interface id.
+        var j2534ExePath = Path.Combine(
+            AppContext.BaseDirectory,
+            "artifacts",
+            "j2534host",
+            "AudiAI.J2534Host.exe");
+        services.AddSingleton<IDiagnosticSessionManager>(sp =>
+        {
+            var discovery = sp.GetRequiredService<IInterfaceDiscoveryService>();
+            Func<string, BridgeClient> j2534Factory = _ =>
+                BridgeClient.StartProcess(j2534ExePath, ["--j2534"]);
+            return new DiagnosticSessionManager(
+                discovery,
+                j2534ExePath,
+                j2534Factory,
+                vasHost: "192.168.13.69",
+                vasPort: 13400);
+        });
+        services.AddTransient<J2534DiagnosticSession>();
+        services.AddTransient<Vas6154DiagnosticSession>();
+
         services.AddSingleton<IAiMechanicService, UnavailableAiMechanicService>();
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
 
