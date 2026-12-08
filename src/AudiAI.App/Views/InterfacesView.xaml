@@ -18,6 +18,8 @@
                 <StackPanel>
                     <TextBlock Text="LOKALT INSTALLERADE GRÄNSSNITT" Style="{StaticResource CardTitle}" />
                     <TextBlock Text="{Binding LastScanText}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                    <TextBlock Text="{Binding ConnectionStatusText}" Style="{StaticResource Caption}"
+                               Margin="0,4,0,0" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <Button Grid.Column="1"
@@ -52,6 +54,24 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Session" Width="180">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Anslut"
+                                                Command="{Binding DataContext.ConnectCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                IsEnabled="{Binding CanConnect}"
+                                                Padding="8,2" Margin="0,0,4,0" />
+                                        <Button Content="Koppla från"
+                                                Command="{Binding DataContext.DisconnectCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                IsEnabled="{Binding IsConnected}"
+                                                Padding="8,2" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Orsak" Binding="{Binding StatusReason}" Width="*" />
                     </DataGrid.Columns>
                 </DataGrid>
@@ -59,7 +79,7 @@
                 <Border Grid.Row="1" Background="{StaticResource SurfaceAltBrush}" Padding="14,10"
                         BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
-                               Text="J2534-drivrutiner är nästan alltid 32-bitars. Denna 64-bitarsprocess läser därför endast DLL-huvudet och rapporterar arkitektur — den läser aldrig in drivrutinen. Verifierad kommunikation kräver 32-bitarsbron som byggs i fas 3." />
+                               Text="J2534-drivrutiner är nästan alltid 32-bitars. Denna 64-bitarsprocess läser därför endast DLL-huvudet och rapporterar arkitektur — den läser aldrig in drivrutinen. En session binds till ett gränssnitt i taget och öppnar endast enheten; ingen diagnostik skickas till bilen." />
                 </Border>
             </Grid>
         </Border>

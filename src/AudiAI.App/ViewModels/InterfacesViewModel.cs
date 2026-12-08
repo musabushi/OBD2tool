@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Collections.Generic;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -8,11 +7,11 @@ using Serilog;
 
 namespace AudiAI.App.ViewModels;
 
+/// <summary>View model for the interface list and per-interface diagnostic sessions.</summary>
 public sealed partial class InterfacesViewModel : ObservableObject
 {
     private readonly IInterfaceDiscoveryService _discovery;
     private readonly IDiagnosticSessionManager? _sessions;
-    private readonly HashSet<string> _connectedInterfaceIds = [];
 
     public InterfacesViewModel(
         IInterfaceDiscoveryService discovery,
@@ -30,9 +29,12 @@ public sealed partial class InterfacesViewModel : ObservableObject
     [ObservableProperty]
     private string lastScanText = "Inte skannad ännu.";
 
+    [ObservableProperty]
+    private string connectionStatusText = "Ingen session öppnad.";
+
     /// <summary>True when a session is currently open for the given row's interface.</summary>
     public bool IsConnected(InterfaceRowViewModel row) =>
-        row is not null && _connectedInterfaceIds.Contains(row.Descriptor.Id);
+        row is not null && row.IsConnected;
 
     [RelayCommand]
     public async Task RefreshAsync()
@@ -43,21 +45,21 @@ public sealed partial class InterfacesViewModel : ObservableObject
         }
 
         IsBusy = true;
+        Interfaces.Clear();
+
         try
         {
-            var found = await _discovery.DiscoverAsync();
-            Interfaces.Clear();
-            foreach (var descriptor in found)
+            var discovered = await _discovery.DiscoverAsync();
+            foreach (var descriptor in discovered)
             {
                 Interfaces.Add(new InterfaceRowViewModel(descriptor));
             }
 
-            LastScanText = $"Senast skannad {DateTime.Now:HH:mm:ss} · {found.Count} gränssnitt";
-            Log.Information("Interface discovery returned {Count} entries", found.Count);
+            LastScanText = $"Senast skannad {DateTime.Now:HH:mm:ss} - {Interfaces.Count} gränssnitt hittade.";
         }
         catch (Exception ex)
         {
-            LastScanText = "Skanningen misslyckades: " + ex.Message;
+            LastScanText = $"Skanna misslyckades: {ex.Message}";
             Log.Error(ex, "Interface discovery failed");
         }
         finally
@@ -74,6 +76,37 @@ public sealed partial class InterfacesViewModel : ObservableObject
     [RelayCommand]
     public async Task ConnectAsync(InterfaceRowViewModel row)
     {
+        if (row is null)
+        {
+            return;
+        }
+
+        if (_sessions is null)
+        {
+            ConnectionStatusText = "Sessionshanteraren är inte tillgänglig i denna miljö.";
+            return;
+        }
+
+        var interfaceId = row.Descriptor.Id;
+
+        try
+        {
+            await _sessions.OpenSession(interfaceId);
+            row.IsConnected = true;
+            ConnectionStatusText = $"Session öppnad för {row.DisplayName}. Ingen biltrafik har skickats.";
+            Log.Information("Opened diagnostic session for {InterfaceId}", interfaceId);
+        }
+        catch (Exception ex)
+        {
+            ConnectionStatusText = $"Anslutning misslyckades för {row.DisplayName}: {ex.Message}";
+            Log.Error(ex, "Failed to open session for {InterfaceId}", interfaceId);
+        }
+    }
+
+    /// <summary>Closes the diagnostic session bound to <paramref name="row"/>'s interface.</summary>
+    [RelayCommand]
+    public async Task DisconnectAsync(InterfaceRowViewModel row)
+    {
         if (row is null || _sessions is null)
         {
             return;
@@ -83,14 +116,15 @@ public sealed partial class InterfacesViewModel : ObservableObject
 
         try
         {
-            await _sessions.OpenSession(interfaceId);
-            _connectedInterfaceIds.Add(interfaceId);
-            Log.Information("Opened diagnostic session for {InterfaceId}", interfaceId);
+            await _sessions.CloseSession(interfaceId);
+            row.IsConnected = false;
+            ConnectionStatusText = $"Session stängd för {row.DisplayName}.";
+            Log.Information("Closed diagnostic session for {InterfaceId}", interfaceId);
         }
         catch (Exception ex)
         {
-            LastScanText = $"Anslutning misslyckades för {row.DisplayName}: {ex.Message}";
-            Log.Error(ex, "Failed to open session for {InterfaceId}", interfaceId);
+            ConnectionStatusText = $"Frånkoppling misslyckades för {row.DisplayName}: {ex.Message}";
+            Log.Error(ex, "Failed to close session for {InterfaceId}", interfaceId);
         }
     }
 }

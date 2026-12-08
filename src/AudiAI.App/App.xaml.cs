@@ -81,7 +81,7 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private static ServiceProvider ConfigureServices(AppSettingsService settings)
+    internal static ServiceProvider ConfigureServices(AppSettingsService settings)
     {
         var services = new ServiceCollection();
 
@@ -99,18 +99,15 @@ public partial class App : Application
         services.AddSingleton<IInterfaceDiscoveryService, InterfaceDiscoveryService>();
 
         // Diagnostic sessions (Task 6). The manager is a singleton and owns one open session
-        // per discovered interface. Each session type is transient so a fresh BridgeClient /
-        // process is created per open; the manager caches open sessions by interface id.
-        var j2534ExePath = Path.Combine(
-            AppContext.BaseDirectory,
-            "artifacts",
-            "j2534host",
-            "AudiAI.J2534Host.exe");
+        // per discovered interface. It constructs the concrete session with a fresh bridge
+        // client on each open; the session types themselves are not DI-registered because
+        // their constructors take transport arguments (BridgeClient / host+port).
+        var j2534ExePath = J2534HostLocator.Resolve();
         services.AddSingleton<IDiagnosticSessionManager>(sp =>
         {
             var discovery = sp.GetRequiredService<IInterfaceDiscoveryService>();
-            Func<string, BridgeClient> j2534Factory = _ =>
-                BridgeClient.StartProcess(j2534ExePath, ["--j2534"]);
+            Func<string, BridgeClient> j2534Factory = path =>
+                BridgeClient.StartProcess(path, ["--j2534"]);
             return new DiagnosticSessionManager(
                 discovery,
                 j2534ExePath,
@@ -118,8 +115,6 @@ public partial class App : Application
                 vasHost: "192.168.13.69",
                 vasPort: 13400);
         });
-        services.AddTransient<J2534DiagnosticSession>();
-        services.AddTransient<Vas6154DiagnosticSession>();
 
         services.AddSingleton<IAiMechanicService, UnavailableAiMechanicService>();
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
@@ -135,7 +130,10 @@ public partial class App : Application
 
         services.AddSingleton<MainWindow>();
 
-        return services.BuildServiceProvider();
+        return services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true
+        });
     }
 
     private static void InitializeDatabase()
