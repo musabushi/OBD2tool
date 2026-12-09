@@ -237,6 +237,28 @@ public static class ObdSensorCatalogue
             Offset = -40d,
             Minimum = -40d,
             Maximum = 215d
+        },
+        new()
+        {
+            Key = "fuel.system.status.bank1",
+            DisplayName = "Bränslesystemstatus, bank 1",
+            Unit = "läge",
+            Source = Mode01Source + ", PID 0x03",
+            ObdPid = 0x03,
+            Scale = 1d,
+            Minimum = 0d,
+            Maximum = 7d
+        },
+        new()
+        {
+            Key = "obd.requirements",
+            DisplayName = "OBD-krav",
+            Unit = "läge",
+            Source = Mode01Source + ", PID 0x1C",
+            ObdPid = 0x1C,
+            Scale = 1d,
+            Minimum = 0d,
+            Maximum = 3d
         }
     ];
 }
