@@ -169,6 +169,74 @@ public static class ObdSensorCatalogue
             ObdPid = null,
             Scale = 1d,
             Minimum = 0d
+        },
+        new()
+        {
+            Key = "engine.lambda.commanded.bank1",
+            DisplayName = "Kommenderad lambda, bank 1",
+            Unit = "λ",
+            Source = Mode01Source + ", PID 0x24",
+            ObdPid = 0x24,
+            Scale = 2d / 65536d,
+            Minimum = 0d,
+            Maximum = 1.999d
+        },
+        new()
+        {
+            Key = "engine.fuel.pressure",
+            DisplayName = "Bränsletryck (relativt)",
+            Unit = "kPa",
+            Source = Mode01Source + ", PID 0x26",
+            ObdPid = 0x26,
+            Scale = 0.3d,
+            Minimum = 0d,
+            Maximum = 19660.5d
+        },
+        new()
+        {
+            Key = "engine.egr.error",
+            DisplayName = "EGR-fel",
+            Unit = "%",
+            Source = Mode01Source + ", PID 0x29",
+            ObdPid = 0x29,
+            Scale = 100d / 128d,
+            Offset = -100d,
+            Minimum = -100d,
+            Maximum = 99.2d
+        },
+        new()
+        {
+            Key = "engine.fuel.level",
+            DisplayName = "Bränslenivå",
+            Unit = "%",
+            Source = Mode01Source + ", PID 0x2F",
+            ObdPid = 0x2F,
+            Scale = 100d / 255d,
+            Minimum = 0d,
+            Maximum = 100d
+        },
+        new()
+        {
+            Key = "diagnostics.distance.since.codes.cleared",
+            DisplayName = "Körd sträcka sedan felkoder rensades",
+            Unit = "km",
+            Source = Mode01Source + ", PID 0x31",
+            ObdPid = 0x31,
+            Scale = 1d,
+            Minimum = 0d,
+            Maximum = 65535d
+        },
+        new()
+        {
+            Key = "engine.oil.temperature",
+            DisplayName = "Motoroljetemperatur",
+            Unit = "°C",
+            Source = Mode01Source + ", PID 0x5C",
+            ObdPid = 0x5C,
+            Scale = 1d,
+            Offset = -40d,
+            Minimum = -40d,
+            Maximum = 215d
         }
     ];
 }

@@ -106,4 +106,47 @@ public sealed class VehicleProfileTests
 
         Assert.Equal(50d, value);
     }
+
+    [Fact]
+    public void ObdSensorCatalogue_ContainsAdditionalMode01Pids()
+    {
+        var catalogue = ObdSensorCatalogue.Create();
+
+        Assert.Contains(catalogue, s => s.Key == "engine.lambda.commanded.bank1");
+        Assert.Contains(catalogue, s => s.Key == "engine.fuel.pressure");
+        Assert.Contains(catalogue, s => s.Key == "engine.egr.error");
+        Assert.Contains(catalogue, s => s.Key == "engine.fuel.level");
+        Assert.Contains(catalogue, s => s.Key == "diagnostics.distance.since.codes.cleared");
+        Assert.Contains(catalogue, s => s.Key == "engine.oil.temperature");
+
+        var added = catalogue.Where(s => new[]
+        {
+            "engine.lambda.commanded.bank1",
+            "engine.fuel.pressure",
+            "engine.egr.error",
+            "engine.fuel.level",
+            "diagnostics.distance.since.codes.cleared",
+            "engine.oil.temperature"
+        }.Contains(s.Key)).ToArray();
+
+        Assert.Equal(6, added.Length);
+
+        foreach (var sensor in added)
+        {
+            Assert.NotNull(sensor.ObdPid);
+            Assert.False(string.IsNullOrWhiteSpace(sensor.Unit));
+            Assert.NotEqual(0d, sensor.Scale);
+        }
+
+        // J1979-kontroll: PID måste matcha rätt storhet, annars visas fel data som rätt.
+        Assert.Equal(0x24, added.Single(s => s.Key == "engine.lambda.commanded.bank1").ObdPid);
+        Assert.Equal(0x26, added.Single(s => s.Key == "engine.fuel.pressure").ObdPid);
+        Assert.Equal(0x29, added.Single(s => s.Key == "engine.egr.error").ObdPid);
+        Assert.Equal(0x2F, added.Single(s => s.Key == "engine.fuel.level").ObdPid);
+        Assert.Equal(0x31, added.Single(s => s.Key == "diagnostics.distance.since.codes.cleared").ObdPid);
+        Assert.Equal(0x5C, added.Single(s => s.Key == "engine.oil.temperature").ObdPid);
+
+        // PID 0x26 = 0,3 kPa/bit enligt J1979.
+        Assert.Equal(0.3d, added.Single(s => s.Key == "engine.fuel.pressure").Scale, 6);
+    }
 }

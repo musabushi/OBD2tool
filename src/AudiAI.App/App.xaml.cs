@@ -6,10 +6,12 @@ using AudiAI.App.ViewModels;
 using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Discovery;
 using AudiAI.Communication.J2534;
+using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Vas;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
+using AudiAI.Core.ObdII;
 using AudiAI.Reporting;
 using AudiAI.Storage;
 using AudiAI.Vehicle;
@@ -116,6 +118,11 @@ public partial class App : Application
                 vasPort: 13400);
         });
 
+        // OBD-II client bound to an already-open session. It never opens a new
+        // connection to the car; the user opens sessions explicitly in InterfacesView.
+        services.AddSingleton<IOBDIIClient>(sp =>
+            new SessionObdIIClient(sp.GetRequiredService<IDiagnosticSessionManager>()));
+
         services.AddSingleton<IAiMechanicService, UnavailableAiMechanicService>();
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
 
@@ -126,6 +133,8 @@ public partial class App : Application
         services.AddSingleton<AiMechanicViewModel>();
         services.AddSingleton<HistoryViewModel>();
         services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton(sp =>
+            new ObdIIViewModel(sp.GetRequiredService<IOBDIIClient>()));
         services.AddSingleton<MainViewModel>();
 
         services.AddSingleton<MainWindow>();

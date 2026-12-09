@@ -1,6 +1,7 @@
 using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
 using AudiAI.Core.Models;
+using AudiAI.Tests.ObdII;
 using AudiAI.Vehicle;
 using Xunit;
 
@@ -32,7 +33,8 @@ public sealed class ViewModelTests
             new DiagnosticsViewModel(),
             new AiMechanicViewModel(),
             new HistoryViewModel(),
-            new SettingsViewModel(new AppSettingsService()));
+            new SettingsViewModel(new AppSettingsService()),
+            new ObdIIViewModel(new FakeObdIIClient()));
     }
 
     [Fact]
@@ -50,12 +52,13 @@ public sealed class ViewModelTests
     }
 
     [Fact]
-    public void MainViewModel_ExposesSevenPagesAndStartsOnOverview()
+    public void MainViewModel_ExposesEightPagesAndStartsOnOverview()
     {
         var interfaces = new InterfacesViewModel(new FakeDiscoveryService());
         var viewModel = CreateMain(interfaces);
 
-        Assert.Equal(7, viewModel.Pages.Count);
+        Assert.Equal(8, viewModel.Pages.Count);
+        Assert.Contains(viewModel.Pages, page => page.Key == "obdii");
         Assert.Equal("dashboard", viewModel.Pages[0].Key);
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
     }

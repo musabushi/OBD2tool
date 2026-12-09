@@ -28,4 +28,5 @@ public sealed record ObdIIResult(bool Success, ObdIIResponse? Response, string M
     public static ObdIIResult Ok(ObdIIResponse response) => new(true, response, string.Empty);
     public static ObdIIResult Failed(string message) => new(false, null, message);
     public static ObdIIResult NotSupported(string message) => new(false, null, message);
+    public static ObdIIResult Faked(string message) => new(false, null, message);
 }

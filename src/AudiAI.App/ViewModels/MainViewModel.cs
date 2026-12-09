@@ -9,6 +9,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DashboardViewModel _dashboard;
     private readonly InterfacesViewModel _interfaces;
     private readonly VehicleProfile _profile;
+    private readonly ObdIIViewModel _obdII;
 
     public MainViewModel(
         VehicleProfile profile,
@@ -18,11 +19,13 @@ public sealed partial class MainViewModel : ObservableObject
         DiagnosticsViewModel diagnostics,
         AiMechanicViewModel aiMechanic,
         HistoryViewModel history,
-        SettingsViewModel settings)
+        SettingsViewModel settings,
+        ObdIIViewModel obdII)
     {
         _profile = profile;
         _dashboard = dashboard;
         _interfaces = interfaces;
+        _obdII = obdII;
 
         Pages =
         [
@@ -32,7 +35,8 @@ public sealed partial class MainViewModel : ObservableObject
             new NavigationEntry("diagnostics", "Diagnostik", "⌁", diagnostics),
             new NavigationEntry("ai", "AI-mekaniker", "✦", aiMechanic),
             new NavigationEntry("history", "Historik", "◷", history),
-            new NavigationEntry("settings", "Inställningar", "⚙", settings)
+            new NavigationEntry("settings", "Inställningar", "⚙", settings),
+            new NavigationEntry("obdii", "OBD-II", "🔍", obdII)
         ];
 
         SelectedPage = Pages[0];
@@ -56,6 +60,15 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task InitializeAsync()
     {
         await _interfaces.RefreshAsync();
+    }
+
+    partial void OnSelectedPageChanged(NavigationEntry? value)
+    {
+        if (value?.Key == "obdii")
+        {
+            // Ansluter bara till en redan öppnad session; startar aldrig en anslutning själv.
+            _ = _obdII.RefreshStateAsync();
+        }
     }
 
     private void UpdateSummaries()
