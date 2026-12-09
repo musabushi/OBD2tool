@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
+using AudiAI.Core.ObdII;
 
 namespace AudiAI.Communication.Sessions;
 
@@ -32,5 +33,12 @@ public interface IDiagnosticSessionManager
     /// </summary>
     Task<bool> TryGetSessionIsOpen(
         string interfaceId,
+        CancellationToken ct = default);
+
+    /// <summary>Sends an OBD-II request over the session bound to <paramref name="interfaceId"/>.</summary>
+    Task<ObdIIResult> SendObdRequestAsync(
+        string interfaceId,
+        ObdIIRequest request,
+        TimeSpan? timeout = null,
         CancellationToken ct = default);
 }

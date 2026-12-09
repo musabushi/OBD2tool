@@ -7,6 +7,7 @@ using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
+using AudiAI.Core.ObdII;
 
 namespace AudiAI.Communication.Sessions;
 
@@ -138,5 +139,24 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
 
         // J2534: bridge process may have exited. VAS: TCP peer may have dropped.
         return session.IsOpen;
+    }
+
+    public async Task<ObdIIResult> SendObdRequestAsync(
+        string interfaceId,
+        ObdIIRequest request,
+        TimeSpan? timeout = null,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(interfaceId))
+        {
+            throw new ArgumentException("Interface id is required.", nameof(interfaceId));
+        }
+
+        if (!_sessions.TryGetValue(interfaceId, out var session))
+        {
+            throw new KeyNotFoundException($"No open session for interface '{interfaceId}'.");
+        }
+
+        return await session.SendObdRequestAsync(request, timeout, ct).ConfigureAwait(false);
     }
 }

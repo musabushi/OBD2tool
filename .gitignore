@@ -11,3 +11,4 @@ TestResults/
 *.db-wal
 logs/
 .superpowers/
+._cache_AudiAI.J2534Host.exe

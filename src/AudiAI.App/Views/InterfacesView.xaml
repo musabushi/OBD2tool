@@ -6,6 +6,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="12" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="18,14">
@@ -36,7 +37,7 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <DataGrid Grid.Row="0" ItemsSource="{Binding Interfaces}" Margin="6,6,6,0">
+                <DataGrid x:Name="InterfacesDataGrid" Grid.Row="0" ItemsSource="{Binding Interfaces}" Margin="6,6,6,0">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Namn" Binding="{Binding DisplayName}" Width="190" />
                         <DataGridTextColumn Header="Teknik" Binding="{Binding Technology}" Width="90" />
@@ -84,6 +85,48 @@
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
                                Text="J2534-drivrutiner är nästan alltid 32-bitars. Denna 64-bitarsprocess läser därför endast DLL-huvudet och rapporterar arkitektur — den läser aldrig in drivrutinen. En session binds till ett gränssnitt i taget och öppnar endast enheten; ingen diagnostik skickas till bilen." />
                 </Border>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3" Style="{StaticResource CardBorder}" Padding="18,14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="OBD-II TEST (ENDAST LÄSNING)" Style="{StaticResource CardTitle}" />
+                    <TextBlock Text="{Binding ObdIIResponseText}" Style="{StaticResource Caption}"
+                               Margin="0,4,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button Content="Stödda PIDs (01 00)"
+                            Command="{Binding SendObdIIRequestCommand}"
+                            CommandParameter="{Binding SelectedItem, ElementName=InterfacesDataGrid}"
+                            IsEnabled="{Binding DataContext.CanSendObdII, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            Padding="8,2" Margin="0,0,4,0" />
+                    <Button Content="Motorvarvtal (01 0C)"
+                            Command="{Binding SendEngineRpmCommand}"
+                            CommandParameter="{Binding SelectedItem, ElementName=InterfacesDataGrid}"
+                            IsEnabled="{Binding DataContext.CanSendObdII, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            Padding="8,2" Margin="0,0,4,0" />
+                    <Button Content="Felkoder (03)"
+                            Command="{Binding SendConfirmedDtcsCommand}"
+                            CommandParameter="{Binding SelectedItem, ElementName=InterfacesDataGrid}"
+                            IsEnabled="{Binding DataContext.CanSendObdII, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            Padding="8,2" Margin="0,0,4,0" />
+                    <Button Content="VIN (09 02)"
+                            Command="{Binding SendVinRequestCommand}"
+                            CommandParameter="{Binding SelectedItem, ElementName=InterfacesDataGrid}"
+                            IsEnabled="{Binding DataContext.CanSendObdII, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            Padding="8,2" />
+                </StackPanel>
+
+                <TextBlock Grid.Row="2" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                           Text="Kräver att en session är öppen för det valda gränssnittet. Ingen diagnostik skickas förrän du klickar en knapp ovan." />
             </Grid>
         </Border>
     </Grid>

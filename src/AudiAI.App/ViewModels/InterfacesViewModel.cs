@@ -1,7 +1,10 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
+using System.Text;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Abstractions;
+using AudiAI.Core.ObdII;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Serilog;
@@ -157,6 +160,197 @@ public sealed partial class InterfacesViewModel : ObservableObject
         {
             ConnectionStatusText = $"Frånkoppling misslyckades för {row.DisplayName}: {ex.Message}";
             Log.Error(ex, "Failed to close session for {InterfaceId}", interfaceId);
+        }
+    }
+
+    [ObservableProperty]
+    private string obdIIResponseText = "Ingen OBD-II-förfrågan skickad ännu.";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSendObdII))]
+    private InterfaceRowViewModel? obdIISelectedRow;
+
+    public bool CanSendObdII => ObdIISelectedRow is not null && ObdIISelectedRow.IsConnected;
+
+    /// <summary>Sends an OBD-II request over the selected row's open session.</summary>
+    [RelayCommand]
+    public async Task SendObdIIRequestAsync(InterfaceRowViewModel row)
+    {
+        if (row is null || _sessions is null)
+        {
+            return;
+        }
+
+        var interfaceId = row.Descriptor.Id;
+
+        var isActuallyOpen = await _sessions.TryGetSessionIsOpen(interfaceId);
+        if (!isActuallyOpen)
+        {
+            ObdIIResponseText = $"Ingen öppen session för {row.DisplayName}. Anslut först.";
+            return;
+        }
+
+        ObdIISelectedRow = row;
+
+        // Default: Mode 01 PID 0x00 (Supported PIDs)
+        var request = new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00);
+
+        try
+        {
+            var result = await _sessions.SendObdRequestAsync(interfaceId, request, TimeSpan.FromSeconds(5));
+            if (result.Success && result.Response is not null)
+            {
+                ObdIIResponseText = $"Svar: Mode=0x{result.Response.Mode:X2}, PID=0x{result.Response.Pid:X2}, Data={Convert.ToHexString(result.Response.Data.ToArray())}";
+            }
+            else
+            {
+                ObdIIResponseText = $"Misslyckades: {result.Message}";
+            }
+        }
+        catch (Exception ex)
+        {
+            ObdIIResponseText = $"Fel: {ex.Message}";
+            Log.Error(ex, "OBD-II request failed for {InterfaceId}", interfaceId);
+        }
+    }
+
+    /// <summary>Sends Mode 01 PID 0x0C (Engine RPM) over the selected row's open session.</summary>
+    [RelayCommand]
+    public async Task SendEngineRpmAsync(InterfaceRowViewModel row)
+    {
+        if (row is null || _sessions is null)
+        {
+            return;
+        }
+
+        var interfaceId = row.Descriptor.Id;
+
+        var isActuallyOpen = await _sessions.TryGetSessionIsOpen(interfaceId);
+        if (!isActuallyOpen)
+        {
+            ObdIIResponseText = $"Ingen öppen session för {row.DisplayName}. Anslut först.";
+            return;
+        }
+
+        ObdIISelectedRow = row;
+
+        var request = new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C);
+
+        try
+        {
+            var result = await _sessions.SendObdRequestAsync(interfaceId, request, TimeSpan.FromSeconds(5));
+            if (result.Success && result.Response is not null && result.Response.Data.Count >= 2)
+            {
+                var raw = (ushort)((result.Response.Data[0] << 8) | result.Response.Data[1]);
+                var rpm = raw * 0.25;
+                ObdIIResponseText = $"Motorvarvtal: {rpm:F1} rpm (Data={Convert.ToHexString(result.Response.Data.ToArray())})";
+            }
+            else
+            {
+                ObdIIResponseText = result.Success ? $"Oväntat svar: {Convert.ToHexString(result.Response?.Data.ToArray() ?? Array.Empty<byte>())}" : $"Misslyckades: {result.Message}";
+            }
+        }
+        catch (Exception ex)
+        {
+            ObdIIResponseText = $"Fel: {ex.Message}";
+            Log.Error(ex, "Engine RPM request failed for {InterfaceId}", interfaceId);
+        }
+    }
+
+    /// <summary>Sends Mode 03 (Confirmed DTCs) over the selected row's open session.</summary>
+    [RelayCommand]
+    public async Task SendConfirmedDtcsAsync(InterfaceRowViewModel row)
+    {
+        if (row is null || _sessions is null)
+        {
+            return;
+        }
+
+        var interfaceId = row.Descriptor.Id;
+
+        var isActuallyOpen = await _sessions.TryGetSessionIsOpen(interfaceId);
+        if (!isActuallyOpen)
+        {
+            ObdIIResponseText = $"Ingen öppen session för {row.DisplayName}. Anslut först.";
+            return;
+        }
+
+        ObdIISelectedRow = row;
+
+        var request = new ObdIIRequest(ObdIIMode.ShowConfirmedDTCs, 0x00);
+
+        try
+        {
+            var result = await _sessions.SendObdRequestAsync(interfaceId, request, TimeSpan.FromSeconds(5));
+            if (result.Success && result.Response is not null)
+            {
+                var data = result.Response.Data.ToArray();
+                var dtcs = new List<string>();
+                for (var i = 0; i + 2 < data.Length; i += 3)
+                {
+                    dtcs.Add(ObdIIProtocol.DecodeDtc(data[i], data[i + 1]));
+                }
+                ObdIIResponseText = $"Bekräftade felkoder: {string.Join(", ", dtcs)} (Data={Convert.ToHexString(data)})";
+            }
+            else
+            {
+                ObdIIResponseText = result.Success ? $"Oväntat svar: {Convert.ToHexString(result.Response?.Data.ToArray() ?? Array.Empty<byte>())}" : $"Misslyckades: {result.Message}";
+            }
+        }
+        catch (Exception ex)
+        {
+            ObdIIResponseText = $"Fel: {ex.Message}";
+            Log.Error(ex, "Confirmed DTCs request failed for {InterfaceId}", interfaceId);
+        }
+    }
+
+    /// <summary>Sends Mode 09 PID 0x02 (VIN) over the selected row's open session.</summary>
+    [RelayCommand]
+    public async Task SendVinRequestAsync(InterfaceRowViewModel row)
+    {
+        if (row is null || _sessions is null)
+        {
+            return;
+        }
+
+        var interfaceId = row.Descriptor.Id;
+
+        var isActuallyOpen = await _sessions.TryGetSessionIsOpen(interfaceId);
+        if (!isActuallyOpen)
+        {
+            ObdIIResponseText = $"Ingen öppen session för {row.DisplayName}. Anslut först.";
+            return;
+        }
+
+        ObdIISelectedRow = row;
+
+        var request = new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x02);
+
+        try
+        {
+            var result = await _sessions.SendObdRequestAsync(interfaceId, request, TimeSpan.FromSeconds(5));
+            if (result.Success && result.Response is not null)
+            {
+                var data = result.Response.Data.ToArray();
+                if (data.Length >= 2 && data[0] == 0x49 && data[1] == 0x02)
+                {
+                    var vin = Encoding.ASCII.GetString(data, 2, data.Length - 2).TrimEnd('\0');
+                    ObdIIResponseText = $"VIN: {vin} (Data={Convert.ToHexString(data)})";
+                }
+                else
+                {
+                    ObdIIResponseText = $"Svar: Mode=0x{result.Response.Mode:X2}, PID=0x{result.Response.Pid:X2}, Data={Convert.ToHexString(data)}";
+                }
+            }
+            else
+            {
+                ObdIIResponseText = result.Success ? $"Oväntat svar: {Convert.ToHexString(result.Response?.Data.ToArray() ?? Array.Empty<byte>())}" : $"Misslyckades: {result.Message}";
+            }
+        }
+        catch (Exception ex)
+        {
+            ObdIIResponseText = $"Fel: {ex.Message}";
+            Log.Error(ex, "VIN request failed for {InterfaceId}", interfaceId);
         }
     }
 }

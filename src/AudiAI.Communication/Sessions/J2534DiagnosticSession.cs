@@ -2,6 +2,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
 using AudiAI.Core.Abstractions;
+using AudiAI.Core.Bridge;
+using AudiAI.Core.ObdII;
 
 namespace AudiAI.Communication.Sessions;
 
@@ -66,6 +68,55 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
         await _client.CloseAsync(_deviceId, cancellationToken).ConfigureAwait(false);
         IsOpen = false;
         return OperationResult.Ok();
+    }
+
+    /// <summary>Sends an OBD-II request over the open J2534 channel.</summary>
+    public async Task<ObdIIResult> SendObdRequestAsync(
+        ObdIIRequest request,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsOpen)
+        {
+            return ObdIIResult.Failed("J2534 session is not open.");
+        }
+
+        if (_client.HasExited)
+        {
+            IsOpen = false;
+            _deviceId = -1;
+            return ObdIIResult.Failed("Bridge process has exited.");
+        }
+
+        try
+        {
+            var response = await _client.SendAsync(
+                BridgeMethods.ObdRequest,
+                new ObdRequestParams(_deviceId, ObdIIProtocol.EncodeHex(request)),
+                cancellationToken).ConfigureAwait(false);
+
+            var dataHex = response.GetProperty("Data").GetString();
+            if (string.IsNullOrEmpty(dataHex))
+            {
+                return ObdIIResult.Failed("Empty response from bridge.");
+            }
+
+            var obdResponse = ObdIIProtocol.DecodeHex(dataHex);
+
+            // Negative response: [0x7F, mode, errorCode]
+            if (obdResponse.Data.Count >= 1 && obdResponse.Mode == (byte)(request.Mode | 0x7F))
+            {
+                var errorCode = obdResponse.Data.Count >= 2 ? obdResponse.Data[1] : (byte)0;
+                return ObdIIResult.Failed(
+                    $"ECU negative response: mode 0x{request.Mode:X2}, error 0x{errorCode:X2}.");
+            }
+
+            return ObdIIResult.Ok(obdResponse);
+        }
+        catch (Exception ex)
+        {
+            return ObdIIResult.Failed($"OBD-II request failed: {ex.Message}");
+        }
     }
 
     public async ValueTask DisposeAsync()

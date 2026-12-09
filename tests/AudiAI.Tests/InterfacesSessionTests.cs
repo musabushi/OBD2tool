@@ -4,6 +4,7 @@ using AudiAI.App.ViewModels;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
+using AudiAI.Core.ObdII;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -158,6 +159,14 @@ public sealed class InterfacesSessionTests
             string interfaceId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Opened.Contains(interfaceId) && !Closed.Contains(interfaceId));
+
+        public Task<ObdIIResult> SendObdRequestAsync(
+            string interfaceId,
+            ObdIIRequest request,
+            TimeSpan? timeout = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(ObdIIResult.Failed("Fake response"));
+
     }
 
     private sealed class StubSession : IDiagnosticSession
@@ -177,6 +186,12 @@ public sealed class InterfacesSessionTests
             IsOpen = false;
             return Task.FromResult(OperationResult.Ok());
         }
+
+        public Task<ObdIIResult> SendObdRequestAsync(
+            ObdIIRequest request,
+            TimeSpan? timeout = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(ObdIIResult.Ok(new ObdIIResponse(request.Mode, request.Pid, Array.Empty<byte>())));
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

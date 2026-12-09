@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Core.Abstractions;
+using AudiAI.Core.ObdII;
 
 namespace AudiAI.Communication.Sessions;
 
@@ -83,6 +84,17 @@ public sealed class Vas6154DiagnosticSession : IDiagnosticSession
     /// </summary>
     public Task<OperationResult> OpenUsbAsync(CancellationToken ct = default) =>
         throw new NotSupportedException("USB path not yet implemented");
+
+    /// <summary>Sends an OBD-II request over the open VAS session.</summary>
+    /// <remarks>
+    /// Not yet implemented for VAS USB/DoIP. The D-PDU API (PDUAPI_VW.dll) used by VCTool
+    /// is a separate integration path that requires further investigation.
+    /// </remarks>
+    public Task<ObdIIResult> SendObdRequestAsync(
+        ObdIIRequest request,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("OBD-II over VAS 6154 is not yet implemented.");
 
     public ValueTask DisposeAsync()
     {
