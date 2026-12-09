@@ -18,7 +18,6 @@ public sealed partial class VagCatalogViewModel : ObservableObject
 {
     private readonly VehicleProfile _profile;
     private readonly VagLabelLibrary _library;
-    private readonly object _resultsLock = new();
 
     public VagCatalogViewModel(VehicleProfile profile, VagLabelLibrary library)
     {
