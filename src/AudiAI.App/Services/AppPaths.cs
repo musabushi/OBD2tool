@@ -9,6 +9,8 @@ namespace AudiAI.App.Services;
 /// </summary>
 public static class AppPaths
 {
+    public const string DefaultVcdsLabelsDirectory = @"C:\Ross-Tech\VCDS\Labels";
+
     public static string RootDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AudiAIDiagnostic");
@@ -18,6 +20,19 @@ public static class AppPaths
     public static string LogDirectory => Path.Combine(RootDirectory, "logs");
 
     public static string SettingsPath => Path.Combine(RootDirectory, "settings.json");
+
+    /// <summary>
+    /// Upplöst VCDS label-katalog: den konfigurerade sökvägen om den finns, annars
+    /// standardvägen. Ingen katalog skapas — den ägs av VCDS-installationen.
+    /// </summary>
+    public static string ResolveVcdsLabelsDirectory(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return !string.IsNullOrWhiteSpace(settings.VcdsLabelsPath)
+            && Directory.Exists(settings.VcdsLabelsPath)
+                ? settings.VcdsLabelsPath
+                : DefaultVcdsLabelsDirectory;
+    }
 
     public static void EnsureCreated()
     {
@@ -32,4 +47,7 @@ public sealed class AppSettings
     public AiProviderSettings Ai { get; set; } = new();
 
     public string? PreferredInterfaceId { get; set; }
+
+    /// <summary>Override för VCDS label-katalog. Null = auto-upptäckt standardväg.</summary>
+    public string? VcdsLabelsPath { get; set; }
 }

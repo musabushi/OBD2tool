@@ -16,6 +16,8 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="8" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="8" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Databas" Style="{StaticResource Caption}" />
@@ -23,6 +25,9 @@
 
                         <TextBlock Grid.Row="2" Grid.Column="0" Text="Loggar" Style="{StaticResource Caption}" />
                         <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding LogDirectory}" TextWrapping="Wrap" />
+
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="VCDS label-filer" Style="{StaticResource Caption}" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding VcdsLabelsPath}" TextWrapping="Wrap" />
                     </Grid>
                 </StackPanel>
             </Border>

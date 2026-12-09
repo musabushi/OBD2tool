@@ -14,6 +14,8 @@ public sealed class SettingsViewModel
 
     public string LogDirectory => AppPaths.LogDirectory;
 
+    public string VcdsLabelsPath => AppPaths.ResolveVcdsLabelsDirectory(_settings.Current);
+
     public string AiProviderText => _settings.Current.Ai.Provider switch
     {
         AiProviderKind.OpenRouter => "OpenRouter",
