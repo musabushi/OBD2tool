@@ -93,16 +93,26 @@ Dokumentera varje steg med utdata. Gissa inte protokollet baserat på TCP/DoIP-v
 
 ## 6. Information som fortfarande krävs före implementation
 
+> **Uppdatering 2026-12-09:** frågan om vilket protokoll enheten talar är besvarad via VW:s egen
+> modulbeskrivning. `CDF_VW.xml` visar att OBD-kontaktens pinnar 3, 11, 12 och 13 är **Ethernet**
+> (Rx+/Rx−/Tx+/Tx−), och att VAS6154 presenteras som nätverksadapter. Enheten är alltså
+> Ethernet-over-USB, inte seriell USB. VW:s `PDUAPI_VW.dll` (D-PDU API, ISO 22900-2) är den avsedda
+> vägen in: `PDUModuleConnect` → `PDUCreateComLogicalLink` → `PDUConnect(protocol)`.
+> Fullständig karta över funktioner, protokoll och pinnar: [`PDUAPI-VW-D-PDU.md`](PDUAPI-VW-D-PDU.md).
+> Det som återstår är att verifiera att `PDUModuleConnect` faktiskt lyckas mot den inkopplade
+> enheten — det är ännu inte kört.
+
 Följande måste vara bekräftat innan någon VAS USB-kod skrivs:
 
-- [ ] USB VID/PID är identifierat
-- [ ] Hardware IDs är dokumenterade
-- [ ] PnP-enhetsnamn och status är kända
+- [x] USB VID/PID är identifierat (`USB\VID_103A&PID_6154\111111`)
+- [x] Hardware IDs är dokumenterade
+- [x] PnP-enhetsnamn och status är kända
 - [ ] Drivrutinsnamn, leverantör och version är dokumenterade
-- [ ] Det är klart om VAS visas som nätverksadapter eller ren USB-enhet
-- [ ] IP-konfiguration för USB-adaptern är känd
-- [ ] Det är klart vilken port (om någon) som lyssnar för diagnostik
-- [ ] Det är klart vilket protokoll som används (DoIP, eget VAG-protokoll, annat)
+- [x] Det är klart att VAS visas som nätverksadapter (`Net`), inte ren USB-enhet
+- [x] Protokollet är klarlagt: DoIP (ISO 13400) över Ethernet, via D-PDU API
+- [ ] `PDUModuleConnect` mot VAS6154A är verifierat
+- [ ] IP-konfiguration efter `PDUModuleConnect` är känd
+- [ ] Det är klart vilken port (om någon) som lyssnar för diagnostik efter anslutning
 - [ ] Ingen ODIS- eller drivrutinsändring har gjorts
 
 ---

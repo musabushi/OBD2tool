@@ -4,29 +4,31 @@ A Windows workshop application for read-only vehicle diagnostics with an AI-assi
 analysis layer. The first supported vehicle is an **Audi A3 8P, model year 2007, 1.6 MPI (BGU),
 manual transmission**.
 
-> **Status: Phase 1 complete; Phase 3 (communication) in progress.** The application starts,
-> discovers installed diagnostic interfaces, stores its data and can open a diagnostic session on
-> exactly one discovered interface at a time: J2534 through the 32-bit host, VAS 6154 through a
-> TCP/IP DoIP connection. No ECU is read, no fault code is requested and no vehicle message is
-> sent yet.
+> **Status: Phase 1 complete; Phase 3 (communication) and read-only OBD-II reading working.**
+> The application starts, discovers installed diagnostic interfaces, stores its data and can open a
+> diagnostic session on exactly one discovered interface at a time: J2534 through the 32-bit host,
+> VAS 6154 through a TCP/IP DoIP connection. Over an open J2534 session it can read Mode 01 PIDs,
+> confirmed DTCs and the VIN, and show live values in an OBD-II measurement table. Nothing is ever
+> written to the vehicle.
 
 ## What works today
 
 | Area | State |
 | --- | --- |
 | WPF shell, dark workshop theme, sidebar navigation | Working |
-| Audi A3 8P / 1.6 MPI BGU vehicle profile with 14 sensor definitions | Working |
+| Audi A3 8P / 1.6 MPI BGU vehicle profile with 20 sensor definitions | Working |
 | J2534 discovery across the 64-bit **and** 32-bit registry views | Working |
 | J2534 driver architecture check from the PE header (no DLL is loaded) | Working |
 | VAS 6154 detection through USB / Plug and Play | Working |
 | 32-bit bridge probe: loads a J2534 driver, checks exports, calls `PassThruOpen`/`Close` | Working — the attached adapter answers `STATUS_NOERROR` (no channel, no vehicle traffic) |
-| 32-bit bridge protocol: `ping`/`open`/`connect`/`close` over JSON lines, with timeout and error mapping | Working against the simulator and the J2534 host |
+| 32-bit bridge protocol: `ping`/`open`/`connect`/`close`/`obdRequest` over JSON lines, with timeout and error mapping | Working against the simulator and the J2534 host |
 | Dual-interface diagnostic sessions, one interface per session (never mixed) | Implemented; J2534 device open verified, VAS TCP/DoIP not yet reachable on the test bench |
 | Per-interface **Anslut** / **Koppla från** in the interface table, with honest success/error text | Working |
+| Read-only OBD-II: Mode 01 live data, Mode 03 DTCs, Mode 09 VIN | Implemented; awaiting verification on the car |
+| **OBD-II** page: per-sensor buttons, supported-PID scan, measurement table, save to JSON | Working |
 | SQLite database created by EF Core migration | Working |
 | File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
-| Automated tests | 84 passing |
-| OBD-II communication, fault code reading, live data | **Not implemented** (Phase 4) |
+| Automated tests | 104 passing |
 | VAG-specific diagnostics | **Not implemented** (Phase 5) |
 | AI analysis | **Not implemented** (Phase 7) |
 | PDF reports, history | **Not implemented** (Phase 8) |
