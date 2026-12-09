@@ -12,3 +12,8 @@ TestResults/
 logs/
 .superpowers/
 ._cache_AudiAI.J2534Host.exe
+
+# Lokal agentkonfiguration och scratch-filer (ska inte versionshanteras)
+.opencode/
+vas-usb-investigation.txt
+
