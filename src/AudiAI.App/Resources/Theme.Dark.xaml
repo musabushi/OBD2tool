@@ -78,6 +78,8 @@
         </Setter>
     </Style>
 
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
     <!-- Buttons -->
     <Style TargetType="Button">
         <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />

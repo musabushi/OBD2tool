@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using AudiAI.Core.Models;
+using AudiAI.Vehicle;
+using AudiAI.Vehicle.Vag;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AudiAI.App.ViewModels;
@@ -10,6 +12,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly InterfacesViewModel _interfaces;
     private readonly VehicleProfile _profile;
     private readonly ObdIIViewModel _obdII;
+    private readonly VagCatalogViewModel _vag;
 
     public MainViewModel(
         VehicleProfile profile,
@@ -20,12 +23,14 @@ public sealed partial class MainViewModel : ObservableObject
         AiMechanicViewModel aiMechanic,
         HistoryViewModel history,
         SettingsViewModel settings,
-        ObdIIViewModel obdII)
+        ObdIIViewModel obdII,
+        VagCatalogViewModel vag)
     {
         _profile = profile;
         _dashboard = dashboard;
         _interfaces = interfaces;
         _obdII = obdII;
+        _vag = vag;
 
         Pages =
         [
@@ -36,7 +41,8 @@ public sealed partial class MainViewModel : ObservableObject
             new NavigationEntry("ai", "AI-mekaniker", "✦", aiMechanic),
             new NavigationEntry("history", "Historik", "◷", history),
             new NavigationEntry("settings", "Inställningar", "⚙", settings),
-            new NavigationEntry("obdii", "OBD-II", "🔍", obdII)
+            new NavigationEntry("obdii", "OBD-II", "🔍", obdII),
+            new NavigationEntry("vag", "VAG-katalog", "▦", vag)
         ];
 
         SelectedPage = Pages[0];

@@ -1,8 +1,10 @@
+using System.IO;
 using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
 using AudiAI.Core.Models;
 using AudiAI.Tests.ObdII;
 using AudiAI.Vehicle;
+using AudiAI.Vehicle.Vag;
 using Xunit;
 
 namespace AudiAI.Tests;
@@ -34,7 +36,8 @@ public sealed class ViewModelTests
             new AiMechanicViewModel(),
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),
-            new ObdIIViewModel(new FakeObdIIClient()));
+            new ObdIIViewModel(new FakeObdIIClient()),
+            new VagCatalogViewModel(profile, new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-viewmodel-tests"))));
     }
 
     [Fact]
@@ -52,12 +55,13 @@ public sealed class ViewModelTests
     }
 
     [Fact]
-    public void MainViewModel_ExposesEightPagesAndStartsOnOverview()
+    public void MainViewModel_ExposesNinePagesAndStartsOnOverview()
     {
         var interfaces = new InterfacesViewModel(new FakeDiscoveryService());
         var viewModel = CreateMain(interfaces);
 
-        Assert.Equal(8, viewModel.Pages.Count);
+        Assert.Equal(9, viewModel.Pages.Count);
+        Assert.Contains(viewModel.Pages, page => page.Key == "vag");
         Assert.Contains(viewModel.Pages, page => page.Key == "obdii");
         Assert.Equal("dashboard", viewModel.Pages[0].Key);
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);

@@ -15,6 +15,7 @@ using AudiAI.Core.ObdII;
 using AudiAI.Reporting;
 using AudiAI.Storage;
 using AudiAI.Vehicle;
+using AudiAI.Vehicle.Vag;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
@@ -135,6 +136,9 @@ public partial class App : Application
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton(sp =>
             new ObdIIViewModel(sp.GetRequiredService<IOBDIIClient>()));
+        services.AddSingleton(sp => new VagLabelLibrary(
+            AppPaths.ResolveVcdsLabelsDirectory(sp.GetRequiredService<AppSettingsService>().Current)));
+        services.AddSingleton<VagCatalogViewModel>();
         services.AddSingleton<MainViewModel>();
 
         services.AddSingleton<MainWindow>();
