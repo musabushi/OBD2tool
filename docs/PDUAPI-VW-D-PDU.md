@@ -151,11 +151,38 @@ och är inget vi implementerar.
 
 1. Läs `CDF_VW.xml` + `MDF_VW.xml` maskinellt i appen och visa faktiska gränssnitt/protokoll i
    gränssnittsvyn i stället för hårdkodade antaganden.
-2. Skriv ett litet probe-program (utanför `AudiAI.App`) som gör `PDUConstruct` → `PDUGetModuleIds`
-   → `PDUGetResourceIds` och bara **listar** vad som svarar. Ingen `PDUConnect`, ingen biltrafik.
+2. Ett litet probe-program finns nu i `tools/AudiAI.VwDpduProbe` (utanför `AudiAI.App`). Det gör
+   `PDUConstruct` → `PDUDestruct` alltid, och `--modules` lägger till `PDUGetModuleIds`. Endast
+   uppräkning — ingen `PDUModuleConnect`, ingen `PDUConnect`, ingen biltrafik. Strukturer valideras
+   mot `pdu_api.h` innan någon pekare läses (`PDU_IT_MODULE_ID = 0x1600`, max 64 poster).
 3. Om steg 2 lyckas: `PDUModuleConnect` mot VAS6154-modulen och verifiera att enheten får IP.
 4. Först därefter: `PDUConnect` med protokoll-ID 10 (OBD på CAN) och en enda Mode 01 PID 0x00.
 5. Dokumentera varje steg med faktisk utdata; inga antaganden förs in i `AudiAI.Core`.
+
+### Faktisk utdata från proppen (2026-12-09)
+
+Programmet kördes mot den lokala installationen `C:\Program Files\VW_PDUAPI_OS\PDUAPI_VW.dll`:
+
+```
+DLL: C:\Program Files\VW_PDUAPI_OS\PDUAPI_VW.dll
+PDUConstruct: 0x00000000 (0)
+PDUDestruct:   0x00000000 (0)
+Ingen anslutning till bil har gjorts. Inga ComLogicalLinks skapades.
+```
+
+Med `--modules`:
+
+```
+PDUConstruct: 0x00000000 (0)
+PDUGetModuleIds: 0x00000050 (80)
+Ingen anslutning till bil har gjorts. Inga ComLogicalLinks skapades.
+```
+
+`PDUConstruct` lyckades (status 0). `PDUGetModuleIds` svarade med statuskod `0x50`
+(`PDU_ERR_INVALID_PARAMETERS`) — VW:s implementation kräver troligen en ansluten modul
+(genom `PDUModuleConnect`/`PDUConnect`) innan moduler kan listas, vilket är precis vad
+den här read-only proppen inte gör. Ingen krasch, ingen biltrafik, inga
+`PDUModuleConnect`- eller `PDUConnect`-anrop.
 
 ---
 

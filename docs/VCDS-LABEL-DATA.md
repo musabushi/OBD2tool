@@ -125,3 +125,30 @@ själva avkodningen måste verifieras. Inga formler gissas in i `AudiAI.Core`.
 
 - `C:\Ross-Tech\VCDS\Labels` (lokal installation, skrivskyddad)
 - `docs/PDUAPI-VW-D-PDU.md` — VW:s D-PDU API och VAS 6154-vägen
+
+---
+
+## 8. I appen: sidan VAG-katalog
+
+Appen har en ny sida, **VAG-katalog** (`VagCatalogViewModel` + `VagCatalogView`), som slår upp mätblock från den egna VCDS-installationen.
+
+### Hur den används
+
+- **Artikelnummersökning:** ange ett ECU-artikelnummer (t.ex. `8P0 907 279 C`, med eller utan mellanslag) och valfri motorkod (t.ex. `BGU`). Sökningen provar först direkt filnamnsmatchning, sedan chassit (snabbväg), och genomsöker annars alla indexerade omdirigeringar. Högsta matchstyrka vinner — en exakt indexbokstav slår ett artikelprefix.
+- **Chassibläddring:** ange ett chassi (t.ex. `8P`) och bläddra i alla indexerade label-filer för det chassiet. Välj en fil för att se dess mätblock eller omdirigeringar.
+- **Upplösning:** om den valda filen är en omdirigering, följ den med artikelnumret för att se målfilens mätblock.
+
+### Vad som visas
+
+- Gruppnummer, gruppnamn och fält 1–4 med komponentreferens och textuellt område — precis som i `.lbl`-filen.
+- Omdirigeringar med mål-id och artikelnummer. Om målet är en krypterad `.clb` visas den med markeringen "krypterad — kan inte läsas" (ingen data kan visas för den).
+- Statusrad med antal label-filer och antal krypterade `.clb` som inte listas.
+
+### Sökväg
+
+Katalogen auto-upptäcks som `C:\Ross-Tech\VCDS\Labels`. Sökvägen kan överstyras med nyckeln `VcdsLabelsPath` i `%LOCALAPPDATA%\AudiAIDiagnostic\settings.json`. Den visas på sidan Inställningar. Ingen mappväljare finns i UI:t.
+
+### Begränsning
+
+Sidan visar **definitioner**, inte avläst data. Ingen skalning eller byte-till-värde-formel finns i `.lbl`, så inga fysiska värden beräknas. Ingen hårdvara nås och ingen session öppnas från den här sidan.
+

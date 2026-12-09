@@ -28,8 +28,8 @@ manual transmission**.
 | **OBD-II** page: per-sensor buttons, supported-PID scan, measurement table, save to JSON | Working |
 | SQLite database created by EF Core migration | Working |
 | File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
-| Automated tests | 104 passing |
-| VAG-specific diagnostics | **Not implemented** (Phase 5) |
+| Automated tests | 155 passing |
+| VAG-specific diagnostics | VCDS label-läsare i `AudiAI.Vehicle`; sidan **VAG-katalog** i appen (artikelnummer + chassibläddring, skrivskyddat, ingen hårdvara) |
 | AI analysis | **Not implemented** (Phase 7) |
 | PDF reports, history | **Not implemented** (Phase 8) |
 
@@ -129,6 +129,8 @@ tests/
   AudiAI.J2534HostTests/ opt-in process test for the published 32-bit host
 tools/
   WindowsDriverPolicy.ps1  diagnoses (and optionally disables) the 2026 driver-signing policy
+  AudiAI.VwDpduProbe/      read-only D-PDU probe for VW PDUAPI_VW.dll (PDUConstruct/PDUGetModuleIds,
+                           no vehicle traffic; net10.0 console, no project references)
 ```
 
 ## What is simulated
