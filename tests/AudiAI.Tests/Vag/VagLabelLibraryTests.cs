@@ -353,4 +353,58 @@ public sealed class VagLabelLibraryTests : IDisposable
         Assert.NotNull(resolved);
         Assert.Equal("8P-01", resolved!.Id);
     }
+
+    [Fact]
+    public void ResolveByPartNumber_FindsRedirectWithoutChassisHint()
+    {
+        WriteLabel("8P-09", """
+            REDIRECT,8P0-907-279-23-B.LBL,8P0-907-279
+            REDIRECT,8P0-907-279-23-H.LBL,8P0-907-279-C
+            """);
+        WriteLabel("8P0-907-279-23-B", "001,0,Basis\n001,1,Spänning,(G1),Range: 0...15 V");
+        WriteLabel("8P0-907-279-23-H", "001,0,Highend\n001,1,Spänning,(G1),Range: 0...15 V");
+        var library = new VagLabelLibrary(_directory);
+
+        var resolved = library.ResolveByPartNumber("8p0 907 279 c");
+
+        Assert.NotNull(resolved);
+        Assert.Equal("8P0-907-279-23-H", resolved!.Id);
+    }
+
+    [Fact]
+    public void ResolveByPartNumber_PrefersExactIndexAcrossFiles()
+    {
+        WriteLabel("8P-09", "REDIRECT,8P0-907-279-23-B.LBL,8P0-907-279");
+        WriteLabel("8P-10", "REDIRECT,8P0-907-279-23-H.LBL,8P0-907-279-C");
+        WriteLabel("8P0-907-279-23-B", "001,0,Basis\n001,1,Spänning,(G1),Range: 0...15 V");
+        WriteLabel("8P0-907-279-23-H", "001,0,Highend\n001,1,Spänning,(G1),Range: 0...15 V");
+        var library = new VagLabelLibrary(_directory);
+
+        var resolved = library.ResolveByPartNumber("8P0 907 279 C");
+
+        Assert.NotNull(resolved);
+        Assert.Equal("8P0-907-279-23-H", resolved!.Id);
+    }
+
+    [Fact]
+    public void ResolveByPartNumber_MatchesDirectFileWithEngineCode()
+    {
+        WriteLabel("06A-906-033-BGU", "001,0,General\n001,1,Engine Speed,(G28),Range: 0...6500 RPM");
+        var library = new VagLabelLibrary(_directory);
+
+        var resolved = library.ResolveByPartNumber("06A 906 033", "bgu");
+
+        Assert.NotNull(resolved);
+        Assert.Equal("06A-906-033-BGU", resolved!.Id);
+    }
+
+    [Fact]
+    public void ResolveByPartNumber_ReturnsNullWhenNothingMatches()
+    {
+        WriteLabel("8P-09", "REDIRECT,8P0-907-279-23-B.LBL,8P0-907-279");
+        var library = new VagLabelLibrary(_directory);
+
+        Assert.Null(library.ResolveByPartNumber("XYZ 000 000"));
+        Assert.Null(library.ResolveByPartNumber(""));
+    }
 }

@@ -192,6 +192,77 @@ public sealed class VagLabelLibrary
         return best ?? fallback;
     }
 
+    /// <summary>
+    /// Hittar mätblock för ett artikelnummer utan att kräva att numret är ett filnamn.
+    /// Provar först filnamn, sedan chassit (om angivet) och genomsöker annars alla
+    /// omdirigeringar i katalogen. Högsta matchstyrka vinner; lika starka träffar
+    /// avgörs av fil-id så resultatet blir stabilt.
+    /// </summary>
+    public VagLabelFile? ResolveByPartNumber(string? partNumber, string? engineCode = null, string? chassisHint = null)
+    {
+        if (string.IsNullOrWhiteSpace(partNumber) && string.IsNullOrWhiteSpace(engineCode))
+        {
+            return null;
+        }
+
+        // 1. Direkt filnamn (exakt id, motorkod eller artikelprefix).
+        var direct = FindByPartNumber(partNumber ?? string.Empty, engineCode);
+        if (direct is not null)
+        {
+            var resolvedDirect = Resolve(Load(direct), partNumber ?? string.Empty, engineCode);
+            if (resolvedDirect is not null)
+            {
+                return resolvedDirect;
+            }
+        }
+
+        // 2. Chassit som snabbväg, om användaren angett ett.
+        if (!string.IsNullOrWhiteSpace(chassisHint))
+        {
+            var byChassis = ResolveByChassis(chassisHint, partNumber ?? string.Empty, engineCode);
+            if (byChassis is not null)
+            {
+                return byChassis;
+            }
+        }
+
+        // 3. Genomsök alla filers omdirigeringar. Högsta matchstyrka vinner;
+        //    lika starka träffar avgörs av fil-id för ett stabilt resultat.
+        VagLabelFile? best = null;
+        var bestStrength = 0;
+        foreach (var source in _byId.Values.OrderBy(source => source.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            var file = Load(ToSummary(source));
+            if (!file.IsRedirectOnly)
+            {
+                continue;
+            }
+
+            var strength = 0;
+            foreach (var redirect in file.Redirects)
+            {
+                if (!redirect.TargetIsReadable)
+                {
+                    continue;
+                }
+
+                strength = Math.Max(strength, redirect.MatchStrength(partNumber, engineCode));
+            }
+
+            if (strength > bestStrength)
+            {
+                bestStrength = strength;
+                best = file;
+                if (strength >= 2)
+                {
+                    break;
+                }
+            }
+        }
+
+        return best is null ? null : Resolve(best, partNumber ?? string.Empty, engineCode);
+    }
+
     private (VagLabelFile? File, int Strength) ResolveCore(VagLabelFile file, string partNumber, string? engineCode)
     {
         var visited = new HashSet<string>(IdComparer);
