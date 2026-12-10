@@ -29,7 +29,7 @@ public sealed class DiagnosticSessionManagerTests
         var manager = new DiagnosticSessionManager(
             discovery,
             @"C:\tools\AudiAI.Bridge32.exe",
-            _ => client,
+            (_, _) => client,
             vasHost: "127.0.0.1",
             vasPort: 13400);
 
@@ -74,7 +74,7 @@ public sealed class DiagnosticSessionManagerTests
         var manager = new DiagnosticSessionManager(
             discovery,
             @"C:\tools\AudiAI.Bridge32.exe",
-            _ => j2534Client,
+            (_, _) => j2534Client,
             vasHost: "127.0.0.1",
             vasPort: vasPort);
 
@@ -108,6 +108,42 @@ public sealed class DiagnosticSessionManagerTests
         Assert.False(vasSession.IsOpen);
 
         await j2534ServerTask;
+    }
+
+    [Fact]
+    public async Task Manager_PassesTheInterfacesOwnDriverDllToTheBridgeHost()
+    {
+        var descriptor = new DiagnosticInterfaceDescriptor
+        {
+            Id = "j2534:Test",
+            DisplayName = "Test",
+            Technology = "J2534",
+            LibraryPath = @"C:\drivers\monpj432.dll",
+        };
+        var discovery = new FakeDiscoveryService(descriptor);
+        var (client, serverTask) = CreateBridgeChain();
+
+        string? receivedExe = null;
+        string? receivedDll = null;
+
+        var manager = new DiagnosticSessionManager(
+            discovery,
+            @"C:\tools\AudiAI.J2534Host.exe",
+            (exe, dll) =>
+            {
+                receivedExe = exe;
+                receivedDll = dll;
+                return client;
+            },
+            vasHost: "127.0.0.1");
+
+        await manager.OpenSession("j2534:Test");
+
+        Assert.Equal(@"C:\tools\AudiAI.J2534Host.exe", receivedExe);
+        Assert.Equal(@"C:\drivers\monpj432.dll", receivedDll);
+
+        await manager.CloseSession("j2534:Test");
+        await serverTask;
     }
 
     private static (BridgeClient Client, Task ServerTask) CreateBridgeChain()

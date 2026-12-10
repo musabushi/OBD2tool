@@ -20,7 +20,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
 {
     private readonly IInterfaceDiscoveryService _discovery;
     private readonly string _j2534HostExePath;
-    private readonly Func<string, BridgeClient> _j2534ClientFactory;
+    private readonly Func<string, string?, BridgeClient> _j2534ClientFactory;
     private readonly string _vasHost;
     private readonly int _vasPort;
     private readonly Dictionary<string, IDiagnosticSession> _sessions = new();
@@ -28,7 +28,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
     public DiagnosticSessionManager(
         IInterfaceDiscoveryService discovery,
         string j2534HostExePath,
-        Func<string, BridgeClient> j2534ClientFactory,
+        Func<string, string?, BridgeClient> j2534ClientFactory,
         string vasHost = "192.168.13.69",
         int vasPort = 13400)
     {
@@ -74,7 +74,8 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
 
         IDiagnosticSession session = descriptor.Technology switch
         {
-            "J2534" => new J2534DiagnosticSession(_j2534ClientFactory(_j2534HostExePath)),
+            "J2534" => new J2534DiagnosticSession(
+                _j2534ClientFactory(_j2534HostExePath, descriptor.LibraryPath)),
             "VAS 6154" => new Vas6154DiagnosticSession(_vasHost, _vasPort),
             _ => throw new NotSupportedException(
                 $"Technology '{descriptor.Technology}' is not supported for interface '{interfaceId}'.")

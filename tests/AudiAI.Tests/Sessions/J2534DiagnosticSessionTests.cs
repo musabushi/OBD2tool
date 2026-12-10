@@ -67,6 +67,20 @@ public sealed class J2534DiagnosticSessionTests
     }
 
     [Fact]
+    public async Task OpenOpensAChannelSoObdRequestsCanBeSent()
+    {
+        await using var chain = CreateChain(new SimulatedPassThru());
+        await chain.Session.OpenAsync();
+
+        var result = await chain.Session.SendObdRequestAsync(
+            new AudiAI.Core.ObdII.ObdIIRequest(AudiAI.Core.ObdII.ObdIIMode.ShowCurrentData, 0x0D));
+
+        Assert.True(result.Success, result.Message);
+        Assert.NotNull(result.Response);
+        Assert.Equal(0x0D, result.Response!.Pid);
+    }
+
+    [Fact]
     public async Task OpenFailsPropagatesBridgeException()
     {
         await using var chain = CreateChain(new SimulatedPassThru(attached: false));

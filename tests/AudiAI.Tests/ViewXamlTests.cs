@@ -1,0 +1,90 @@
+using System.Windows;
+using System.Windows.Controls;
+using AudiAI.App.Converters;
+using AudiAI.App.Views;
+using Xunit;
+
+namespace AudiAI.Tests;
+
+/// <summary>
+/// Laddar varje vy på en STA-tråd med appens temaresurser. Ett fel i XAML (till exempel ett
+/// ogiltigt attributvärde) syns inte vid bygget utan kraschar först när vyn visas, så den här
+/// kontrollen fångar den sortens fel i testkörningen i stället.
+/// </summary>
+public sealed class ViewXamlTests
+{
+    [Fact]
+    public void AllaVyer_LaddasUtanXamlFel()
+    {
+        Exception? failure = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                application.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri(
+                        "pack://application:,,,/AudiAI.App;component/Resources/Theme.Dark.xaml",
+                        UriKind.Absolute)
+                });
+                application.Resources["AvailabilityBrush"] = new AvailabilityToBrushConverter();
+
+                foreach (var viewType in new[]
+                {
+                    typeof(DashboardView),
+                    typeof(InterfacesView),
+                    typeof(ObdIIView),
+                    typeof(VehicleView),
+                    typeof(SettingsView),
+                    typeof(VagCatalogView),
+                    typeof(PlaceholderView)
+                })
+                {
+                    var view = (FrameworkElement)Activator.CreateInstance(viewType)!;
+                    view.Measure(new Size(1280, 900));
+                    view.Arrange(new Rect(0, 0, 1280, 900));
+                    view.UpdateLayout();
+                }
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "XAML-kontrollen tog för lång tid");
+        Assert.Null(failure);
+    }
+
+    [Fact]
+    public void Granssnittstabellen_HarIngenFastRadhojd()
+    {
+        // DataGrid.RowHeight är en double, så "Auto" kastar XamlParseException vid visning.
+        // Radhöjden ska lämnas orörd (NaN = Anpassa) och bara MinRowHeight sättas.
+        var xaml = File.ReadAllText(Path.Combine(
+            RepositoryRoot(),
+            "src",
+            "AudiAI.App",
+            "Views",
+            "InterfacesView.xaml"));
+
+        Assert.DoesNotContain("RowHeight=\"Auto\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("MinRowHeight=", xaml, StringComparison.Ordinal);
+    }
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AudiAIDiagnostic.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.NotNull(directory);
+        return directory!.FullName;
+    }
+}

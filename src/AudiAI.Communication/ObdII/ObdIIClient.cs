@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Bridge;
 using AudiAI.Core.ObdII;
@@ -60,7 +61,7 @@ public sealed class ObdIIClient : IOBDIIClient
             cancellationToken).ConfigureAwait(false);
 
         var resultElement = response;
-        var dataHex = resultElement.GetProperty("Data").GetString();
+        var dataHex = resultElement.Deserialize<ObdRequestResult>(BridgeJson.Options)?.Data;
 
         if (string.IsNullOrEmpty(dataHex))
         {

@@ -37,8 +37,22 @@ public sealed partial class InterfacesViewModel : ObservableObject
     [ObservableProperty]
     private string connectionStatusText = "Ingen session öppnad.";
 
+    /// <summary>
+    /// When enabled, pressing <c>Uppdatera</c> also opens the first J2534 interface that answers.
+    /// The initial scan at startup never connects on its own, so no hardware is touched until the
+    /// user asks for it.
+    /// </summary>
+    [ObservableProperty]
+    private bool autoConnect = true;
+
     [RelayCommand]
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => RefreshCoreAsync(autoConnect: false);
+
+    /// <summary>Explicit rescan. Connects automatically when <see cref="AutoConnect"/> is on.</summary>
+    [RelayCommand]
+    public Task ScanAsync() => RefreshCoreAsync(AutoConnect);
+
+    private async Task RefreshCoreAsync(bool autoConnect)
     {
         if (IsBusy)
         {
@@ -79,6 +93,11 @@ public sealed partial class InterfacesViewModel : ObservableObject
             }
 
             LastScanText = $"Senast skannad {DateTime.Now:HH:mm:ss} - {Interfaces.Count} gränssnitt hittade.";
+
+            if (autoConnect)
+            {
+                await AutoConnectAsync();
+            }
         }
         catch (Exception ex)
         {
@@ -88,6 +107,29 @@ public sealed partial class InterfacesViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Tries the J2534 interfaces in order until one opens. Only one session can be open at a
+    /// time, so the first that answers wins and the rest are left alone.
+    /// </summary>
+    private async Task AutoConnectAsync()
+    {
+        if (_sessions is null || _connectedInterfaceIds.Count > 0)
+        {
+            return;
+        }
+
+        foreach (var row in Interfaces
+            .Where(r => r.Descriptor.Technology == "J2534" && r.IsSessionCapable)
+            .ToList())
+        {
+            await ConnectAsync(row);
+            if (row.IsConnected)
+            {
+                return;
+            }
         }
     }
 

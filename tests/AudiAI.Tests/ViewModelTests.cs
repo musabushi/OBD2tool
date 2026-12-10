@@ -37,7 +37,11 @@ public sealed class ViewModelTests
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),
             new ObdIIViewModel(new FakeObdIIClient()),
-            new VagCatalogViewModel(registry.SelectedProfile, new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-viewmodel-tests"))));
+            new VagCatalogViewModel(
+                registry.SelectedProfile,
+                new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-viewmodel-tests")),
+                new AppSettingsService(),
+                new VagCatalogExportService()));
     }
 
     [Fact]

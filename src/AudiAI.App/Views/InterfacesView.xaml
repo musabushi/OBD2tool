@@ -23,10 +23,14 @@
                                Margin="0,4,0,0" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <Button Grid.Column="1"
-                        Content="Uppdatera"
-                        Command="{Binding RefreshCommand}"
-                        VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox Content="Anslut automatiskt"
+                              IsChecked="{Binding AutoConnect}"
+                              VerticalAlignment="Center"
+                              Margin="0,0,12,0" />
+                    <Button Content="Uppdatera"
+                            Command="{Binding ScanCommand}" />
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -37,53 +41,60 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <DataGrid x:Name="InterfacesDataGrid" Grid.Row="0" ItemsSource="{Binding Interfaces}" Margin="6,6,6,0">
+                <DataGrid x:Name="InterfacesDataGrid" Grid.Row="0" ItemsSource="{Binding Interfaces}"
+                          Margin="6,6,6,0" MinRowHeight="46"
+                          AutoGenerateColumns="False" CanUserAddRows="False">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Namn" Binding="{Binding DisplayName}" Width="190" />
+                        <DataGridTextColumn Header="Namn" Binding="{Binding DisplayName}" Width="200" />
                         <DataGridTextColumn Header="Teknik" Binding="{Binding Technology}" Width="90" />
-                        <DataGridTextColumn Header="Leverantör" Binding="{Binding Vendor}" Width="190" />
-                        <DataGridTextColumn Header="Bitness" Binding="{Binding BitnessText}" Width="110" />
-                        <DataGridTemplateColumn Header="Status" Width="130">
+                        <DataGridTextColumn Header="Leverantör" Binding="{Binding Vendor}" Width="200" />
+                        <DataGridTextColumn Header="Bitness" Binding="{Binding BitnessText}" Width="100" />
+                        <DataGridTemplateColumn Header="Status" Width="210">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0"
-                                                 Fill="{Binding Availability, Converter={StaticResource AvailabilityBrush}}" />
-                                        <TextBlock Text="{Binding StatusText}"
-                                                   Foreground="{Binding Availability, Converter={StaticResource AvailabilityBrush}}" />
+                                        <Ellipse Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,7,0"
+                                                 Fill="{Binding StateAvailability, Converter={StaticResource AvailabilityBrush}}" />
+                                        <TextBlock Text="{Binding StateText}" VerticalAlignment="Center"
+                                                   Foreground="{Binding StateAvailability, Converter={StaticResource AvailabilityBrush}}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Session" Width="180">
+                        <DataGridTemplateColumn Header="Session" Width="230">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding SessionText}" Margin="0,0,0,2" />
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Content="Anslut"
-                                                    Command="{Binding DataContext.ConnectCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                    CommandParameter="{Binding}"
-                                                    IsEnabled="{Binding CanConnect}"
-                                                    Padding="8,2" Margin="0,0,4,0" />
-                                            <Button Content="Koppla från"
-                                                    Command="{Binding DataContext.DisconnectCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                    CommandParameter="{Binding}"
-                                                    IsEnabled="{Binding IsConnected}"
-                                                    Padding="8,2" />
-                                        </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Anslut"
+                                                Command="{Binding DataContext.ConnectCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                IsEnabled="{Binding CanConnect}"
+                                                Padding="12,4" MinWidth="80" Margin="0,0,6,0" />
+                                        <Button Content="Koppla från"
+                                                Command="{Binding DataContext.DisconnectCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                IsEnabled="{Binding IsConnected}"
+                                                Padding="12,4" MinWidth="94" />
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="Orsak" Binding="{Binding StatusReason}" Width="*" />
+                        <DataGridTextColumn Header="Orsak" Binding="{Binding StatusReason}" Width="*">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                    <Setter Property="Margin" Value="0,6" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                     </DataGrid.Columns>
                 </DataGrid>
 
                 <Border Grid.Row="1" Background="{StaticResource SurfaceAltBrush}" Padding="14,10"
                         BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
-                               Text="J2534-drivrutiner är nästan alltid 32-bitars. Denna 64-bitarsprocess läser därför endast DLL-huvudet och rapporterar arkitektur — den läser aldrig in drivrutinen. En session binds till ett gränssnitt i taget och öppnar endast enheten; ingen diagnostik skickas till bilen." />
+                               Text="J2534-drivrutiner är nästan alltid 32-bitars. Programmet startar därför en separat 32-bitarshost som läser in just den drivrutin du väljer. Grön status betyder att drivrutinen är redo; texten Ansluten betyder att enheten faktiskt svarade. En session binds till ett gränssnitt i taget." />
                 </Border>
             </Grid>
         </Border>

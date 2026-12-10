@@ -126,6 +126,64 @@ public sealed class InterfacesSessionTests
         Assert.Same(manager, provider.GetRequiredService<IDiagnosticSessionManager>());
     }
 
+    [Fact]
+    public async Task StartupRefresh_DoesNotConnectOnItsOwn()
+    {
+        var (viewModel, row, manager) = await CreateWithManagerAsync();
+
+        Assert.True(viewModel.AutoConnect);
+        Assert.Empty(manager.Opened);
+        Assert.False(row.IsConnected);
+    }
+
+    [Fact]
+    public async Task ScanAsync_ConnectsAutomaticallyWhenEnabled()
+    {
+        var (viewModel, _, manager) = await CreateWithManagerAsync();
+
+        await viewModel.ScanAsync();
+
+        Assert.Equal(new[] { "j2534:Test" }, manager.Opened);
+        Assert.True(Assert.Single(viewModel.Interfaces).IsConnected);
+    }
+
+    [Fact]
+    public async Task ScanAsync_DoesNotConnectWhenAutoConnectIsOff()
+    {
+        var (viewModel, _, manager) = await CreateWithManagerAsync();
+        viewModel.AutoConnect = false;
+
+        await viewModel.ScanAsync();
+
+        Assert.Empty(manager.Opened);
+    }
+
+    [Fact]
+    public void Row_Shows32BitJ2534DriverAsReadyInsteadOfWrongArchitecture()
+    {
+        var descriptor = Descriptor() with
+        {
+            Availability = InterfaceAvailability.IncompatibleBitness,
+            StatusReason = "Drivrutinen är x86 (32-bit)."
+        };
+        var row = new InterfaceRowViewModel(descriptor);
+
+        Assert.Equal(InterfaceAvailability.DriverReady, row.DisplayAvailability);
+        Assert.Equal("Redo (32-bitars brygga)", row.StatusText);
+    }
+
+    [Fact]
+    public void Row_ShowsConnectedStateInGreenStateInsteadOfDriverState()
+    {
+        var row = new InterfaceRowViewModel(Descriptor())
+        {
+            IsConnected = true
+        };
+
+        Assert.Equal(InterfaceAvailability.Connected, row.StateAvailability);
+        Assert.Equal("Ansluten", row.StateText);
+    }
+
     private sealed class FakeSessionManager : IDiagnosticSessionManager
     {
         public List<string> Opened { get; } = [];

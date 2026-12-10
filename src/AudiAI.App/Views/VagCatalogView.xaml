@@ -66,14 +66,43 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Vänster: chassifiler -->
+            <!-- Vänster: favoriter och chassifiler -->
             <Border Grid.Column="0" Style="{StaticResource CardBorder}" Padding="10">
                 <StackPanel>
-                    <TextBlock Text="CHASSI-FILER" Style="{StaticResource CardTitle}" />
-                    <ListBox Grid.Row="1" ItemsSource="{Binding LabelFiles}"
+                    <TextBlock Text="FAVORITER" Style="{StaticResource CardTitle}" />
+                    <ItemsControl ItemsSource="{Binding Favorites}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource SurfaceAltBrush}" CornerRadius="6" Padding="8,6"
+                                        Margin="0,0,0,4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding}" FontWeight="SemiBold" />
+                                        <Button Grid.Column="1" Content="Ladda"
+                                                Command="{Binding DataContext.LoadFavoriteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Padding="8,2" Margin="8,0,0,0" />
+                                        <Button Grid.Column="1" Content="Ta bort"
+                                                Command="{Binding DataContext.RemoveFromFavoritesCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Padding="8,2" Margin="8,0,0,0"
+                                                Foreground="{StaticResource DangerBrush}" Background="Transparent" BorderBrush="{StaticResource DangerBrush}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Lägg till nuvarande artikelnummer"
+                            Command="{Binding AddToFavoritesCommand}"
+                            Padding="10,4" HorizontalAlignment="Left" Margin="0,8,0,8" />
+                    <TextBlock Text="CHASSI-FILER" Style="{StaticResource CardTitle}" Margin="0,8,0,0" />
+                    <ListBox ItemsSource="{Binding LabelFiles}"
                              SelectedItem="{Binding SelectedLabel}"
                              DisplayMemberPath="DisplayName"
-                             Height="400" />
+                             Height="320" />
                 </StackPanel>
             </Border>
 
@@ -120,6 +149,9 @@
                     </ItemsControl>
                     <Button Content="Lös upp med artikelnummer"
                             Command="{Binding ResolveSelectedCommand}"
+                            Padding="10,4" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                    <Button Content="Exportera mätblock"
+                            Command="{Binding ExportCommand}"
                             Padding="10,4" HorizontalAlignment="Left" Margin="0,8,0,0" />
                 </StackPanel>
 

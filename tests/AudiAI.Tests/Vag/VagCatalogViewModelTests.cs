@@ -1,4 +1,5 @@
 using System.Text;
+using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
 using AudiAI.Vehicle;
 using AudiAI.Vehicle.Vag;
@@ -25,7 +26,11 @@ public sealed class VagCatalogViewModelTests : IDisposable
         File.WriteAllText(Path.Combine(_directory, id + ".lbl"), content, Encoding.Latin1);
 
     private VagCatalogViewModel CreateViewModel() =>
-        new(AudiA3_8P_Bgu.Create(), new VagLabelLibrary(_directory));
+        new(
+            AudiA3_8P_Bgu.Create(),
+            new VagLabelLibrary(_directory),
+            new AppSettingsService(),
+            new VagCatalogExportService());
 
     [Fact]
     public void Search_ResolvesPartNumberThroughRedirects()
@@ -89,7 +94,9 @@ public sealed class VagCatalogViewModelTests : IDisposable
     {
         var missing = new VagCatalogViewModel(
             AudiA3_8P_Bgu.Create(),
-            new VagLabelLibrary(Path.Combine(_directory, "finns-inte")));
+            new VagLabelLibrary(Path.Combine(_directory, "finns-inte")),
+            new AppSettingsService(),
+            new VagCatalogExportService());
 
         Assert.False(missing.IsAvailable);
         Assert.Contains("hittades inte", missing.LibraryStatus, StringComparison.Ordinal);
@@ -100,5 +107,83 @@ public sealed class VagCatalogViewModelTests : IDisposable
 
         Assert.True(available.IsAvailable);
         Assert.Contains("1 krypterade .clb", available.LibraryStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Browse_ListsChassisFilesWithDisplayNames()
+    {
+        WriteLabel("8P-09", "REDIRECT,8P0-907-279-23-H.LBL,8P0-907-279-C");
+        WriteLabel("8P-10", "001,0,Ljus\n001,1,Spänning");
+        var vm = CreateViewModel();
+        vm.Chassis = "8P";
+
+        vm.BrowseChassisCommand.Execute(null);
+
+        Assert.Equal(2, vm.LabelFiles.Count);
+        Assert.Contains(vm.LabelFiles, entry => entry.DisplayName == "8P-09 · omdirigering (1)");
+        Assert.Contains(vm.LabelFiles, entry => entry.DisplayName == "8P-10 · 1 grupper");
+        Assert.Contains("2 filer", vm.StatusText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Browse_SelectingRedirectFile_ShowsRedirectsAndNoGroups()
+    {
+        WriteLabel("8P-09", "REDIRECT,8P0-907-279-23-H.LBL,8P0-907-279-C");
+        WriteLabel("8P0-907-279-23-H", "001,0,Parkering\n001,1,Vänster fram");
+        var vm = CreateViewModel();
+        vm.Chassis = "8P";
+        vm.BrowseChassisCommand.Execute(null);
+
+        vm.SelectedLabel = vm.LabelFiles.First(entry => entry.Id == "8P-09");
+
+        Assert.False(vm.HasGroups);
+        Assert.True(vm.HasRedirects);
+        Assert.Single(vm.Redirects);
+        Assert.Equal("8P0-907-279-C", vm.Redirects[0].PartNumber);
+    }
+
+    [Fact]
+    public void ResolveSelected_LoadsTargetGroups()
+    {
+        WriteLabel("8P-09", "REDIRECT,8P0-907-279-23-H.LBL,8P0-907-279-C");
+        WriteLabel("8P0-907-279-23-H", "001,0,Parkering\n001,1,Vänster fram");
+        var vm = CreateViewModel();
+        vm.Chassis = "8P";
+        vm.BrowseChassisCommand.Execute(null);
+        vm.SelectedLabel = vm.LabelFiles.Single(entry => entry.Id == "8P-09");
+        vm.PartNumber = "8P0 907 279 C";
+
+        vm.ResolveSelectedCommand.Execute(null);
+
+        Assert.True(vm.HasGroups);
+        Assert.Single(vm.Groups);
+        Assert.Equal("Vänster fram", vm.Groups[0].Fields[0].Title);
+        Assert.Contains("8P0-907-279-23-H", vm.StatusText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResolveSelected_WithoutMatch_ReportsFailure()
+    {
+        WriteLabel("8P-09", "REDIRECT,8P0-907-279-23-H.LBL,8P0-907-279-C");
+        WriteLabel("8P0-907-279-23-H", "001,0,Parkering");
+        var vm = CreateViewModel();
+        vm.Chassis = "8P";
+        vm.BrowseChassisCommand.Execute(null);
+        vm.SelectedLabel = vm.LabelFiles.Single(entry => entry.Id == "8P-09");
+        vm.PartNumber = "XYZ 000 000";
+
+        vm.ResolveSelectedCommand.Execute(null);
+
+        Assert.Contains("Kunde inte lösa upp", vm.StatusText, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("A3 8P", "8P")]
+    [InlineData("Golf V (1K)", "1K")]
+    [InlineData("Okänd", "")]
+    [InlineData(null, "")]
+    public void DeriveChassis_ExtractsPlatform(string? model, string expected)
+    {
+        Assert.Equal(expected, VagCatalogViewModel.DeriveChassis(model));
     }
 }

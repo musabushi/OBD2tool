@@ -90,7 +90,7 @@ public sealed class BridgeServer
 
         try
         {
-            return request.Method.ToLowerInvariant() switch
+            return request.Method switch
             {
                 BridgeMethods.Ping => Ok(
                     request.Id,

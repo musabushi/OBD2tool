@@ -13,6 +13,8 @@ public sealed class ProbeOptionsTests
         Assert.Equal(ProbeOptions.DefaultDllPath, options.DllPath);
         Assert.False(options.IncludeModules);
         Assert.False(options.ShowHelp);
+        // DefaultDllPath is now the VCTool path
+        Assert.Equal(@"C:\Program Files (x86)\VCTool\PDU-APIs\VW_D_PDU_API_VCTOOL_34_0_0_X64\PDUAPI_VW.dll", options.DllPath);
     }
 
     [Fact]

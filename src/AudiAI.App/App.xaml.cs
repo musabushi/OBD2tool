@@ -109,8 +109,12 @@ public partial class App : Application
         services.AddSingleton<IDiagnosticSessionManager>(sp =>
         {
             var discovery = sp.GetRequiredService<IInterfaceDiscoveryService>();
-            Func<string, BridgeClient> j2534Factory = path =>
-                BridgeClient.StartProcess(path, ["--j2534"]);
+            // Each interface row names its own driver DLL, so the bridge loads exactly that
+            // provider instead of always falling back to the default one.
+            Func<string, string?, BridgeClient> j2534Factory = (path, dllPath) =>
+                string.IsNullOrWhiteSpace(dllPath)
+                    ? BridgeClient.StartProcess(path, ["--j2534"])
+                    : BridgeClient.StartProcess(path, ["--j2534", "--dll", dllPath]);
             return new DiagnosticSessionManager(
                 discovery,
                 j2534ExePath,
@@ -139,9 +143,15 @@ public partial class App : Application
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton(sp =>
             new ObdIIViewModel(sp.GetRequiredService<IOBDIIClient>()));
+        services.AddSingleton<VagCatalogExportService>();
+
         services.AddSingleton(sp => new VagLabelLibrary(
             AppPaths.ResolveVcdsLabelsDirectory(sp.GetRequiredService<AppSettingsService>().Current)));
-        services.AddSingleton<VagCatalogViewModel>(sp => new VagCatalogViewModel(sp.GetRequiredService<VehicleProfile>(), sp.GetRequiredService<VagLabelLibrary>()));
+        services.AddSingleton<VagCatalogViewModel>(sp => new VagCatalogViewModel(
+            sp.GetRequiredService<VehicleProfile>(),
+            sp.GetRequiredService<VagLabelLibrary>(),
+            sp.GetRequiredService<AppSettingsService>(),
+            sp.GetRequiredService<VagCatalogExportService>()));
         services.AddSingleton<MainViewModel>();
 
         services.AddSingleton<MainWindow>();

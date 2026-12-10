@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
@@ -17,6 +18,11 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
 {
     private readonly BridgeClient _client;
     private int _deviceId = -1;
+    private int _channelId = -1;
+
+    // Legislated OBD-II on a 2007 Audi A3 8P runs ISO 15765-4 on 500 kbit/s CAN.
+    private const string ObdProtocol = "ISO15765";
+    private const int ObdBaud = 500_000;
 
     public J2534DiagnosticSession(BridgeClient client)
     {
@@ -43,9 +49,34 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
         {
             IsOpen = false;
             _deviceId = -1;
+            _channelId = -1;
         }
 
         _deviceId = await _client.OpenAsync(null, cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            _channelId = await _client
+                .ConnectAsync(_deviceId, ObdProtocol, ObdBaud, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            // A device without a channel is useless; close it so the next attempt starts clean.
+            try
+            {
+                await _client.CloseAsync(_deviceId, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Best effort: the bridge may already be gone.
+            }
+
+            _deviceId = -1;
+            _channelId = -1;
+            throw;
+        }
+
         IsOpen = true;
         return OperationResult.Ok();
     }
@@ -62,10 +93,18 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             // Transport is already dead; just clear local state.
             IsOpen = false;
             _deviceId = -1;
+            _channelId = -1;
             return OperationResult.Ok("Bridge process had exited; session cleared.");
         }
 
+        if (_channelId >= 0)
+        {
+            await _client.DisconnectAsync(_deviceId, _channelId, cancellationToken).ConfigureAwait(false);
+            _channelId = -1;
+        }
+
         await _client.CloseAsync(_deviceId, cancellationToken).ConfigureAwait(false);
+        _deviceId = -1;
         IsOpen = false;
         return OperationResult.Ok();
     }
@@ -85,6 +124,7 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
         {
             IsOpen = false;
             _deviceId = -1;
+            _channelId = -1;
             return ObdIIResult.Failed("Bridge process has exited.");
         }
 
@@ -92,10 +132,12 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
         {
             var response = await _client.SendAsync(
                 BridgeMethods.ObdRequest,
-                new ObdRequestParams(_deviceId, ObdIIProtocol.EncodeHex(request)),
+                new ObdRequestParams(_channelId, ObdIIProtocol.EncodeHex(request)),
                 cancellationToken).ConfigureAwait(false);
 
-            var dataHex = response.GetProperty("Data").GetString();
+            var dataHex = response
+                .Deserialize<ObdRequestResult>(BridgeJson.Options)?
+                .Data;
             if (string.IsNullOrEmpty(dataHex))
             {
                 return ObdIIResult.Failed("Empty response from bridge.");
@@ -126,7 +168,14 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             IsOpen = false;
             try
             {
+                if (_channelId >= 0)
+                {
+                    await _client.DisconnectAsync(_deviceId, _channelId, CancellationToken.None).ConfigureAwait(false);
+                    _channelId = -1;
+                }
+
                 await _client.CloseAsync(_deviceId, CancellationToken.None).ConfigureAwait(false);
+                _deviceId = -1;
             }
             catch
             {
@@ -137,6 +186,7 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
         {
             IsOpen = false;
             _deviceId = -1;
+            _channelId = -1;
         }
 
         await _client.DisposeAsync().ConfigureAwait(false);

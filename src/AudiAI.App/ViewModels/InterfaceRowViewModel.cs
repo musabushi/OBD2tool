@@ -27,7 +27,31 @@ public sealed partial class InterfaceRowViewModel : ObservableObject
 
     public InterfaceAvailability Availability => Descriptor.Availability;
 
-    public string StatusText => InterfaceStatusText.ToSwedish(Descriptor.Availability);
+    /// <summary>
+    /// True when this row's 32-bit J2534 driver can still be opened, because the bridge host is a
+    /// separate 32-bit process even though this application is 64-bit.
+    /// </summary>
+    private bool IsOpenableThroughBridge =>
+        Descriptor.Technology == "J2534" && Descriptor.Bitness == TransportBitness.X86;
+
+    /// <summary>
+    /// Availability as the user should read it. A 32-bit J2534 driver is not "wrong
+    /// architecture" in practice — the bridge host loads it — so it is shown as ready.
+    /// </summary>
+    public InterfaceAvailability DisplayAvailability =>
+        Descriptor.Availability == InterfaceAvailability.IncompatibleBitness && IsOpenableThroughBridge
+            ? InterfaceAvailability.DriverReady
+            : Descriptor.Availability;
+
+    public InterfaceAvailability StateAvailability =>
+        IsConnected ? InterfaceAvailability.Connected : DisplayAvailability;
+
+    public string StatusText =>
+        Descriptor.Availability == InterfaceAvailability.IncompatibleBitness && IsOpenableThroughBridge
+            ? "Redo (32-bitars brygga)"
+            : InterfaceStatusText.ToSwedish(Descriptor.Availability);
+
+    public string StateText => IsConnected ? "Ansluten" : StatusText;
 
     public string StatusReason => Descriptor.StatusReason;
 
@@ -50,6 +74,8 @@ public sealed partial class InterfaceRowViewModel : ObservableObject
     /// <summary>True while a diagnostic session is open for this interface.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SessionText))]
+    [NotifyPropertyChangedFor(nameof(StateText))]
+    [NotifyPropertyChangedFor(nameof(StateAvailability))]
     [NotifyPropertyChangedFor(nameof(CanConnect))]
     private bool isConnected;
 

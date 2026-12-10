@@ -1,18 +1,22 @@
 using System.Runtime.InteropServices;
 using AudiAI.Communication.Bridge;
+using AudiAI.Communication.J2534;
 using AudiAI.Core.Bridge;
 
 namespace AudiAI.J2534Host;
 
 /// <summary>
 /// 32-bit console host for the J2534 diagnostic bridge. Given <c>--j2534</c> it loads the
-/// vendor J2534 DLL via P/Invoke, wraps <see cref="J2534PassThruApi"/> in a <see cref="BridgeServer"/>
+/// vendor J2534 DLL via P/Invoke, wraps it in a <see cref="BridgeServer"/>
 /// and runs the read-only bridge line protocol (<c>ping/open/close/connect/disconnect</c>)
 /// over stdin/stdout.
 /// </summary>
 internal static class Program
 {
     private const int NativeBackendNotImplemented = 3;
+
+    // Default path to MongoosePro JLR J2534 DLL
+    private const string DefaultMongooseDll = @"C:\Program Files (x86)\Drew Technologies, Inc\J2534\MongoosePro JLR\monpj432.dll";
 
     private static async Task<int> Main(string[] args)
     {
@@ -24,11 +28,14 @@ internal static class Program
         switch (args[0].ToLowerInvariant())
         {
             case "--j2534":
-                return await RunJ2534BridgeAsync().ConfigureAwait(false);
+                return await RunJ2534BridgeAsync(args).ConfigureAwait(false);
 
             case "--probe" when args.Length >= 2:
                 var allowOpen = !args.Contains("--no-open", StringComparer.OrdinalIgnoreCase);
                 return J2534NativeProbe.Run(args[1], allowOpen);
+
+            case "--vbatt":
+                return await ReadBatteryVoltageAsync(args).ConfigureAwait(false);
 
             case "--bridge":
                 var simulate = args.Contains("--simulate", StringComparer.OrdinalIgnoreCase);
@@ -66,14 +73,16 @@ internal static class Program
         return is32Bit ? 0 : 1;
     }
 
-    private static async Task<int> RunJ2534BridgeAsync()
+    private static async Task<int> RunJ2534BridgeAsync(string[] args)
     {
+        var dllPath = ParseDllPath(args);
+
         IPassThruApi api;
         try
         {
-            api = new J2534PassThruApi();
+            api = new J2534NativeApi(dllPath);
         }
-        catch (BridgeException ex)
+        catch (Exception ex)
         {
             Console.Error.WriteLine($"Kunde inte starta J2534-bryggan: {ex.Message}");
             return NativeBackendNotImplemented;
@@ -89,11 +98,65 @@ internal static class Program
         return 0;
     }
 
+    private static string ParseDllPath(string[] args)
+    {
+        var dllPath = DefaultMongooseDll;
+        for (var i = 1; i < args.Length; i++)
+        {
+            if (args[i] == "--dll" && i + 1 < args.Length)
+            {
+                dllPath = args[i + 1];
+                i++;
+            }
+        }
+
+        return dllPath;
+    }
+
+    /// <summary>
+    /// Read-only diagnostic: reports the voltage the adapter measures on the OBD connector.
+    /// It opens and closes a channel but never sends an OBD request.
+    /// </summary>
+    private static async Task<int> ReadBatteryVoltageAsync(string[] args)
+    {
+        var dllPath = ParseDllPath(args);
+        using var api = new J2534NativeApi(dllPath);
+
+        int deviceId = -1;
+        int channelId = -1;
+        try
+        {
+            deviceId = api.Open(null);
+            channelId = api.Connect(deviceId, "ISO15765", 500_000);
+            var millivolts = api.ReadBatteryMillivolts(deviceId);
+            Console.WriteLine($"Spänning på OBD-kontakten: {millivolts / 1000.0:0.00} V ({millivolts} mV)");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Kunde inte läsa spänningen: {ex.Message}");
+            return NativeBackendNotImplemented;
+        }
+        finally
+        {
+            if (channelId >= 0)
+            {
+                try { api.Disconnect(deviceId, channelId); } catch { }
+            }
+
+            if (deviceId >= 0)
+            {
+                try { api.Close(deviceId); } catch { }
+            }
+        }
+    }
+
     private static void Usage()
     {
         Console.Error.WriteLine("Användning:");
         Console.Error.WriteLine("  AudiAI.J2534Host --selftest");
-        Console.Error.WriteLine("  AudiAI.J2534Host --j2534");
+        Console.Error.WriteLine("  AudiAI.J2534Host --j2534 [--dll <path-to-j2534-dll>]");
+        Console.Error.WriteLine("  AudiAI.J2534Host --vbatt [--dll <path-to-j2534-dll>]");
         Console.Error.WriteLine("  AudiAI.J2534Host --probe <j2534-dll> [--no-open]");
         Console.Error.WriteLine("  AudiAI.J2534Host --bridge --simulate");
     }

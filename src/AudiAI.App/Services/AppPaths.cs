@@ -22,6 +22,12 @@ public static class AppPaths
     public static string SettingsPath => Path.Combine(RootDirectory, "settings.json");
 
     /// <summary>
+    /// Platsen d�r den publicerade 32-bitars J2534-v�rden installeras. Appen letar h�r f�rst,
+    /// s� att en publicerad v�rd fungerar oberoende av var bygget k�rdes ifr�n.
+    /// </summary>
+    public static string J2534HostDirectory => Path.Combine(RootDirectory, "j2534host");
+
+    /// <summary>
     /// Upplöst VCDS label-katalog: den konfigurerade sökvägen om den finns, annars
     /// standardvägen. Ingen katalog skapas — den ägs av VCDS-installationen.
     /// </summary>
@@ -50,4 +56,7 @@ public sealed class AppSettings
 
     /// <summary>Override för VCDS label-katalog. Null = auto-upptäckt standardväg.</summary>
     public string? VcdsLabelsPath { get; set; }
+
+    /// <summary>Sparade favorit-artikelnummer i VAG-katalogen.</summary>
+    public List<string> VagCatalogFavorites { get; set; } = new();
 }

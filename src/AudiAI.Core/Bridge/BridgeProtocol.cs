@@ -56,6 +56,8 @@ public static class J2534Status
     public const int BufferEmpty = 0x10;
     public const int InvalidBaudRate = 0x19;
     public const int InvalidDeviceId = 0x1A;
+    public const int DriverNotLoaded = 0x1B;
+    public const int InternalError = 0x1F;
 }
 
 public static class J2534StatusText

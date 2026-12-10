@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.RegularExpressions;
+using AudiAI.App.Services;
 using AudiAI.Core.Models;
 using AudiAI.Vehicle;
 using AudiAI.Vehicle.Vag;
@@ -16,15 +17,18 @@ namespace AudiAI.App.ViewModels;
 /// </summary>
 public sealed partial class VagCatalogViewModel : ObservableObject
 {
-    private readonly VehicleProfile _profile;
     private readonly VagLabelLibrary _library;
+    private readonly AppSettingsService _settings;
+    private readonly VagCatalogExportService _exportService;
 
-    public VagCatalogViewModel(VehicleProfile profile, VagLabelLibrary library)
+    public VagCatalogViewModel(VehicleProfile profile, VagLabelLibrary library, AppSettingsService settings, VagCatalogExportService exportService)
     {
-        _profile = profile ?? throw new ArgumentNullException(nameof(profile));
         _library = library ?? throw new ArgumentNullException(nameof(library));
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _exportService = exportService ?? throw new ArgumentNullException(nameof(exportService));
 
         Chassis = DeriveChassis(profile.Model);
+        LoadFavorites();
     }
 
     /// <summary>True när VCDS label-katalogen kunde indexeras.</summary>
@@ -70,6 +74,64 @@ public sealed partial class VagCatalogViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _hasRedirects;
+
+    public ObservableCollection<string> Favorites { get; } = [];
+
+    [RelayCommand]
+    public void AddToFavorites()
+    {
+        if (string.IsNullOrWhiteSpace(PartNumber))
+        {
+            StatusText = "Inget artikelnummer att spara.";
+            return;
+        }
+
+        var normalized = PartNumber.Trim().ToUpperInvariant().Replace(" ", "");
+        if (!Favorites.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+        {
+            Favorites.Add(normalized);
+            SaveFavorites();
+            StatusText = $"Sparade \"{normalized}\" som favorit.";
+        }
+        else
+        {
+            StatusText = "\"${normalized}\" är redan en favorit.";
+        }
+    }
+
+    [RelayCommand]
+    public void RemoveFromFavorites(string partNumber)
+    {
+        var toRemove = Favorites.FirstOrDefault(f => f.Equals(partNumber, StringComparison.OrdinalIgnoreCase));
+        if (toRemove is not null)
+        {
+            Favorites.Remove(toRemove);
+            SaveFavorites();
+            StatusText = $"Tog bort \"{toRemove}\" från favoriter.";
+        }
+    }
+
+    [RelayCommand]
+    public void LoadFavorite(string partNumber)
+    {
+        PartNumber = partNumber;
+        SearchByPartNumber();
+    }
+
+    private void LoadFavorites()
+    {
+        Favorites.Clear();
+        foreach (var fav in _settings.Current.VagCatalogFavorites)
+        {
+            Favorites.Add(fav);
+        }
+    }
+
+    private void SaveFavorites()
+    {
+        _settings.Current.VagCatalogFavorites = Favorites.ToList();
+        _settings.Save();
+    }
 
     /// <summary>Extraherar chassiprefixet från modellen, t.ex. "A3 8P" → "8P".</summary>
     public static string DeriveChassis(string? model)
@@ -216,6 +278,26 @@ public sealed partial class VagCatalogViewModel : ObservableObject
         Redirects.Clear();
         HasGroups = false;
         HasRedirects = false;
+    }
+
+    [RelayCommand]
+    public void Export()
+    {
+        if (SelectedLabel is null)
+        {
+            StatusText = "Välj en label-fil först.";
+            return;
+        }
+
+        try
+        {
+            var path = _exportService.Export(SelectedLabel.File);
+            StatusText = $"Exporterade till: {path}";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Export misslyckades: {ex.Message}";
+        }
     }
 }
 
