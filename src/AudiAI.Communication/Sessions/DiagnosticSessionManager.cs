@@ -160,4 +160,21 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
 
         return await session.SendObdRequestAsync(request, timeout, ct).ConfigureAwait(false);
     }
+
+    public async Task<int?> TryReadBatteryMillivoltsAsync(
+        string interfaceId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(interfaceId))
+        {
+            return null;
+        }
+
+        if (!_sessions.TryGetValue(interfaceId, out var session) || !session.IsOpen)
+        {
+            return null;
+        }
+
+        return await session.ReadBatteryMillivoltsAsync(ct).ConfigureAwait(false);
+    }
 }

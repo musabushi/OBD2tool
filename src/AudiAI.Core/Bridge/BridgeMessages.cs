@@ -57,3 +57,7 @@ public sealed record ConnectResult(int ChannelId);
 public sealed record ObdRequestParams(int ChannelId, string Data);
 
 public sealed record ObdRequestResult(string Data);
+
+public sealed record BatteryVoltageParams(int DeviceId);
+
+public sealed record BatteryVoltageResult(int Millivolts, double Volts);

@@ -161,6 +161,36 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
         }
     }
 
+    /// <summary>
+    /// Read-only READ_VBATT over the bridge: voltage on the OBD connector in millivolts.
+    /// Null when the session is not open or the bridge died.
+    /// </summary>
+    public async Task<int?> ReadBatteryMillivoltsAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsOpen || _client.HasExited)
+        {
+            if (_client.HasExited)
+            {
+                IsOpen = false;
+                _deviceId = -1;
+                _channelId = -1;
+            }
+
+            return null;
+        }
+
+        try
+        {
+            var result = await _client.ReadBatteryVoltageAsync(_deviceId, cancellationToken).ConfigureAwait(false);
+            return result.Millivolts;
+        }
+        catch (Exception)
+        {
+            // READ_VBATT is a best-effort reading for the corner gauge; never fail the session.
+            return null;
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (IsOpen && !_client.HasExited)

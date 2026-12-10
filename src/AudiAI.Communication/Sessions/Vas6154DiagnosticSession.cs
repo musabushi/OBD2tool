@@ -96,6 +96,10 @@ public sealed class Vas6154DiagnosticSession : IDiagnosticSession
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("OBD-II over VAS 6154 is not yet implemented.");
 
+    /// <summary>VAS 6154 has no READ_VBATT equivalent in this integration; reports null.</summary>
+    public Task<int?> ReadBatteryMillivoltsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<int?>(null);
+
     public ValueTask DisposeAsync()
     {
         _client?.Dispose();

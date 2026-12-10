@@ -127,6 +127,22 @@ public sealed class SimulatedPassThru : IPassThruApi
         return copyLength;
     }
 
+    /// <summary>Simulated adapter voltage: a healthy 12 V battery while attached.</summary>
+    public int ReadBatteryMillivolts(int deviceId)
+    {
+        if (!_devices.Contains(deviceId))
+        {
+            throw new PassThruException(J2534Status.InvalidDeviceId, $"Device {deviceId} is not open.");
+        }
+
+        if (!_attached)
+        {
+            throw new PassThruException(J2534Status.DeviceNotConnected, "No simulated adapter is attached.");
+        }
+
+        return 12_640;
+    }
+
     private static byte[] SimulateEcuResponse(byte[] request)
     {
         // Minimal simulated ECU: responds to OBD-II requests with a positive response.

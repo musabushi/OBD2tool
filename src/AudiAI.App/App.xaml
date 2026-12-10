@@ -12,6 +12,8 @@
             </ResourceDictionary.MergedDictionaries>
 
             <conv:AvailabilityToBrushConverter x:Key="AvailabilityBrush" />
+            <conv:BatteryStateToBrushConverter x:Key="BatteryStateBrush" />
+            <conv:BatteryVoltageStatusToBrushConverter x:Key="BatteryVoltageStatusBrush" />
 
             <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
                 <views:DashboardView />

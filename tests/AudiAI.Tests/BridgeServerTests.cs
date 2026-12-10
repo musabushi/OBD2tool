@@ -44,6 +44,28 @@ public sealed class BridgeServerTests
     }
 
     [Fact]
+    public void BatteryVoltage_ReturnsMillivoltsOnAnOpenDevice()
+    {
+        var server = Server();
+        var deviceId = DeviceId(Handle(server, Json(10, "open", new { })));
+
+        var response = Handle(server, Json(11, "batteryVoltage", new { deviceId }));
+
+        Assert.True(response.Ok);
+        Assert.Equal(12_640, response.Result!.Value.GetProperty("millivolts").GetInt32());
+        Assert.Equal(12.64, response.Result!.Value.GetProperty("volts").GetDouble(), precision: 2);
+    }
+
+    [Fact]
+    public void BatteryVoltage_OnAnUnknownDevice_ReturnsInvalidDeviceId()
+    {
+        var response = Handle(Server(), Json(12, "batteryVoltage", new { deviceId = 99 }));
+
+        Assert.False(response.Ok);
+        Assert.Equal(0x1A, response.Error!.J2534Status);
+    }
+
+    [Fact]
     public void Open_WithoutAnAttachedAdapter_ReturnsDeviceNotConnected()
     {
         var server = Server(new SimulatedPassThru(attached: false));

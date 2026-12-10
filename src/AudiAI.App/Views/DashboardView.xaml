@@ -103,6 +103,38 @@
                     </StackPanel>
                 </Border>
             </Grid>
+
+            <Border Margin="0,16,0,0" Style="{StaticResource CardBorder}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Margin="0,0,24,0" VerticalAlignment="Center">
+                        <TextBlock Text="BATTERY VOLTAGE" Style="{StaticResource CardTitle}" />
+                        <TextBlock Text="{Binding BatteryVoltageText}" Style="{StaticResource CardValue}"
+                                   FontSize="28"
+                                   Foreground="{Binding BatteryVoltageStatus, Converter={StaticResource BatteryVoltageStatusBrush}}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,7,0"
+                                     Fill="{Binding BatteryVoltageStatus, Converter={StaticResource BatteryVoltageStatusBrush}}" />
+                            <TextBlock Text="{Binding BatteryStatusText}" Style="{StaticResource Caption}"
+                                       Foreground="{Binding BatteryVoltageStatus, Converter={StaticResource BatteryVoltageStatusBrush}}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <ProgressBar Value="{Binding BatteryVoltagePercent}" Maximum="100" Height="12"
+                                     Foreground="{Binding BatteryVoltageStatus, Converter={StaticResource BatteryVoltageStatusBrush}}"
+                                     Background="{StaticResource SurfaceAltBrush}" />
+                        <TextBlock Text="Styrdonsspänning via OBD-II Mode 01 PID 0x42 (read-only). Uppdateras varannan sekund när en session är öppen."
+                                   Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <TextBlock Text="{Binding BatteryVoltageDetail}" Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

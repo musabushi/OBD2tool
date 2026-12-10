@@ -111,6 +111,15 @@ public sealed class J2534PassThruApi : IPassThruApi
         }
     }
 
+    /// <summary>
+    /// READ_VBATT is not wired in this legacy backend; the active bridge host uses
+    /// <see cref="J2534NativeApi"/> instead, which implements it via PassThruIoctl.
+    /// </summary>
+    public int ReadBatteryMillivolts(int deviceId) =>
+        throw new PassThruException(
+            J2534Status.NotSupported,
+            "READ_VBATT is only implemented by J2534NativeApi (PassThruIoctl), not by this legacy backend.");
+
     ~J2534PassThruApi()
     {
         if (_module != IntPtr.Zero)

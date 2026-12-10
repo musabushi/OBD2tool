@@ -22,4 +22,10 @@ public interface IDiagnosticSession : IAsyncDisposable
         ObdIIRequest request,
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Read-only battery voltage on the vehicle connector in millivolts (J2534 READ_VBATT),
+    /// or null when the technology cannot report it. Never sends anything to the vehicle.
+    /// </summary>
+    Task<int?> ReadBatteryMillivoltsAsync(CancellationToken cancellationToken = default);
 }

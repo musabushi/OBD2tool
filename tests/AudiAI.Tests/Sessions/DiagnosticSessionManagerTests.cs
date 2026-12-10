@@ -146,6 +146,36 @@ public sealed class DiagnosticSessionManagerTests
         await serverTask;
     }
 
+    [Fact]
+    public async Task TryReadBatteryMillivolts_NullWithoutSession_ValueWithOpenSession()
+    {
+        var descriptor = new DiagnosticInterfaceDescriptor
+        {
+            Id = "j2534:MongoosePro JLR",
+            DisplayName = "MongoosePro JLR",
+            Technology = "J2534",
+            LibraryPath = @"C:\drivers\mjpr.dll",
+        };
+        var discovery = new FakeDiscoveryService(descriptor);
+
+        var (client, serverTask) = CreateBridgeChain();
+        var manager = new DiagnosticSessionManager(
+            discovery,
+            @"C:\tools\AudiAI.Bridge32.exe",
+            (_, _) => client);
+
+        // No session open: null, and nothing is opened implicitly.
+        Assert.Null(await manager.TryReadBatteryMillivoltsAsync("j2534:MongoosePro JLR"));
+
+        await manager.OpenSession("j2534:MongoosePro JLR");
+        Assert.Equal(12_640, await manager.TryReadBatteryMillivoltsAsync("j2534:MongoosePro JLR"));
+
+        await manager.CloseSession("j2534:MongoosePro JLR");
+        Assert.Null(await manager.TryReadBatteryMillivoltsAsync("j2534:MongoosePro JLR"));
+
+        await serverTask;
+    }
+
     private static (BridgeClient Client, Task ServerTask) CreateBridgeChain()
     {
         var toServer = new Pipe();

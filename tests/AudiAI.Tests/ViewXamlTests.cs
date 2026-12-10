@@ -30,9 +30,12 @@ public sealed class ViewXamlTests
                         UriKind.Absolute)
                 });
                 application.Resources["AvailabilityBrush"] = new AvailabilityToBrushConverter();
+                application.Resources["BatteryStateBrush"] = new BatteryStateToBrushConverter();
+                application.Resources["BatteryVoltageStatusBrush"] = new BatteryVoltageStatusToBrushConverter();
 
                 foreach (var viewType in new[]
                 {
+                    typeof(AudiAI.App.MainWindow),
                     typeof(DashboardView),
                     typeof(InterfacesView),
                     typeof(ObdIIView),

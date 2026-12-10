@@ -100,6 +100,7 @@ public sealed class BridgeServer
                 BridgeMethods.Connect => HandleConnect(request),
                 BridgeMethods.Disconnect => HandleDisconnect(request),
                 BridgeMethods.ObdRequest => HandleObdRequest(request),
+                BridgeMethods.BatteryVoltage => HandleBatteryVoltage(request),
                 _ => Error(
                     request.Id,
                     BridgeErrorCodes.UnknownMethod,
@@ -197,6 +198,14 @@ public sealed class BridgeServer
         var responseBytes = bytesRead > 0 ? buffer.Take(bytesRead).ToArray() : Array.Empty<byte>();
 
         return Ok(request.Id, new ObdRequestResult(Convert.ToHexString(responseBytes)));
+    }
+
+    /// <summary>Read-only READ_VBATT: the voltage the adapter measures on the OBD connector.</summary>
+    private BridgeResponse HandleBatteryVoltage(BridgeRequest request)
+    {
+        var parameters = RequireParams<BatteryVoltageParams>(request);
+        var millivolts = _api.ReadBatteryMillivolts(parameters.DeviceId);
+        return Ok(request.Id, new BatteryVoltageResult(millivolts, millivolts / 1000.0));
     }
 
     private static T RequireParams<T>(BridgeRequest request) where T : class

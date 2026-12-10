@@ -33,6 +33,12 @@ public interface IPassThruApi
     /// <summary>Reads OBD-II response frames from an open channel.</summary>
     /// <returns>Number of messages read into <paramref name="buffer"/>.</returns>
     int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout);
+
+    /// <summary>
+    /// Read-only battery voltage on the vehicle connector, measured by the adapter itself
+    /// (J2534 IOCTL READ_VBATT). Returns millivolts; it never sends anything to the vehicle.
+    /// </summary>
+    int ReadBatteryMillivolts(int deviceId);
 }
 
 /// <summary>A driver-reported failure with its documented J2534 status code.</summary>

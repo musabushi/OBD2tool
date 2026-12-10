@@ -1,19 +1,28 @@
 using System.Collections.ObjectModel;
-using AudiAI.Core.Models;
+using System.Linq;
+using System.Windows.Threading;
 using AudiAI.App.Services;
+using AudiAI.Communication.Sessions;
+using AudiAI.Core.Models;
 using AudiAI.Vehicle;
 using AudiAI.Vehicle.Vag;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Serilog;
 
 namespace AudiAI.App.ViewModels;
 
 public sealed partial class MainViewModel : ObservableObject
 {
+    // Inner height of the battery icon fill, in px. The gauge maps 10-14.4 V onto 0-100 %.
+    private const double BatteryFillMaxHeight = 8.0;
+
     private readonly DashboardViewModel _dashboard;
     private readonly InterfacesViewModel _interfaces;
     private readonly VehicleProfileRegistry _vehicleProfileRegistry;
     private readonly ObdIIViewModel _obdII;
     private readonly VagCatalogViewModel _vag;
+    private readonly IDiagnosticSessionManager? _sessions;
+    private readonly DispatcherTimer _batteryTimer;
 
     public MainViewModel(
         VehicleProfileRegistry vehicleProfileRegistry,
@@ -25,13 +34,15 @@ public sealed partial class MainViewModel : ObservableObject
         HistoryViewModel history,
         SettingsViewModel settings,
         ObdIIViewModel obdII,
-        VagCatalogViewModel vag)
+        VagCatalogViewModel vag,
+        IDiagnosticSessionManager? sessions = null)
     {
         _vehicleProfileRegistry = vehicleProfileRegistry;
         _dashboard = dashboard;
         _interfaces = interfaces;
         _obdII = obdII;
         _vag = vag;
+        _sessions = sessions;
 
         Pages =
         [
@@ -49,6 +60,13 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedPage = Pages[0];
         _interfaces.Interfaces.CollectionChanged += (_, _) => UpdateSummaries();
         UpdateSummaries();
+        ApplyBattery(BatteryGauge.Compute(null));
+
+        // The corner gauge polls READ_VBATT (read-only) every 5 s, but only while a session
+        // is already open — it never opens one by itself.
+        _batteryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _batteryTimer.Tick += async (_, _) => await RefreshBatteryAsync();
+        _batteryTimer.Start();
     }
 
     public ObservableCollection<NavigationEntry> Pages { get; }
@@ -62,11 +80,52 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string connectionSummary = "Söker gränssnitt…";
 
+    [ObservableProperty]
+    private string batteryVoltageText = "–";
+
+    [ObservableProperty]
+    private double batteryFillHeight;
+
+    [ObservableProperty]
+    private BatteryGaugeState batteryState = BatteryGaugeState.NoSession;
+
     public string PhaseLabel => "Fas 1 · skrivskyddad";
 
     public async Task InitializeAsync()
     {
         await _interfaces.RefreshAsync();
+        await RefreshBatteryAsync();
+    }
+
+    /// <summary>
+    /// Refreshes the corner battery gauge. Reads READ_VBATT (read-only) only on an interface
+    /// whose session the user already opened; with no open session the gauge shows "–".
+    /// </summary>
+    public async Task RefreshBatteryAsync()
+    {
+        int? millivolts = null;
+
+        var connectedRow = _interfaces.Interfaces.FirstOrDefault(row => row.IsConnected);
+        if (connectedRow is not null && _sessions is not null)
+        {
+            try
+            {
+                millivolts = await _sessions.TryReadBatteryMillivoltsAsync(connectedRow.Descriptor.Id);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Kunde inte läsa batterispänning för {InterfaceId}", connectedRow.Descriptor.Id);
+            }
+        }
+
+        ApplyBattery(BatteryGauge.Compute(millivolts));
+    }
+
+    private void ApplyBattery(BatteryGaugeSnapshot snapshot)
+    {
+        BatteryVoltageText = snapshot.VoltageText;
+        BatteryFillHeight = snapshot.FillFraction * BatteryFillMaxHeight;
+        BatteryState = snapshot.State;
     }
 
     partial void OnSelectedPageChanged(NavigationEntry? value)
@@ -93,5 +152,8 @@ public sealed partial class MainViewModel : ObservableObject
             : $"{ready} av {total} gränssnitt redo";
 
         _dashboard.Apply(_interfaces.Interfaces);
+
+        // A scan can change which row is connected; repaint the corner gauge right away.
+        _ = RefreshBatteryAsync();
     }
 }

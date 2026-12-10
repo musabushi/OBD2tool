@@ -225,6 +225,10 @@ public sealed class InterfacesSessionTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult(ObdIIResult.Failed("Fake response"));
 
+        public Task<int?> TryReadBatteryMillivoltsAsync(
+            string interfaceId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<int?>(12_640);
     }
 
     private sealed class StubSession : IDiagnosticSession
@@ -250,6 +254,9 @@ public sealed class InterfacesSessionTests
             TimeSpan? timeout = null,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(ObdIIResult.Ok(new ObdIIResponse(request.Mode, request.Pid, Array.Empty<byte>())));
+
+        public Task<int?> ReadBatteryMillivoltsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<int?>(IsOpen ? 12_640 : null);
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

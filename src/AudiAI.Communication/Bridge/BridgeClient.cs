@@ -131,6 +131,19 @@ public sealed class BridgeClient : IAsyncDisposable
             new DisconnectParams(deviceId, channelId),
             cancellationToken).ConfigureAwait(false);
 
+    /// <summary>
+    /// Read-only READ_VBATT: the voltage the adapter measures on the vehicle connector.
+    /// Never sends anything to the vehicle.
+    /// </summary>
+    public async Task<BatteryVoltageResult> ReadBatteryVoltageAsync(
+        int deviceId,
+        CancellationToken cancellationToken = default) =>
+        Deserialize<BatteryVoltageResult>(
+            await SendAsync(
+                BridgeMethods.BatteryVoltage,
+                new BatteryVoltageParams(deviceId),
+                cancellationToken).ConfigureAwait(false));
+
     internal async Task<JsonElement> SendAsync(
         string method,
         object? parameters,

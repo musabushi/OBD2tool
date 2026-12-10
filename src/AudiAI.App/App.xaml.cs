@@ -128,13 +128,18 @@ public partial class App : Application
         services.AddSingleton<IOBDIIClient>(sp =>
             new SessionObdIIClient(sp.GetRequiredService<IDiagnosticSessionManager>()));
 
+        // Read-only battery voltage monitoring (Mode 01 PID 0x42) over that same client.
+        services.AddSingleton<BatteryVoltageService>();
+
         services.AddSingleton<IAiMechanicService, UnavailableAiMechanicService>();
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
 
         // VehicleProfile som alltid pekar på den valda profilen i registret
         services.AddSingleton<VehicleProfile>(sp => sp.GetRequiredService<VehicleProfileRegistry>().SelectedProfile);
 
-        services.AddSingleton<DashboardViewModel>(sp => new DashboardViewModel(sp.GetRequiredService<VehicleProfile>()));
+        services.AddSingleton<DashboardViewModel>(sp => new DashboardViewModel(
+            sp.GetRequiredService<VehicleProfile>(),
+            sp.GetRequiredService<BatteryVoltageService>()));
         services.AddSingleton<InterfacesViewModel>();
         services.AddSingleton<VehicleViewModel>(sp => new VehicleViewModel(sp.GetRequiredService<VehicleProfileRegistry>()));
         services.AddSingleton<DiagnosticsViewModel>();

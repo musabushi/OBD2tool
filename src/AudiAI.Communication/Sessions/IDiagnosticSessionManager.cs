@@ -41,4 +41,13 @@ public interface IDiagnosticSessionManager
         ObdIIRequest request,
         TimeSpan? timeout = null,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Read-only battery voltage (READ_VBATT) over the session bound to
+    /// <paramref name="interfaceId"/>, in millivolts. Null when no session is open or the
+    /// technology cannot report it. Never sends anything to the vehicle.
+    /// </summary>
+    Task<int?> TryReadBatteryMillivoltsAsync(
+        string interfaceId,
+        CancellationToken ct = default);
 }

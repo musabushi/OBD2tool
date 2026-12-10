@@ -79,6 +79,37 @@
                                 BorderThickness="1"
                                 CornerRadius="6"
                                 Padding="12,7"
+                                Margin="0,0,8,0"
+                                ToolTip="Batterispänning på OBD-kontakten (read-only). Visas bara när en session är öppen.">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid Width="30" Height="14" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <Border Width="24" Height="12"
+                                            HorizontalAlignment="Left" VerticalAlignment="Center"
+                                            BorderBrush="{Binding BatteryState, Converter={StaticResource BatteryStateBrush}}"
+                                            BorderThickness="1.5" CornerRadius="2" />
+                                    <Border Width="3" Height="5"
+                                            HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Background="{Binding BatteryState, Converter={StaticResource BatteryStateBrush}}"
+                                            CornerRadius="1" />
+                                    <Rectangle Width="20"
+                                               Height="{Binding BatteryFillHeight}"
+                                               HorizontalAlignment="Left" VerticalAlignment="Center"
+                                               Margin="2,0,0,0"
+                                               Fill="{Binding BatteryState, Converter={StaticResource BatteryStateBrush}}"
+                                               RadiusX="1" RadiusY="1" />
+                                </Grid>
+                                <TextBlock Text="{Binding BatteryVoltageText}"
+                                           VerticalAlignment="Center"
+                                           FontWeight="SemiBold"
+                                           Foreground="{Binding BatteryState, Converter={StaticResource BatteryStateBrush}}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource SurfaceBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="12,7"
                                 Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="▤" Margin="0,0,8,0"

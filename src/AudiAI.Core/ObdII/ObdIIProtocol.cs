@@ -69,6 +69,37 @@ public static class ObdIIProtocol
 
     /// <summary>Encodes a VIN string to ASCII bytes for Mode 09 PID 0x02.</summary>
     public static byte[] EncodeVin(string vin) => Encoding.ASCII.GetBytes(vin);
+
+    /// <summary>PID for control module voltage, Mode 01.</summary>
+    public const byte ControlModuleVoltagePid = 0x42;
+
+    /// <summary>
+    /// Decodes a Mode 01 PID 0x42 (control module voltage) response:
+    /// <c>41 42 A B</c> → voltage = ((A * 256) + B) / 1000.0 volts.
+    /// </summary>
+    /// <exception cref="ObdIIProtocolException">The response is not a valid positive PID 0x42 answer.</exception>
+    public static double DecodeControlModuleVoltage(ObdIIResponse response)
+    {
+        if (response is null)
+        {
+            throw new ObdIIProtocolException("No response to decode.");
+        }
+
+        if (!response.EchoesMode(ObdIIMode.ShowCurrentData) || response.Pid != ControlModuleVoltagePid)
+        {
+            throw new ObdIIProtocolException(
+                $"Not a Mode 01 PID 0x42 response (mode 0x{response.Mode:X2}, PID 0x{response.Pid:X2}).");
+        }
+
+        if (response.Data.Count < 2)
+        {
+            throw new ObdIIProtocolException("Control module voltage requires two data bytes (A, B).");
+        }
+
+        var a = response.Data[0];
+        var b = response.Data[1];
+        return ((a * 256) + b) / 1000.0;
+    }
 }
 
 /// <summary>Exception thrown by OBD-II protocol encoding/decoding.</summary>
