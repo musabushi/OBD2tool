@@ -1,19 +1,40 @@
 using System.Globalization;
+using System.Collections.Generic;
 using AudiAI.Core.Models;
+using AudiAI.App.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AudiAI.App.ViewModels;
 
-public sealed class VehicleViewModel
+public sealed partial class VehicleViewModel : ObservableObject
 {
-    public VehicleViewModel(VehicleProfile profile)
+    private readonly VehicleProfileRegistry _registry;
+
+    public VehicleViewModel(VehicleProfileRegistry registry)
     {
-        Profile = profile;
-        Sensors = profile.Sensors.Select(sensor => new SensorRowViewModel(sensor)).ToList();
+        _registry = registry;
+        Sensors = registry.SelectedProfile.Sensors.Select(sensor => new SensorRowViewModel(sensor)).ToList();
+
+        _registry.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(VehicleProfileRegistry.SelectedProfile))
+            {
+                OnPropertyChanged(nameof(Profile));
+                OnPropertyChanged(nameof(Title));
+                OnPropertyChanged(nameof(Subtitle));
+                OnPropertyChanged(nameof(VinText));
+                OnPropertyChanged(nameof(SensorCountText));
+                Sensors = registry.SelectedProfile.Sensors.Select(sensor => new SensorRowViewModel(sensor)).ToList();
+                OnPropertyChanged(nameof(Sensors));
+            }
+        };
     }
 
-    public VehicleProfile Profile { get; }
+    public VehicleProfile Profile => _registry.SelectedProfile;
 
-    public IReadOnlyList<SensorRowViewModel> Sensors { get; }
+    [ObservableProperty]
+    private IReadOnlyList<SensorRowViewModel> _sensors = [];
 
     public string Title => $"{Profile.Manufacturer} {Profile.Model}";
 

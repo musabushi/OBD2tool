@@ -26,18 +26,18 @@ public sealed class ViewModelTests
 
     private static MainViewModel CreateMain(InterfacesViewModel interfaces)
     {
-        var profile = AudiA3_8P_Bgu.Create();
+        var registry = VehicleProfileRegistry.CreateDefault();
         return new MainViewModel(
-            profile,
-            new DashboardViewModel(profile),
+            registry,
+            new DashboardViewModel(registry.SelectedProfile),
             interfaces,
-            new VehicleViewModel(profile),
+            new VehicleViewModel(registry),
             new DiagnosticsViewModel(),
             new AiMechanicViewModel(),
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),
             new ObdIIViewModel(new FakeObdIIClient()),
-            new VagCatalogViewModel(profile, new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-viewmodel-tests"))));
+            new VagCatalogViewModel(registry.SelectedProfile, new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-viewmodel-tests"))));
     }
 
     [Fact]
@@ -107,7 +107,8 @@ public sealed class ViewModelTests
     [Fact]
     public void VehicleViewModel_ShowsSensorsAsUnverified()
     {
-        var viewModel = new VehicleViewModel(AudiA3_8P_Bgu.Create());
+        var registry = VehicleProfileRegistry.CreateDefault();
+        var viewModel = new VehicleViewModel(registry);
 
         Assert.NotEmpty(viewModel.Sensors);
         Assert.All(viewModel.Sensors, row => Assert.Equal("Ej verifierat", row.SupportText));

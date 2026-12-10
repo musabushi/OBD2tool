@@ -89,7 +89,7 @@ public partial class App : Application
         var services = new ServiceCollection();
 
         services.AddSingleton(settings);
-        services.AddSingleton(AudiA3_8P_Bgu.Create());
+        services.AddSingleton(VehicleProfileRegistry.CreateDefault());
 
         services.AddSingleton<IJ2534Registry, WindowsJ2534Registry>();
         services.AddSingleton<IFileProbe, PhysicalFileProbe>();
@@ -127,9 +127,12 @@ public partial class App : Application
         services.AddSingleton<IAiMechanicService, UnavailableAiMechanicService>();
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
 
-        services.AddSingleton<DashboardViewModel>();
+        // VehicleProfile som alltid pekar på den valda profilen i registret
+        services.AddSingleton<VehicleProfile>(sp => sp.GetRequiredService<VehicleProfileRegistry>().SelectedProfile);
+
+        services.AddSingleton<DashboardViewModel>(sp => new DashboardViewModel(sp.GetRequiredService<VehicleProfile>()));
         services.AddSingleton<InterfacesViewModel>();
-        services.AddSingleton<VehicleViewModel>();
+        services.AddSingleton<VehicleViewModel>(sp => new VehicleViewModel(sp.GetRequiredService<VehicleProfileRegistry>()));
         services.AddSingleton<DiagnosticsViewModel>();
         services.AddSingleton<AiMechanicViewModel>();
         services.AddSingleton<HistoryViewModel>();
@@ -138,7 +141,7 @@ public partial class App : Application
             new ObdIIViewModel(sp.GetRequiredService<IOBDIIClient>()));
         services.AddSingleton(sp => new VagLabelLibrary(
             AppPaths.ResolveVcdsLabelsDirectory(sp.GetRequiredService<AppSettingsService>().Current)));
-        services.AddSingleton<VagCatalogViewModel>();
+        services.AddSingleton<VagCatalogViewModel>(sp => new VagCatalogViewModel(sp.GetRequiredService<VehicleProfile>(), sp.GetRequiredService<VagLabelLibrary>()));
         services.AddSingleton<MainViewModel>();
 
         services.AddSingleton<MainWindow>();

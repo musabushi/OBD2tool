@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using AudiAI.Core.Models;
+using AudiAI.App.Services;
 using AudiAI.Vehicle;
 using AudiAI.Vehicle.Vag;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,12 +11,12 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private readonly DashboardViewModel _dashboard;
     private readonly InterfacesViewModel _interfaces;
-    private readonly VehicleProfile _profile;
+    private readonly VehicleProfileRegistry _vehicleProfileRegistry;
     private readonly ObdIIViewModel _obdII;
     private readonly VagCatalogViewModel _vag;
 
     public MainViewModel(
-        VehicleProfile profile,
+        VehicleProfileRegistry vehicleProfileRegistry,
         DashboardViewModel dashboard,
         InterfacesViewModel interfaces,
         VehicleViewModel vehicle,
@@ -26,7 +27,7 @@ public sealed partial class MainViewModel : ObservableObject
         ObdIIViewModel obdII,
         VagCatalogViewModel vag)
     {
-        _profile = profile;
+        _vehicleProfileRegistry = vehicleProfileRegistry;
         _dashboard = dashboard;
         _interfaces = interfaces;
         _obdII = obdII;
@@ -79,7 +80,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void UpdateSummaries()
     {
-        VehicleSummary = $"{_profile.Manufacturer} {_profile.Model} · {_profile.ModelYear} · {_profile.EngineCode}";
+        var profile = _vehicleProfileRegistry.SelectedProfile;
+        VehicleSummary = $"{profile.Manufacturer} {profile.Model} · {profile.ModelYear} · {profile.EngineCode}";
 
         var total = _interfaces.Interfaces.Count;
         var ready = _interfaces.Interfaces.Count(row => row.Availability is InterfaceAvailability.DriverReady
