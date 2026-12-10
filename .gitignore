@@ -17,3 +17,6 @@ logs/
 .opencode/
 vas-usb-investigation.txt
 
+
+# macOS metadata
+._*
