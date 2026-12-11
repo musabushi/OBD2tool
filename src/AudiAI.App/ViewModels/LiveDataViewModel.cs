@@ -7,6 +7,9 @@ using AudiAI.Core.ObdII;
 using AudiAI.Vehicle;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LiveChartsCore;
+using LiveChartsCore.Defaults;
+using LiveChartsCore.SkiaSharpView;
 
 namespace AudiAI.App.ViewModels;
 
@@ -25,6 +28,7 @@ public sealed partial class LiveDataViewModel : ObservableObject
     private readonly IReadOnlyList<SensorDefinition> _sensors;
     private readonly DispatcherTimer _timer;
     private int _refreshing;
+    private DateTimeOffset? _chartOrigin;
 
     public LiveDataViewModel(LiveDataService service, IReadOnlyList<SensorDefinition>? sensors = null)
     {
@@ -33,12 +37,35 @@ public sealed partial class LiveDataViewModel : ObservableObject
 
         Tiles = new ObservableCollection<LiveSensorTile>(_sensors.Select(s => new LiveSensorTile(s)));
 
+        ChartXAxes =
+        [
+            new Axis
+            {
+                Labeler = value => _chartOrigin is { } origin
+                    ? origin.AddSeconds(value).ToLocalTime()
+                        .ToString("HH:mm:ss", CultureInfo.GetCultureInfo("sv-SE"))
+                    : string.Empty,
+                MinStep = 1
+            }
+        ];
+
+        SelectedTile = Tiles.FirstOrDefault();
+
         _timer = new DispatcherTimer { Interval = PollInterval };
         _timer.Tick += async (_, _) => await OnTimerTickAsync();
     }
 
     /// <summary>One tile per polled sensor.</summary>
     public ObservableCollection<LiveSensorTile> Tiles { get; }
+
+    [ObservableProperty]
+    private LiveSensorTile? selectedTile;
+
+    /// <summary>The selected sensor's history as one line series; empty without live points.</summary>
+    public ObservableCollection<ISeries> ChartSeries { get; } = [];
+
+    /// <summary>Time axis: X is seconds since the first point, labelled as local wall-clock time.</summary>
+    public Axis[] ChartXAxes { get; }
 
     [ObservableProperty]
     private bool isPolling;
@@ -91,6 +118,7 @@ public sealed partial class LiveDataViewModel : ObservableObject
         }
 
         var byKey = readings.ToDictionary(r => r.Key);
+        var selectedUpdated = false;
         foreach (var tile in Tiles)
         {
             if (!byKey.TryGetValue(tile.Key, out var reading))
@@ -104,12 +132,58 @@ public sealed partial class LiveDataViewModel : ObservableObject
                 ReadingStatus.Unsupported => "N/A",
                 _ => "–"
             };
+
+            // History is honest: only a fresh live value becomes a chart point.
+            if (reading.Status == ReadingStatus.Live && reading.Value is { } numeric)
+            {
+                tile.AppendHistory(reading.ReadAtUtc, numeric);
+                if (ReferenceEquals(tile, SelectedTile))
+                {
+                    selectedUpdated = true;
+                }
+            }
+
             tile.Apply(reading, valueText);
+        }
+
+        if (selectedUpdated)
+        {
+            RebuildChart();
         }
 
         StatusText = readings.Count > 0 && readings.All(r => r.Status == ReadingStatus.Disconnected)
             ? "Frånkopplad – anslut via Gränssnitt."
             : $"Senaste läsning {DateTime.Now:HH:mm:ss}";
+    }
+
+    partial void OnSelectedTileChanged(LiveSensorTile? value) => RebuildChart();
+
+    /// <summary>Rebuilds the chart series from the selected tile's live history only.</summary>
+    private void RebuildChart()
+    {
+        ChartSeries.Clear();
+
+        var tile = SelectedTile;
+        if (tile is null || tile.History.Count == 0)
+        {
+            _chartOrigin = null;
+            return;
+        }
+
+        var origin = tile.History.Peek().Utc;
+        _chartOrigin = origin;
+
+        var points = tile.History
+            .Select(point => new ObservablePoint((point.Utc - origin).TotalSeconds, point.Value))
+            .ToList();
+
+        ChartSeries.Add(new LineSeries<ObservablePoint>
+        {
+            Name = tile.DisplayName,
+            Values = points,
+            GeometrySize = 4,
+            LineSmoothness = 0
+        });
     }
 
     private async Task OnTimerTickAsync()

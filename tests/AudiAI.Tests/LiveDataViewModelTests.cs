@@ -3,6 +3,8 @@ using AudiAI.Communication.ObdII;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
+using LiveChartsCore.Defaults;
+using LiveChartsCore.SkiaSharpView;
 using Xunit;
 
 namespace AudiAI.Tests;
@@ -152,6 +154,64 @@ public sealed class LiveDataViewModelTests
         await vm.RefreshAsync();
 
         Assert.Contains("Senaste läsning", vm.StatusText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task History_OnlyLiveValuesAreAppended()
+    {
+        var (vm, client) = CreateVm([Rpm]);
+        client.Responses[Mode01(0x0C)] = new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B]);
+
+        await vm.RefreshAsync();
+
+        var tile = Assert.Single(vm.Tiles);
+        var point = Assert.Single(tile.History);
+        Assert.Equal(714.75d, point.Value, 3);
+    }
+
+    [Fact]
+    public async Task History_NoAppendOnUnsupportedOrError()
+    {
+        var (vm, client) = CreateVm([Rpm]);
+        var tile = Assert.Single(vm.Tiles);
+
+        client.Failures[Mode01(0x0C)] = ObdIIResult.Failed("ECU negative response: mode 0x01, error 0x31.");
+        await vm.RefreshAsync();
+        Assert.Empty(tile.History);
+
+        client.Failures[Mode01(0x0C)] = ObdIIResult.Failed("OBD-II-förfrågan misslyckades: timeout");
+        await vm.RefreshAsync();
+        Assert.Empty(tile.History);
+    }
+
+    [Fact]
+    public void History_IsCappedAt120()
+    {
+        var tile = new LiveSensorTile(Rpm);
+
+        for (var i = 0; i < 150; i++)
+        {
+            tile.AppendHistory(DateTimeOffset.UtcNow, i);
+        }
+
+        Assert.Equal(LiveSensorTile.MaxHistoryPoints, tile.History.Count);
+        Assert.Equal(30d, tile.History.Peek().Value);
+    }
+
+    [Fact]
+    public async Task SelectingTile_RebuildsChartFromItsHistory()
+    {
+        var (vm, client) = CreateVm([Rpm, FuelStatus]);
+        client.Responses[Mode01(0x0C)] = new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B]);
+        client.Responses[Mode01(0x03)] = new ObdIIResponse(0x41, 0x03, [0x02]);
+        await vm.RefreshAsync();
+
+        var rpmTile = vm.Tiles.First(t => t.Key == "test.0C");
+        vm.SelectedTile = rpmTile;
+
+        var series = Assert.IsType<LineSeries<ObservablePoint>>(Assert.Single(vm.ChartSeries));
+        Assert.NotNull(series.Values);
+        Assert.Equal(rpmTile.History.Count, series.Values!.Count());
     }
 
     [Fact]
