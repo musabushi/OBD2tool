@@ -4,7 +4,9 @@ using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Bridge;
+using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
+using AudiAI.Core.Uds;
 
 namespace AudiAI.Communication.Sessions;
 
@@ -158,6 +160,66 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
         catch (Exception ex)
         {
             return ObdIIResult.Failed($"OBD-II request failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Read-only UDS request over the open J2534 channel. The bridge adds ISO-TP framing and
+    /// returns the bare ECU payload. Negative responses (7F) are returned with their bytes so
+    /// the caller can decode the NRC instead of treating them as a transport failure.
+    /// </summary>
+    public async Task<UdsResult> SendUdsRequestAsync(
+        int canId,
+        byte[] payload,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsOpen)
+        {
+            return UdsResult.Failed("J2534 session is not open.");
+        }
+
+        if (_client.HasExited)
+        {
+            IsOpen = false;
+            _deviceId = -1;
+            _channelId = -1;
+            return UdsResult.Failed("Bridge process has exited.");
+        }
+
+        var timeoutMs = (int)Math.Max(1, (timeout ?? TimeSpan.FromSeconds(1)).TotalMilliseconds);
+
+        try
+        {
+            var response = await _client
+                .SendUdsRequestAsync(_channelId, payload, canId, timeoutMs, cancellationToken)
+                .ConfigureAwait(false);
+
+            var data = string.IsNullOrEmpty(response.Data)
+                ? Array.Empty<byte>()
+                : Convert.FromHexString(response.Data);
+
+            if (data.Length == 0)
+            {
+                return UdsResult.Failed("Ingen svar från ECU inom tidsgränsen.");
+            }
+
+            if (UdsProtocol.TryParseNegative(data, out var service, out var nrc))
+            {
+                return UdsResult.Negative(
+                    data,
+                    $"ECU negative response: service 0x{service:X2}, NRC 0x{nrc:X2} ({UdsProtocol.NrcText(nrc)}).");
+            }
+
+            return UdsResult.Ok(data);
+        }
+        catch (BridgeException ex) when (ex.Code == BridgeErrorCodes.Timeout || ex.J2534Status == J2534Status.Timeout)
+        {
+            return UdsResult.Failed("Ingen svar från ECU inom tidsgränsen.");
+        }
+        catch (Exception ex)
+        {
+            return UdsResult.Failed($"UDS-förfrågan misslyckades: {ex.Message}");
         }
     }
 

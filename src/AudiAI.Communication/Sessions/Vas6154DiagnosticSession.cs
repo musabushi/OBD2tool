@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Core.Abstractions;
+using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
 
 namespace AudiAI.Communication.Sessions;
@@ -95,6 +96,18 @@ public sealed class Vas6154DiagnosticSession : IDiagnosticSession
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("OBD-II over VAS 6154 is not yet implemented.");
+
+    /// <summary>
+    /// UDS is not implemented for VAS 6154 yet. Reports explicitly instead of silently
+    /// falling back to the J2534 chain, so the user knows to switch cable.
+    /// </summary>
+    public Task<UdsResult> SendUdsRequestAsync(
+        int canId,
+        byte[] payload,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(UdsResult.Failed(
+            "UDS över VAS 6154 stöds ännu inte – använd J2534-kabeln."));
 
     /// <summary>VAS 6154 has no READ_VBATT equivalent in this integration; reports null.</summary>
     public Task<int?> ReadBatteryMillivoltsAsync(CancellationToken cancellationToken = default) =>

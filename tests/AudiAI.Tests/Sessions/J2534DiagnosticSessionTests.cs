@@ -4,6 +4,7 @@ using System.Threading;
 using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Bridge;
+using AudiAI.Core.Models;
 using Xunit;
 
 namespace AudiAI.Tests.Sessions;
@@ -78,6 +79,34 @@ public sealed class J2534DiagnosticSessionTests
         Assert.True(result.Success, result.Message);
         Assert.NotNull(result.Response);
         Assert.Equal(0x0D, result.Response!.Pid);
+    }
+
+    [Fact]
+    public async Task UdsRequest_ReadsVinFromSimulator()
+    {
+        await using var chain = CreateChain(new SimulatedPassThru());
+        await chain.Session.OpenAsync();
+
+        var result = await chain.Session.SendUdsRequestAsync(0x7E0, [0x22, 0xF1, 0x90]);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(0x62, result.Data[0]);
+        Assert.Equal(
+            "WAUZZZ8P37A123456",
+            System.Text.Encoding.ASCII.GetString(result.Data.Skip(3).ToArray()));
+    }
+
+    [Fact]
+    public async Task UdsRequest_NegativeResponse_KeepsNrcBytes()
+    {
+        await using var chain = CreateChain(new SimulatedPassThru());
+        await chain.Session.OpenAsync();
+
+        var result = await chain.Session.SendUdsRequestAsync(0x7E0, [0x22, 0x12, 0x34]);
+
+        Assert.False(result.Success);
+        Assert.Equal(new byte[] { 0x7F, 0x22, 0x31 }, result.Data);
+        Assert.Contains("requestOutOfRange", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]

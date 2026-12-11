@@ -161,6 +161,26 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         return await session.SendObdRequestAsync(request, timeout, ct).ConfigureAwait(false);
     }
 
+    public async Task<UdsResult> SendUdsRequestAsync(
+        string interfaceId,
+        int canId,
+        byte[] payload,
+        TimeSpan? timeout = null,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(interfaceId))
+        {
+            throw new ArgumentException("Interface id is required.", nameof(interfaceId));
+        }
+
+        if (!_sessions.TryGetValue(interfaceId, out var session))
+        {
+            return UdsResult.Failed($"No open session for interface '{interfaceId}'.");
+        }
+
+        return await session.SendUdsRequestAsync(canId, payload, timeout, ct).ConfigureAwait(false);
+    }
+
     public async Task<int?> TryReadBatteryMillivoltsAsync(
         string interfaceId,
         CancellationToken ct = default)

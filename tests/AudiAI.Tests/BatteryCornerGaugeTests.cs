@@ -130,6 +130,14 @@ public sealed class BatteryCornerGaugeTests
             CancellationToken ct = default) =>
             Task.FromResult(ObdIIResult.Failed("not used"));
 
+        public Task<UdsResult> SendUdsRequestAsync(
+            string interfaceId,
+            int canId,
+            byte[] payload,
+            TimeSpan? timeout = null,
+            CancellationToken ct = default) =>
+            Task.FromResult(UdsResult.Failed("not used"));
+
         public Task<int?> TryReadBatteryMillivoltsAsync(string interfaceId, CancellationToken ct = default) =>
             Task.FromResult(BatteryMillivolts);
     }
@@ -155,6 +163,13 @@ public sealed class BatteryCornerGaugeTests
             TimeSpan? timeout = null,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(ObdIIResult.Failed("not used"));
+
+        public Task<UdsResult> SendUdsRequestAsync(
+            int canId,
+            byte[] payload,
+            TimeSpan? timeout = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(UdsResult.Failed("not used"));
 
         public Task<int?> ReadBatteryMillivoltsAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(_millivolts);

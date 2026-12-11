@@ -43,6 +43,17 @@ public interface IDiagnosticSessionManager
         CancellationToken ct = default);
 
     /// <summary>
+    /// Sends a read-only UDS request over the session bound to <paramref name="interfaceId"/>.
+    /// Unknown interface → a failed <see cref="UdsResult"/> (nothing is sent).
+    /// </summary>
+    Task<UdsResult> SendUdsRequestAsync(
+        string interfaceId,
+        int canId,
+        byte[] payload,
+        TimeSpan? timeout = null,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Read-only battery voltage (READ_VBATT) over the session bound to
     /// <paramref name="interfaceId"/>, in millivolts. Null when no session is open or the
     /// technology cannot report it. Never sends anything to the vehicle.

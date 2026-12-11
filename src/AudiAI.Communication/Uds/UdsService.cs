@@ -1,0 +1,246 @@
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using AudiAI.Communication.Sessions;
+using AudiAI.Core.Models;
+using AudiAI.Core.ObdII;
+using AudiAI.Core.Uds;
+
+namespace AudiAI.Communication.Uds;
+
+/// <summary>
+/// Read-only UDS reader. It attaches to an already open diagnostic session (it never opens
+/// one itself), serialises every request through a single gate, and only ever encodes
+/// <c>0x22 ReadDataByIdentifier</c> and <c>0x19 0x02 ReadDtcByStatusMask</c>. Any other
+/// service is refused locally and nothing is sent to the vehicle.
+/// </summary>
+public sealed class UdsService
+{
+    /// <summary>VAG/OBD engine ECU request id; the response arrives on 0x7E8.</summary>
+    public const int EngineCanId = 0x7E0;
+
+    public const ushort VinDid = 0xF190;
+
+    private const string NoSessionMessage = "Ingen öppen session.";
+
+    private readonly IDiagnosticSessionManager _sessions;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private string? _interfaceId;
+    private volatile bool _isOpen;
+
+    public UdsService(IDiagnosticSessionManager sessions)
+    {
+        _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
+    }
+
+    /// <summary>True when an already open session was found at the last <see cref="AttachAsync"/>.</summary>
+    public bool IsOpen => _isOpen;
+
+    /// <summary>
+    /// Finds an open diagnostic session and attaches to it. Opens no connection and sends
+    /// nothing to the vehicle.
+    /// </summary>
+    public async Task AttachAsync(CancellationToken cancellationToken = default)
+    {
+        var interfaces = await _sessions
+            .GetAvailableInterfaces(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var descriptor in interfaces)
+        {
+            if (await _sessions.TryGetSessionIsOpen(descriptor.Id, cancellationToken).ConfigureAwait(false))
+            {
+                _interfaceId = descriptor.Id;
+                _isOpen = true;
+                return;
+            }
+        }
+
+        _interfaceId = null;
+        _isOpen = false;
+    }
+
+    // Explicit interface implementations so both routes share one gate and one attach state.
+
+    /// <summary>
+    /// Sends a read-only UDS request. Only 0x22 and 0x19 0x02 are accepted; anything else is
+    /// refused locally (no session is touched). No open session → failed result, no traffic.
+    /// </summary>
+    public async Task<UdsResult> SendReadOnlyAsync(
+        int canId,
+        byte[] payload,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+
+        if (!UdsProtocol.IsReadOnlyRequest(payload))
+        {
+            return UdsResult.Failed(
+                "Endast läsning stöds: 0x22 (ReadDataByIdentifier) och 0x19 0x02 " +
+                "(ReadDtcByStatusMask). Förfrågan avvisades lokalt och skickades inte.");
+        }
+
+        if (!_isOpen || _interfaceId is null)
+        {
+            return UdsResult.Failed(NoSessionMessage);
+        }
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var interfaceId = _interfaceId;
+            if (!_isOpen || interfaceId is null)
+            {
+                return UdsResult.Failed(NoSessionMessage);
+            }
+
+            var result = await _sessions
+                .SendUdsRequestAsync(interfaceId, canId, payload, timeout, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!result.Success && IsSessionClosed(result.Message))
+            {
+                // The session died under the request; report honestly next time.
+                _isOpen = false;
+                _interfaceId = null;
+            }
+
+            return result;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Reads the VIN with UDS 0x22 0xF190.</summary>
+    public async Task<ReadResult<string>> ReadVinUdsAsync(
+        int canId = EngineCanId,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await SendReadOnlyAsync(
+            canId,
+            UdsProtocol.EncodeReadDataByIdentifier(VinDid),
+            timeout,
+            cancellationToken).ConfigureAwait(false);
+
+        var failure = MapFailure<string>(result);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        var data = result.Data;
+        if (data.Count < 3 || data[0] != 0x62 || ((data[1] << 8) | data[2]) != VinDid)
+        {
+            return ReadResult<string>.Error("Oväntat svar på VIN-förfrågan (fel service eller DID).");
+        }
+
+        var vin = Encoding.ASCII
+            .GetString(data.Skip(3).ToArray())
+            .Trim('\0', ' ');
+
+        return vin.Length == 0
+            ? ReadResult<string>.Error("ECU svarade utan VIN.")
+            : ReadResult<string>.Live(vin);
+    }
+
+    /// <summary>Reads stored/pending DTCs with UDS 0x19 0x02.</summary>
+    public async Task<ReadResult<IReadOnlyList<DtcRecord>>> ReadDtcsUdsAsync(
+        byte mask = 0xFF,
+        int canId = EngineCanId,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await SendReadOnlyAsync(
+            canId,
+            UdsProtocol.EncodeReadDtcByStatusMask(mask),
+            timeout,
+            cancellationToken).ConfigureAwait(false);
+
+        var failure = MapFailure<IReadOnlyList<DtcRecord>>(result);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        var data = result.Data;
+        if (data.Count < 3 || data[0] != 0x59 || data[1] != 0x02)
+        {
+            return ReadResult<IReadOnlyList<DtcRecord>>.Error(
+                "Oväntat svar på DTC-förfrågan (fel service eller subfunktion).");
+        }
+
+        // 59 02 <statusAvailabilityMask> then 3-byte groups: DTC high, DTC low, status.
+        if ((data.Count - 3) % 3 != 0)
+        {
+            return ReadResult<IReadOnlyList<DtcRecord>>.Error("DTC-svaret har fel längd.");
+        }
+
+        var records = new List<DtcRecord>();
+        for (var offset = 3; offset + 2 < data.Count; offset += 3)
+        {
+            var high = data[offset];
+            var low = data[offset + 1];
+            var status = data[offset + 2];
+
+            records.Add(new DtcRecord
+            {
+                Code = ObdIIProtocol.DecodeDtc(high, low),
+                Status = DecodeDtcStatus(status),
+                Ecu = $"0x{canId:X3}"
+            });
+        }
+
+        return ReadResult<IReadOnlyList<DtcRecord>>.Live(records);
+    }
+
+    private static DtcStatus DecodeDtcStatus(byte status)
+    {
+        // ISO 14229 status byte: 0x08 confirmedDTC, 0x10 testNotCompletedSinceLastClear.
+        if ((status & 0x08) != 0)
+        {
+            return DtcStatus.Stored;
+        }
+
+        if ((status & 0x10) != 0)
+        {
+            return DtcStatus.Pending;
+        }
+
+        return DtcStatus.Unknown;
+    }
+
+    private static ReadResult<T>? MapFailure<T>(UdsResult result) where T : class
+    {
+        if (result.Success)
+        {
+            return null;
+        }
+
+        if (IsSessionClosed(result.Message))
+        {
+            return ReadResult<T>.Disconnected();
+        }
+
+        if (UdsProtocol.TryParseNegative(result.Data.ToArray(), out _, out var nrc))
+        {
+            return ReadResult<T>.Unsupported(
+                $"Stöds ej (NRC 0x{nrc:X2} {UdsProtocol.NrcText(nrc)}).");
+        }
+
+        if (result.Message.Contains("stöds ännu inte", StringComparison.Ordinal))
+        {
+            return ReadResult<T>.Unsupported(result.Message);
+        }
+
+        return ReadResult<T>.Error(result.Message);
+    }
+
+    private static bool IsSessionClosed(string message) =>
+        message.Equals(NoSessionMessage, StringComparison.Ordinal) ||
+        message.Contains("not open", StringComparison.OrdinalIgnoreCase) ||
+        message.Contains("No open session", StringComparison.OrdinalIgnoreCase);
+}
