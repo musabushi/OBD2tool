@@ -38,7 +38,7 @@ public sealed class ViewModelTests
             new AiMechanicViewModel(),
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),
-            new ObdIIViewModel(new FakeObdIIClient()),
+            new ObdIIViewModel(new LiveDataService(new FakeObdIIClient())),
             new LiveDataViewModel(new LiveDataService(new FakeObdIIClient())),
             new VagCatalogViewModel(
                 registry.SelectedProfile,

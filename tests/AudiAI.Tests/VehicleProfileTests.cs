@@ -1,4 +1,5 @@
 using AudiAI.Core.Models;
+using AudiAI.Core.ObdII;
 using AudiAI.Vehicle;
 using Xunit;
 
@@ -146,7 +147,10 @@ public sealed class VehicleProfileTests
         Assert.Equal(0x31, added.Single(s => s.Key == "diagnostics.distance.since.codes.cleared").ObdPid);
         Assert.Equal(0x5C, added.Single(s => s.Key == "engine.oil.temperature").ObdPid);
 
-        // PID 0x26 = 0,3 kPa/bit enligt J1979.
-        Assert.Equal(0.3d, added.Single(s => s.Key == "engine.fuel.pressure").Scale, 6);
+        // PID 0x26 (relativt bränsletryck) = A × 3 kPa enligt J1979, inte linjär skala —
+        // därför har den Decode = FuelPressureRel som avkodar första byten × 3.
+        var fuelPressure = added.Single(s => s.Key == "engine.fuel.pressure");
+        Assert.Equal(ObdPidDecode.FuelPressureRel, fuelPressure.Decode);
+        Assert.Equal(90d, ObdIIProtocol.DecodeSensorValue(fuelPressure, [0x1E]), 6); // 30 × 3 kPa
     }
 }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AudiAI.Communication.ObdII;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.ObdII;
 using AudiAI.Core.Models;
@@ -52,7 +53,7 @@ public sealed class ObdIIE2ETests
         client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C)] =
             new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B]); // 725 rpm
 
-        var vm = new ObdIIViewModel(client);
+        var vm = new ObdIIViewModel(new LiveDataService(client));
         var rpmSensor = new SensorDefinition
         {
             Key = "engine.rpm",
@@ -80,7 +81,7 @@ public sealed class ObdIIE2ETests
         client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x05)] =
             new ObdIIResponse(0x41, 0x05, [0x5A]); // 90°C
 
-        var vm = new ObdIIViewModel(client);
+        var vm = new ObdIIViewModel(new LiveDataService(client));
         var coolantSensor = new SensorDefinition
         {
             Key = "engine.coolant.temperature",
@@ -108,7 +109,7 @@ public sealed class ObdIIE2ETests
         client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0D)] =
             new ObdIIResponse(0x41, 0x0D, [0x32]); // 50 km/h
 
-        var vm = new ObdIIViewModel(client);
+        var vm = new ObdIIViewModel(new LiveDataService(client));
         var rpmSensor = new SensorDefinition
         {
             Key = "engine.rpm",
@@ -146,7 +147,7 @@ public sealed class ObdIIE2ETests
             new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B]);
 
         var directory = Path.Combine(Path.GetTempPath(), $"audiai-obdii-{Guid.NewGuid():N}");
-        var vm = new ObdIIViewModel(client, directory);
+        var vm = new ObdIIViewModel(new LiveDataService(client), directory);
         var rpmSensor = new SensorDefinition
         {
             Key = "engine.rpm",

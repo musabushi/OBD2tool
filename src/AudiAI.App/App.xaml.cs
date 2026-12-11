@@ -131,6 +131,10 @@ public partial class App : Application
         // Read-only battery voltage monitoring (Mode 01 PID 0x42) over that same client.
         services.AddSingleton<BatteryVoltageService>();
 
+        // Serialized read-only OBD-II service (PIDs, bitmap, VIN, DTCs, freeze frame) over the
+        // same client — one gate so live polling never runs parallel with other requests.
+        services.AddSingleton<LiveDataService>();
+
         services.AddSingleton<IAiMechanicService, UnavailableAiMechanicService>();
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
 
@@ -147,7 +151,9 @@ public partial class App : Application
         services.AddSingleton<HistoryViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton(sp =>
-            new ObdIIViewModel(sp.GetRequiredService<IOBDIIClient>()));
+            new ObdIIViewModel(sp.GetRequiredService<LiveDataService>()));
+        services.AddSingleton(sp =>
+            new LiveDataViewModel(sp.GetRequiredService<LiveDataService>()));
         services.AddSingleton<VagCatalogExportService>();
 
         services.AddSingleton(sp => new VagLabelLibrary(

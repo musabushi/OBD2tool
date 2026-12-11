@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using AudiAI.Communication.ObdII;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
 using AudiAI.Vehicle;
@@ -13,14 +14,13 @@ using CommunityToolkit.Mvvm.Input;
 namespace AudiAI.App.ViewModels;
 
 /// <summary>
-/// View model för OBD-II-mätningar. Läser endast (Mode 01) och skapar aldrig egna
+/// View model för OBD-II-mätningar. Läser endast (Mode 01/02/03/07/09) via
+/// <see cref="LiveDataService"/> (som serialiserar alla förfrågningar) och skapar aldrig egna
 /// värden: varje rad i <see cref="Measurements"/> kommer från ett verkligt svar.
 /// </summary>
 public sealed partial class ObdIIViewModel : ObservableObject
 {
-    private static readonly byte[] BitmapPids = [0x00, 0x20, 0x40, 0x60];
-
-    private readonly IOBDIIClient _client;
+    private readonly LiveDataService _service;
     private readonly IReadOnlyList<SensorDefinition> _sensors;
     private readonly string? _outputDirectory;
 
@@ -30,18 +30,21 @@ public sealed partial class ObdIIViewModel : ObservableObject
     /// <summary>Alla mätvärden som lästs sedan programmet startade.</summary>
     public ObservableCollection<SensorReading> Measurements { get; } = [];
 
+    /// <summary>Felkoder från senaste Mode 03/07-läsningen.</summary>
+    public ObservableCollection<DtcRecord> Dtcs { get; } = [];
+
     [ObservableProperty]
     private string _obdIIResponseText = "Ingen OBD-II-förfrågan skickad ännu.";
 
-    public ObdIIViewModel(IOBDIIClient client, string? outputDirectory = null)
+    public ObdIIViewModel(LiveDataService service, string? outputDirectory = null)
     {
-        _client = client ?? throw new ArgumentNullException(nameof(client));
+        _service = service ?? throw new ArgumentNullException(nameof(service));
         _sensors = ObdSensorCatalogue.Create();
         _outputDirectory = outputDirectory;
     }
 
     /// <summary>True när en diagnostiksession redan är öppen. Vyn använder detta för att låsa knappar.</summary>
-    public bool CanSendObdII => _client.IsOpen;
+    public bool CanSendObdII => _service.IsOpen;
 
     /// <summary>
     /// Ansluter till en redan öppnad session (öppnar aldrig en ny anslutning till bilen)
@@ -49,16 +52,13 @@ public sealed partial class ObdIIViewModel : ObservableObject
     /// </summary>
     public async Task RefreshStateAsync()
     {
-        if (!_client.IsOpen)
+        try
         {
-            try
-            {
-                await _client.OpenAsync();
-            }
-            catch (Exception ex)
-            {
-                ObdIIResponseText = $"Kunde inte läsa sessionsstatus: {ex.Message}";
-            }
+            await _service.AttachAsync();
+        }
+        catch (Exception ex)
+        {
+            ObdIIResponseText = $"Kunde inte läsa sessionsstatus: {ex.Message}";
         }
 
         OnPropertyChanged(nameof(CanSendObdII));
@@ -73,7 +73,7 @@ public sealed partial class ObdIIViewModel : ObservableObject
             return;
         }
 
-        if (!_client.IsOpen)
+        if (!_service.IsOpen)
         {
             ObdIIResponseText = "Ingen öppen session. Anslut via Gränssnitt först.";
             return;
@@ -81,34 +81,31 @@ public sealed partial class ObdIIViewModel : ObservableObject
 
         try
         {
-            var result = await _client.SendRequestAsync(
-                new ObdIIRequest(ObdIIMode.ShowCurrentData, (byte)sensor.ObdPid.Value),
-                TimeSpan.FromSeconds(5));
+            var readings = await _service.ReadSensorsAsync([sensor], TimeSpan.FromSeconds(5));
+            var reading = readings[0];
 
-            if (!result.Success || result.Response is null)
+            switch (reading.Status)
             {
-                ObdIIResponseText = $"Misslyckades för {sensor.DisplayName}: {result.Message}";
-                return;
+                case ReadingStatus.Live when reading.Value is { } value:
+                    Measurements.Add(new SensorReading
+                    {
+                        Key = sensor.Key,
+                        Value = value,
+                        Unit = sensor.Unit,
+                        RecordedUtc = DateTimeOffset.UtcNow
+                    });
+                    ObdIIResponseText = $"Läst {sensor.DisplayName}: {value:F2} {sensor.Unit}";
+                    break;
+                case ReadingStatus.Unsupported:
+                    ObdIIResponseText = $"{sensor.DisplayName}: stöds ej av denna ECU (PID 0x{sensor.ObdPid.Value:X2}).";
+                    break;
+                case ReadingStatus.Disconnected:
+                    ObdIIResponseText = "Ingen öppen session. Anslut via Gränssnitt först.";
+                    break;
+                default:
+                    ObdIIResponseText = $"Misslyckades för {sensor.DisplayName}: {reading.Message}";
+                    break;
             }
-
-            var data = result.Response.Data.ToArray();
-            if (data.Length == 0)
-            {
-                ObdIIResponseText = $"Tomt svar från ECU för {sensor.DisplayName}.";
-                return;
-            }
-
-            var value = ObdIIProtocol.DecodePidValue(data, sensor.Scale, sensor.Offset);
-
-            Measurements.Add(new SensorReading
-            {
-                Key = sensor.Key,
-                Value = value,
-                Unit = sensor.Unit,
-                RecordedUtc = DateTimeOffset.UtcNow
-            });
-
-            ObdIIResponseText = $"Läst {sensor.DisplayName}: {value:F2} {sensor.Unit}";
         }
         catch (Exception ex)
         {
@@ -124,51 +121,16 @@ public sealed partial class ObdIIViewModel : ObservableObject
     [RelayCommand]
     public async Task ReadAllSupportedAsync()
     {
-        if (!_client.IsOpen)
+        if (!_service.IsOpen)
         {
             ObdIIResponseText = "Ingen öppen session. Anslut via Gränssnitt först.";
             return;
         }
 
-        var supportedPids = new HashSet<byte>();
-
+        ReadResult<IReadOnlyList<byte>> bitmap;
         try
         {
-            foreach (var bitmapPid in BitmapPids)
-            {
-                var result = await _client.SendRequestAsync(
-                    new ObdIIRequest(ObdIIMode.ShowCurrentData, bitmapPid),
-                    TimeSpan.FromSeconds(5));
-
-                // ECU:er som inte stöder nästa block svarar negativt; behåll det vi redan hittat.
-                if (!result.Success || result.Response is null)
-                {
-                    break;
-                }
-
-                var data = result.Response.Data.ToArray();
-                if (data.Length < 4)
-                {
-                    break;
-                }
-
-                for (var i = 0; i < 4; i++)
-                {
-                    for (var bit = 0; bit < 8; bit++)
-                    {
-                        if ((data[i] & (0x80 >> bit)) == 0)
-                        {
-                            continue;
-                        }
-
-                        var pid = bitmapPid + (i * 8) + bit + 1;
-                        if (pid is > 0 and <= 0xFF)
-                        {
-                            supportedPids.Add((byte)pid);
-                        }
-                    }
-                }
-            }
+            bitmap = await _service.ReadSupportedPidsAsync();
         }
         catch (Exception ex)
         {
@@ -176,6 +138,15 @@ public sealed partial class ObdIIViewModel : ObservableObject
             return;
         }
 
+        if (bitmap.Status != ReadingStatus.Live || bitmap.Value is null)
+        {
+            ObdIIResponseText = bitmap.Status == ReadingStatus.Unsupported
+                ? "ECU stöder inte PID-bitmap-läsning."
+                : $"Kunde inte läsa stödda PIDs: {bitmap.Message}";
+            return;
+        }
+
+        var supportedPids = new HashSet<byte>(bitmap.Value);
         if (supportedPids.Count == 0)
         {
             ObdIIResponseText = "ECU rapporterade inga stödda PIDs.";
@@ -192,6 +163,88 @@ public sealed partial class ObdIIViewModel : ObservableObject
         ObdIIResponseText = read == 0
             ? $"ECU stöder {supportedPids.Count} PIDs, men ingen finns i sensorkatalogen."
             : $"Läste {read} av {supportedPids.Count} stödda PIDs.";
+    }
+
+    /// <summary>Läser fordonets VIN (Mode 09, PID 0x02). Read-only.</summary>
+    [RelayCommand]
+    public async Task ReadVinAsync()
+    {
+        if (!_service.IsOpen)
+        {
+            ObdIIResponseText = "Ingen öppen session. Anslut via Gränssnitt först.";
+            return;
+        }
+
+        try
+        {
+            var result = await _service.ReadVinAsync();
+            ObdIIResponseText = result.Status == ReadingStatus.Live
+                ? $"VIN: {result.Value}"
+                : result.Status == ReadingStatus.Unsupported
+                    ? "VIN stöds ej av denna ECU."
+                    : $"Kunde inte läsa VIN: {result.Message}";
+        }
+        catch (Exception ex)
+        {
+            ObdIIResponseText = $"Fel vid läsning av VIN: {ex.Message}";
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(CanSendObdII));
+        }
+    }
+
+    /// <summary>Läser bekräftade felkoder (Mode 03). Read-only – rensar aldrig något.</summary>
+    [RelayCommand]
+    public async Task ReadConfirmedDtcsAsync() =>
+        await ReadDtcsAsync(isPending: false);
+
+    /// <summary>Läser väntande felkoder (Mode 07). Read-only.</summary>
+    [RelayCommand]
+    public async Task ReadPendingDtcsAsync() =>
+        await ReadDtcsAsync(isPending: true);
+
+    private async Task ReadDtcsAsync(bool isPending)
+    {
+        if (!_service.IsOpen)
+        {
+            ObdIIResponseText = "Ingen öppen session. Anslut via Gränssnitt först.";
+            return;
+        }
+
+        try
+        {
+            var result = isPending
+                ? await _service.ReadPendingDtcsAsync()
+                : await _service.ReadConfirmedDtcsAsync();
+
+            if (result.Status == ReadingStatus.Live && result.Value is not null)
+            {
+                Dtcs.Clear();
+                foreach (var dtc in result.Value)
+                {
+                    Dtcs.Add(dtc);
+                }
+
+                ObdIIResponseText = isPending
+                    ? $"Väntande DTC:er: {result.Value.Count} st"
+                    : $"Bekräftade DTC:er: {result.Value.Count} st";
+            }
+            else
+            {
+                ObdIIResponseText = result.Status == ReadingStatus.Unsupported
+                    ? "Felkodsläsning stöds ej av denna ECU."
+                    : $"Kunde inte läsa felkoder: {result.Message}";
+            }
+        }
+        catch (Exception ex)
+        {
+            ObdIIResponseText = $"Fel vid läsning av felkoder: {ex.Message}";
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(CanSendObdII));
+        }
     }
 
     [RelayCommand]

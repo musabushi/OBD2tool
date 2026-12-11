@@ -26,10 +26,44 @@
 
                 <!-- Sensor-knappar -->
                 <StackPanel Grid.Row="0" Margin="6,8,6,0">
-                    <Button Content="Läs alla stödda PIDs"
-                            Command="{Binding ReadAllSupportedCommand}"
-                            IsEnabled="{Binding CanSendObdII}"
-                            HorizontalAlignment="Left" Padding="10,3" Margin="2,0,0,6" />
+                    <StackPanel Orientation="Horizontal" Margin="2,0,0,6">
+                        <Button Content="Läs alla stödda PIDs"
+                                Command="{Binding ReadAllSupportedCommand}"
+                                IsEnabled="{Binding CanSendObdII}"
+                                Padding="10,3" Margin="0,0,6,0" />
+                        <Button Content="Läs VIN"
+                                Command="{Binding ReadVinCommand}"
+                                IsEnabled="{Binding CanSendObdII}"
+                                Padding="10,3" Margin="0,0,6,0" />
+                        <Button Content="Läs bekräftade DTC:er"
+                                Command="{Binding ReadConfirmedDtcsCommand}"
+                                IsEnabled="{Binding CanSendObdII}"
+                                Padding="10,3" Margin="0,0,6,0" />
+                        <Button Content="Läs väntande DTC:er"
+                                Command="{Binding ReadPendingDtcsCommand}"
+                                IsEnabled="{Binding CanSendObdII}"
+                                Padding="10,3" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Dtcs}" Margin="2,0,0,6">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource SurfaceAltBrush}"
+                                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                        CornerRadius="4" Padding="8,2" Margin="0,0,6,0">
+                                    <TextBlock FontSize="12">
+                                        <Run Text="{Binding Code}" FontWeight="SemiBold" />
+                                        <Run Text="·" />
+                                        <Run Text="{Binding Status}" />
+                                    </TextBlock>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <ItemsControl ItemsSource="{Binding Sensors}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>

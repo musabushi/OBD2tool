@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AudiAI.Communication.ObdII;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.ObdII;
 using AudiAI.Core.Models;
@@ -14,6 +15,7 @@ namespace AudiAI.Tests.ObdII;
 public sealed class FakeObdIIClient : IOBDIIClient
 {
     public Dictionary<ObdIIRequest, ObdIIResponse> Responses { get; } = new();
+    public Dictionary<ObdIIRequest, ObdIIResult> Failures { get; } = new();
     public bool IsOpen { get; set; }
     public int OpenCalls { get; private set; }
     public int CloseCalls { get; private set; }
@@ -37,6 +39,11 @@ public sealed class FakeObdIIClient : IOBDIIClient
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default)
     {
+        if (Failures.TryGetValue(request, out var failure))
+        {
+            return Task.FromResult(failure);
+        }
+
         if (Responses.TryGetValue(request, out var response))
         {
             return Task.FromResult(ObdIIResult.Ok(response));
@@ -68,7 +75,7 @@ public sealed class ObdIIViewModelTests
         fakeClient.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C)] =
             new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B]);
 
-        var vm = new ObdIIViewModel(fakeClient);
+        var vm = new ObdIIViewModel(new LiveDataService(fakeClient));
         var sensor = RpmSensor();
 
         await vm.ReadPidCommand.ExecuteAsync(sensor);
@@ -84,7 +91,7 @@ public sealed class ObdIIViewModelTests
     {
         var fakeClient = new FakeObdIIClient { IsOpen = false };
 
-        var vm = new ObdIIViewModel(fakeClient);
+        var vm = new ObdIIViewModel(new LiveDataService(fakeClient));
         var sensor = RpmSensor();
 
         await vm.ReadPidCommand.ExecuteAsync(sensor);
@@ -97,7 +104,7 @@ public sealed class ObdIIViewModelTests
     public void CanSendObdII_WhenSessionOpen_IsTrue()
     {
         var fakeClient = new FakeObdIIClient { IsOpen = true };
-        var vm = new ObdIIViewModel(fakeClient);
+        var vm = new ObdIIViewModel(new LiveDataService(fakeClient));
 
         Assert.True(vm.CanSendObdII);
     }
@@ -106,8 +113,89 @@ public sealed class ObdIIViewModelTests
     public void CanSendObdII_WhenSessionNotOpen_IsFalse()
     {
         var fakeClient = new FakeObdIIClient { IsOpen = false };
-        var vm = new ObdIIViewModel(fakeClient);
+        var vm = new ObdIIViewModel(new LiveDataService(fakeClient));
 
         Assert.False(vm.CanSendObdII);
+    }
+
+    [Fact]
+    public async Task ReadPid_NegativeAnswer_ShowsUnsupported()
+    {
+        var fakeClient = new FakeObdIIClient { IsOpen = true };
+        fakeClient.Failures[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C)] =
+            ObdIIResult.Failed("ECU negative response: mode 0x01, error 0x31.");
+        var vm = new ObdIIViewModel(new LiveDataService(fakeClient));
+
+        await vm.ReadPidCommand.ExecuteAsync(RpmSensor());
+
+        Assert.Empty(vm.Measurements); // unsupported never produces a measurement
+        Assert.Contains("stöds ej", vm.ObdIIResponseText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadPid_NoAnswer_ShowsError()
+    {
+        var fakeClient = new FakeObdIIClient { IsOpen = true };
+        var vm = new ObdIIViewModel(new LiveDataService(fakeClient));
+
+        await vm.ReadPidCommand.ExecuteAsync(RpmSensor()); // no response configured
+
+        Assert.Empty(vm.Measurements);
+        Assert.Contains("Misslyckades", vm.ObdIIResponseText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadVin_Live_ShowsVin()
+    {
+        var fakeClient = new FakeObdIIClient { IsOpen = true };
+        fakeClient.Responses[new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x02)] =
+            new ObdIIResponse(0x49, 0x02, [0x01, .. System.Text.Encoding.ASCII.GetBytes("WAUZZZ8P37A123456")]);
+        var vm = new ObdIIViewModel(new LiveDataService(fakeClient));
+
+        await vm.ReadVinCommand.ExecuteAsync(null);
+
+        Assert.Contains("VIN: WAUZZZ8P37A123456", vm.ObdIIResponseText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadConfirmedDtcs_Live_FillsDtcList()
+    {
+        var fakeClient = new FakeObdIIClient { IsOpen = true };
+        fakeClient.Responses[new ObdIIRequest(ObdIIMode.ShowConfirmedDTCs, 0x00)] =
+            new ObdIIResponse(0x43, 0x00, [0x03, 0x00, 0x18]); // P0300 stored
+        var vm = new ObdIIViewModel(new LiveDataService(fakeClient));
+
+        await vm.ReadConfirmedDtcsCommand.ExecuteAsync(null);
+
+        var dtc = Assert.Single(vm.Dtcs);
+        Assert.Equal("P0300", dtc.Code);
+        Assert.Equal(DtcStatus.Stored, dtc.Status);
+        Assert.Contains("1 st", vm.ObdIIResponseText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadPendingDtcs_Live_FillsDtcList()
+    {
+        var fakeClient = new FakeObdIIClient { IsOpen = true };
+        fakeClient.Responses[new ObdIIRequest(ObdIIMode.ShowPendingDTCs, 0x00)] =
+            new ObdIIResponse(0x47, 0x00, [0x03, 0x00, 0x10]); // P0300 pending
+        var vm = new ObdIIViewModel(new LiveDataService(fakeClient));
+
+        await vm.ReadPendingDtcsCommand.ExecuteAsync(null);
+
+        var dtc = Assert.Single(vm.Dtcs);
+        Assert.Equal("P0300", dtc.Code);
+        Assert.Equal(DtcStatus.Pending, dtc.Status);
+    }
+
+    [Fact]
+    public async Task ReadVin_WhenSessionNotOpen_ShowsError()
+    {
+        var fakeClient = new FakeObdIIClient { IsOpen = false };
+        var vm = new ObdIIViewModel(new LiveDataService(fakeClient));
+
+        await vm.ReadVinCommand.ExecuteAsync(null);
+
+        Assert.Contains("Ingen öppen", vm.ObdIIResponseText, StringComparison.OrdinalIgnoreCase);
     }
 }
