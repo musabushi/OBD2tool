@@ -1,0 +1,117 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- === Base Card Border === -->
+    <Style x:Key="BaseCardBorder" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <!-- === Diagnostic Card (Main Content Cards) === -->
+    <Style x:Key="DiagnosticCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="24" />
+        <Setter Property="Margin" Value="8" />
+    </Style>
+
+    <!-- === Elevated Card (Hover/Active State) === -->
+    <Style x:Key="ElevatedCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="24" />
+        <Setter Property="Margin" Value="8" />
+        <Setter Property="Background" Value="{StaticResource SurfaceElevatedBrush}" />
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect BlurRadius="16"
+                                  ShadowDepth="2"
+                                  Opacity="0.3"
+                                  Color="#000000"
+                                  Direction="270" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- === Status Card (Header Cards - Battery, Connection, Vehicle) === -->
+    <Style x:Key="StatusCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="16,12" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="MinWidth" Value="160" />
+    </Style>
+
+    <!-- === Compact Card (Small Info Cards) === -->
+    <Style x:Key="CompactCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="16" />
+        <Setter Property="Margin" Value="6" />
+    </Style>
+
+    <!-- === Banner Card (Warning/Info Banners) === -->
+    <Style x:Key="BannerCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="16,12" />
+        <Setter Property="Margin" Value="0,0,0,16" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+
+    <Style x:Key="InfoBannerStyle" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}">
+        <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="WarningBannerStyle" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}">
+        <Setter Property="Background" Value="{StaticResource WarningAltBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource WarningBrush}" />
+    </Style>
+
+    <Style x:Key="DangerBannerStyle" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}">
+        <Setter Property="Background" Value="{StaticResource DangerAltBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+    </Style>
+
+    <Style x:Key="SuccessBannerStyle" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}">
+        <Setter Property="Background" Value="{StaticResource SuccessAltBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource SuccessBrush}" />
+    </Style>
+
+    <Style x:Key="AIBannerStyle" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}">
+        <Setter Property="Background" Value="{StaticResource AISoftBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AIBrush}" />
+    </Style>
+
+    <!-- === Card Title Style (Reusable) === -->
+    <Style x:Key="CardTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource DefaultFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSM}" />
+        <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    </Style>
+
+    <!-- === Card Subtitle Style === -->
+    <Style x:Key="CardSubtitleStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource DefaultFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeXS}" />
+        <Setter Property="FontWeight" Value="{StaticResource FontWeightNormal}" />
+        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+
+    <!-- === Card Value Style === -->
+    <Style x:Key="CardValueStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource DefaultFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize2XL}" />
+        <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Margin" Value="0,6,0,0" />
+    </Style>
+
+    <!-- === Card Divider === -->
+    <Style x:Key="CardDividerStyle" TargetType="Separator">
+        <Setter Property="Margin" Value="0,16" />
+        <Setter Property="Background" Value="{StaticResource BorderBrush}" />
+        <Setter Property="Height" Value="1" />
+    </Style>
+
+    <!-- Backward compatibility aliases for old theme keys -->
+    <Style x:Key="CardBorder" TargetType="Border" BasedOn="{StaticResource DiagnosticCardStyle}" />
+    <Style x:Key="BannerBorder" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}" />
+
+</ResourceDictionary>
