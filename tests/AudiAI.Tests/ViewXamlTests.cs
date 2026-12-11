@@ -40,6 +40,7 @@ public sealed class ViewXamlTests
                     typeof(DashboardView),
                     typeof(InterfacesView),
                     typeof(ObdIIView),
+                    typeof(LiveDataView),
                     typeof(VehicleView),
                     typeof(SettingsView),
                     typeof(VagCatalogView),
