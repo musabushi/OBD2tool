@@ -1,4 +1,5 @@
 using AudiAI.Core.Models;
+using AudiAI.Core.ObdII;
 
 namespace AudiAI.Vehicle;
 
@@ -118,12 +119,24 @@ public static class ObdSensorCatalogue
         },
         new()
         {
+            Key = "engine.timing.advance",
+            DisplayName = "Tändförställning",
+            Unit = "°",
+            Source = Mode01Source + ", PID 0x0E",
+            ObdPid = 0x0E,
+            Scale = 0.5d,
+            Offset = -64d,
+            Minimum = -64d,
+            Maximum = 63.5d
+        },
+        new()
+        {
             Key = "o2.bank1.sensor1.voltage",
             DisplayName = "Lambdasond bank 1, sensor 1 (spänning)",
             Unit = "V",
             Source = Mode01Source + ", PID 0x14",
             ObdPid = 0x14,
-            Scale = 0.005d,
+            Decode = ObdPidDecode.O2SensorVoltage,
             Minimum = 0d,
             Maximum = 1.275d
         },
@@ -134,7 +147,7 @@ public static class ObdSensorCatalogue
             Unit = "V",
             Source = Mode01Source + ", PID 0x15",
             ObdPid = 0x15,
-            Scale = 0.005d,
+            Decode = ObdPidDecode.O2SensorVoltage,
             Minimum = 0d,
             Maximum = 1.275d
         },
@@ -183,14 +196,25 @@ public static class ObdSensorCatalogue
         },
         new()
         {
+            Key = "diagnostics.distance.mil",
+            DisplayName = "Sträcka med tänd MIL",
+            Unit = "km",
+            Source = Mode01Source + ", PID 0x21",
+            ObdPid = 0x21,
+            Scale = 1d,
+            Minimum = 0d,
+            Maximum = 65535d
+        },
+        new()
+        {
             Key = "engine.fuel.pressure",
             DisplayName = "Bränsletryck (relativt)",
             Unit = "kPa",
             Source = Mode01Source + ", PID 0x26",
             ObdPid = 0x26,
-            Scale = 0.3d,
+            Decode = ObdPidDecode.FuelPressureRel,
             Minimum = 0d,
-            Maximum = 19660.5d
+            Maximum = 765d
         },
         new()
         {
@@ -240,14 +264,25 @@ public static class ObdSensorCatalogue
         },
         new()
         {
+            Key = "engine.load",
+            DisplayName = "Beräknad motorbelastning",
+            Unit = "%",
+            Source = Mode01Source + ", PID 0x04",
+            ObdPid = 0x04,
+            Scale = 100d / 255d,
+            Minimum = 0d,
+            Maximum = 100d
+        },
+        new()
+        {
             Key = "fuel.system.status.bank1",
             DisplayName = "Bränslesystemstatus, bank 1",
             Unit = "läge",
             Source = Mode01Source + ", PID 0x03",
             ObdPid = 0x03,
-            Scale = 1d,
+            Decode = ObdPidDecode.LookupByte,
             Minimum = 0d,
-            Maximum = 7d
+            Maximum = 255d
         },
         new()
         {
@@ -256,9 +291,32 @@ public static class ObdSensorCatalogue
             Unit = "läge",
             Source = Mode01Source + ", PID 0x1C",
             ObdPid = 0x1C,
-            Scale = 1d,
+            Decode = ObdPidDecode.LookupByte,
             Minimum = 0d,
-            Maximum = 3d
+            Maximum = 255d
+        },
+        new()
+        {
+            Key = "ambient.air.temperature",
+            DisplayName = "Omgivningslufttemperatur",
+            Unit = "°C",
+            Source = Mode01Source + ", PID 0x46",
+            ObdPid = 0x46,
+            Scale = 1d,
+            Offset = -40d,
+            Minimum = -40d,
+            Maximum = 215d
+        },
+        new()
+        {
+            Key = "fuel.type",
+            DisplayName = "Bränsletyp",
+            Unit = "typ",
+            Source = Mode01Source + ", PID 0x51",
+            ObdPid = 0x51,
+            Decode = ObdPidDecode.LookupByte,
+            Minimum = 0d,
+            Maximum = 255d
         }
     ];
 }
