@@ -12,13 +12,25 @@ public sealed record AiMechanicRequest
     public IReadOnlyList<SensorReading> LiveData { get; init; } = Array.Empty<SensorReading>();
 
     public string? FreezeFrameText { get; init; }
+
+    /// <summary>
+    /// When true, the user has actively opted in to sending diagnostic data to the configured
+    /// OpenAI-compatible provider for rephrasing. Default is off.
+    /// </summary>
+    public bool UseAiPhrasing { get; init; }
 }
 
 /// <summary>
-/// Result of an AI analysis. <see cref="Available"/> is false when no provider is configured,
+/// Result of an AI analysis. <see cref="Available"/> is false when no analysis exists,
 /// which keeps the UI honest instead of showing invented advice.
 /// </summary>
-public sealed record AiMechanicResult(bool Available, string Summary, string? Detail = null);
+public sealed record AiMechanicResult(
+    bool Available,
+    string Summary,
+    string? Detail = null,
+    IReadOnlyList<AiHypothesis>? Hypotheses = null,
+    string Provider = "lokal regelmotor",
+    IReadOnlyList<string>? Observations = null);
 
 /// <summary>
 /// The AI mechanic. It may only analyse data it is given and can never emit vehicle commands.
