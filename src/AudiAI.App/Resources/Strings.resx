@@ -1,0 +1,888 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <!-- Application -->
+  <data name="App_Title" xml:space="preserve">
+    <value>OBD2tool Professional</value>
+  </data>
+  <data name="App_Subtitle" xml:space="preserve">
+    <value>Professional Diagnostics</value>
+  </data>
+
+  <!-- Navigation -->
+  <data name="Nav_Dashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Nav_Vehicle" xml:space="preserve">
+    <value>Vehicle Overview</value>
+  </data>
+  <data name="Nav_Hardware" xml:space="preserve">
+    <value>Hardware Manager</value>
+  </data>
+  <data name="Nav_FaultCodes" xml:space="preserve">
+    <value>Fault Codes</value>
+  </data>
+  <data name="Nav_AIMechanic" xml:space="preserve">
+    <value>AI Mechanic</value>
+  </data>
+  <data name="Nav_Reports" xml:space="preserve">
+    <value>Reports</value>
+  </data>
+  <data name="Nav_Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Nav_AutoScan" xml:space="preserve">
+    <value>Auto Scan</value>
+  </data>
+  <data name="Nav_LiveData" xml:space="preserve">
+    <value>Live Data</value>
+  </data>
+  <data name="Nav_ControlUnits" xml:space="preserve">
+    <value>Control Units</value>
+  </data>
+  <data name="Nav_ECUCoding" xml:space="preserve">
+    <value>ECU Coding</value>
+  </data>
+  <data name="Nav_Adaptations" xml:space="preserve">
+    <value>Adaptations</value>
+  </data>
+
+  <!-- Common Actions -->
+  <data name="Btn_Connect" xml:space="preserve">
+    <value>Anslut</value>
+  </data>
+  <data name="Btn_Disconnect" xml:space="preserve">
+    <value>Koppla från</value>
+  </data>
+  <data name="Btn_Refresh" xml:space="preserve">
+    <value>Uppdatera</value>
+  </data>
+  <data name="Btn_Scan" xml:space="preserve">
+    <value>Uppdatera</value>
+  </data>
+  <data name="Btn_Save" xml:space="preserve">
+    <value>Spara</value>
+  </data>
+  <data name="Btn_Open" xml:space="preserve">
+    <value>Öppna</value>
+  </data>
+  <data name="Btn_Close" xml:space="preserve">
+    <value>Stäng</value>
+  </data>
+  <data name="Btn_Next" xml:space="preserve">
+    <value>Nästa ▶</value>
+  </data>
+  <data name="Btn_Previous" xml:space="preserve">
+    <value>◀ Föregående</value>
+  </data>
+  <data name="Btn_Filter" xml:space="preserve">
+    <value>Filtrera</value>
+  </data>
+  <data name="Btn_StartPolling" xml:space="preserve">
+    <value>Starta polling</value>
+  </data>
+  <data name="Btn_StopPolling" xml:space="preserve">
+    <value>Stoppa polling</value>
+  </data>
+  <data name="Btn_ReadNow" xml:space="preserve">
+    <value>Läs nu</value>
+  </data>
+  <data name="Btn_ReadVIN" xml:space="preserve">
+    <value>Läs VIN</value>
+  </data>
+  <data name="Btn_ReadConfirmedDTCs" xml:space="preserve">
+    <value>Läs bekräftade DTC:er</value>
+  </data>
+  <data name="Btn_ReadPendingDTCs" xml:space="preserve">
+    <value>Läs väntande DTC:er</value>
+  </data>
+  <data name="Btn_ReadAllSupported" xml:space="preserve">
+    <value>Läs alla stödda PIDs</value>
+  </data>
+
+  <!-- Status -->
+  <data name="Status_Connected" xml:space="preserve">
+    <value>Ansluten</value>
+  </data>
+  <data name="Status_Disconnected" xml:space="preserve">
+    <value>Frånkopplad</value>
+  </data>
+  <data name="Status_Connecting" xml:space="preserve">
+    <value>Ansluter...</value>
+  </data>
+  <data name="Status_Error" xml:space="preserve">
+    <value>Fel</value>
+  </data>
+  <data name="Status_NoSession" xml:space="preserve">
+    <value>Ingen öppen session</value>
+  </data>
+  <data name="Status_Ready" xml:space="preserve">
+    <value>Redo – hämta data för analys.</value>
+  </data>
+  <data name="Status_Analyzing" xml:space="preserve">
+    <value>Analyserar…</value>
+  </data>
+  <data name="Status_AnalyzeComplete" xml:space="preserve">
+    <value>Analys klar</value>
+  </data>
+
+  <!-- Battery -->
+  <data name="Battery_Voltage" xml:space="preserve">
+    <value>Batterispänning</value>
+  </data>
+  <data name="Battery_Live" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="Status_Unsupported" xml:space="preserve">
+    <value>Stöds ej</value>
+  </data>
+  <data name="Battery_LowWarning" xml:space="preserve">
+    <value>Låg styrdonsspänning: {0} V (under 11,8 V). Kontrollera batteri och laddning.</value>
+  </data>
+  <data name="Coolant_ColdWarning" xml:space="preserve">
+    <value>Kylvätskan är {0} °C – motorn är inte varm; låt den nå arbetstemperatur före nästa analys.</value>
+  </data>
+  <data name="Trim_Warning" xml:space="preserve">
+    <value>Bränsletrimmet är {0} % – blandningen är inte inom normalt område.</value>
+  </data>
+
+  <!-- Cards / UI -->
+  <data name="Card_Vehicle" xml:space="preserve">
+    <value>FORDON</value>
+  </data>
+  <data name="Card_Interfaces" xml:space="preserve">
+    <value>GRÄNSSNITT</value>
+  </data>
+  <data name="Card_Implemented" xml:space="preserve">
+    <value>KLART I DENNA FAS</value>
+  </data>
+  <data name="Card_Pending" xml:space="preserve">
+    <value>ÅTERSTÅR</value>
+  </data>
+  <data name="Card_BatteryVoltage" xml:space="preserve">
+    <value>BATTERY VOLTAGE</value>
+  </data>
+  <data name="Card_OBDII" xml:space="preserve">
+    <value>OBD-II MÄTNINGAR</value>
+  </data>
+  <data name="Card_Diagnostics" xml:space="preserve">
+    <value>DIAGNOSTIK · READ-ONLY UDS</value>
+  </data>
+  <data name="Card_LiveData" xml:space="preserve">
+    <value>LIVEDATA</value>
+  </data>
+  <data name="Card_AIMechanic" xml:space="preserve">
+    <value>AI-MEKANIKER</value>
+  </data>
+  <data name="Card_Reports" xml:space="preserve">
+    <value>RAPPORTER</value>
+  </data>
+  <data name="Card_Sessions" xml:space="preserve">
+    <value>SESSIONSHISTORIK</value>
+  </data>
+  <data name="Card_FaultCodes" xml:space="preserve">
+    <value>FELKODER (0x19 0x02)</value>
+  </data>
+  <data name="Card_Summary" xml:space="preserve">
+    <value>SAMMANFATTNING</value>
+  </data>
+  <data name="Card_Evidence" xml:space="preserve">
+    <value>Bevis:</value>
+  </data>
+  <data name="Card_NextChecks" xml:space="preserve">
+    <value>Kontrollera:</value>
+  </data>
+  <data name="Card_Observations" xml:space="preserve">
+    <value>OBSERVATIONER</value>
+  </data>
+  <data name="Card_AutoScan" xml:space="preserve">
+    <value>AUTO SCAN</value>
+  </data>
+  <data name="Card_ControlUnits" xml:space="preserve">
+    <value>CONTROL UNITS</value>
+  </data>
+  <data name="Card_ECUCoding" xml:space="preserve">
+    <value>ECU CODING</value>
+  </data>
+  <data name="Card_Adaptations" xml:space="preserve">
+    <value>ADAPTATIONS</value>
+  </data>
+  <data name="Card_Search" xml:space="preserve">
+    <value>Sök:</value>
+  </data>
+  <data name="Card_Favorites" xml:space="preserve">
+    <value>FAVORITER</value>
+  </data>
+  <data name="Card_ChassisFiles" xml:space="preserve">
+    <value>CHASSI-FILER</value>
+  </data>
+  <data name="Card_Redirects" xml:space="preserve">
+    <value>OMDIRIGERINGAR</value>
+  </data>
+  <data name="Card_Groups" xml:space="preserve">
+    <value>MÄTBLOCK</value>
+  </data>
+  <data name="Card_SensorDefinitions" xml:space="preserve">
+    <value>SENSORDEFINITIONER</value>
+  </data>
+  <data name="Card_SelectedECU" xml:space="preserve">
+    <value>VALD ECU</value>
+  </data>
+  <data name="Card_VIN" xml:space="preserve">
+    <value>VIN</value>
+  </data>
+  <data name="Card_Safety" xml:space="preserve">
+    <value>SÄKERHET</value>
+  </data>
+  <data name="Card_ReportsInfo" xml:space="preserve">
+    <value>PDF-rapporter implementeras i fas 8.</value>
+  </data>
+  <data name="Card_History" xml:space="preserve">
+    <value>Historik sparas automatiskt när mätningar sparas.</value>
+  </data>
+
+  <!-- Settings -->
+  <data name="Settings_Database" xml:space="preserve">
+    <value>Databas</value>
+  </data>
+  <data name="Settings_Logs" xml:space="preserve">
+    <value>Loggar</value>
+  </data>
+  <data name="Settings_VCDSLabels" xml:space="preserve">
+    <value>VCDS label-filer</value>
+  </data>
+  <data name="Settings_AIProvider" xml:space="preserve">
+    <value>Leverantör</value>
+  </data>
+  <data name="Settings_Model" xml:space="preserve">
+    <value>Modell</value>
+  </data>
+  <data name="Settings_APIKey" xml:space="preserve">
+    <value>API-nyckel</value>
+  </data>
+  <data name="Settings_AIKeyInfo" xml:space="preserve">
+    <value>Ingen nyckel lagras i appen, databasen eller källkoden. Leverantör och modell konfigureras i fas 7.</value>
+  </data>
+  <data name="Settings_Reports" xml:space="preserve">
+    <value>PDF-rapporter implementeras i fas 8.</value>
+  </data>
+  <data name="Settings_Safety" xml:space="preserve">
+    <value>Versionen är strikt skrivskyddad. ECU-flashning, immobilizer, säkerhetsåtkomst, aktivering av ställdon och oregistrerade skrivningar är inte implementerade och kommer inte att läggas till utan dokumenterat protokoll, kompatibilitetskontroll och uttryckligt godkännande.</value>
+  </data>
+  <data name="Settings_Version" xml:space="preserve">
+    <value>Version {0} (fas 7)</value>
+  </data>
+
+  <!-- Safety Warning -->
+  <data name="Safety_Notice" xml:space="preserve">
+    <value>Skrivskyddat läge. Inga kommandon skickas till fordonet i denna version.</value>
+  </data>
+  <data name="Safety_Warning_Coding" xml:space="preserve">
+    <value>ECU-kodning kan ändra fordonets beteende permanent. Endast för erfarna tekniker med tillgång till officiell verkstadslitteratur och säkerhetskopior.</value>
+  </data>
+  <data name="Safety_Warning_Adaptations" xml:space="preserve">
+    <value>Felaktiga anpassningar kan orsaka fordonsskador eller säkerhetsrisker. Endast för kvalificerad personal med tillgång till officiell dokumentation.</value>
+  </data>
+  <data name="Safety_ReadOnly" xml:space="preserve">
+    <value>Endast läsning: ingen ECU-flashning, ingen immobilizer-åtkomst, ingen säkerhetsåtkomst, ingen aktuatoraktivering. Felkoder raderas aldrig automatiskt.</value>
+  </data>
+
+  <!-- AI Mechanic -->
+  <data name="AI_PhraseOption" xml:space="preserve">
+    <value>Använd AI-formulering (skickar diagnostikdata)</value>
+  </data>
+  <data name="AI_Provider" xml:space="preserve">
+    <value>Lokal regelmotor</value>
+  </data>
+  <data name="AI_Provider_OpenAI" xml:space="preserve">
+    <value>OpenAI-kompatibel</value>
+  </data>
+  <data name="AI_Provider_Local" xml:space="preserve">
+    <value>Lokal LLM</value>
+  </data>
+  <data name="AI_Disclaimer" xml:space="preserve">
+    <value>Hypoteser – inte fastställd diagnos. Inga kommandon skickas till bilen.</value>
+  </data>
+  <data name="AI_Summary_NoCodes" xml:space="preserve">
+    <value>Inga felkoder rapporterade.</value>
+  </data>
+  <data name="AI_Summary_Codes" xml:space="preserve">
+    <value>{0} hypotes(er) rangordnade efter bevis.</value>
+  </data>
+  <data name="AI_Detail" xml:space="preserve">
+    <value>Hypoteser – inte fastställd diagnos. Inga kommandon skickas till bilen.</value>
+  </data>
+  <data name="AI_RefinerFailed" xml:space="preserve">
+    <value>AI-formuleringen kunde inte användas; visar regelbaserat resultat.</value>
+  </data>
+
+  <!-- DTC Status -->
+  <data name="DTC_Stored" xml:space="preserve">
+    <value>lagrad</value>
+  </data>
+  <data name="DTC_Pending" xml:space="preserve">
+    <value>väntande</value>
+  </data>
+  <data name="DTC_Permanent" xml:space="preserve">
+    <value>permanent</value>
+  </data>
+  <data name="DTC_Unknown" xml:space="preserve">
+    <value>okänd</value>
+  </data>
+
+  <!-- AI Hypothesis Strength -->
+  <data name="Strength_Strong" xml:space="preserve">
+    <value>STARK</value>
+  </data>
+  <data name="Strength_Possible" xml:space="preserve">
+    <value>MÖJLIG</value>
+  </data>
+  <data name="Strength_Weak" xml:space="preserve">
+    <value>SVAG</value>
+  </data>
+
+  <!-- Phase Labels -->
+  <data name="Phase_7" xml:space="preserve">
+    <value>Fas 7 · skrivskyddad</value>
+  </data>
+  <data name="Phase_8" xml:space="preserve">
+    <value>Fas 8</value>
+  </data>
+
+  <!-- Validation -->
+  <data name="Error_NoSession" xml:space="preserve">
+    <value>Ingen öppen session. Anslut först.</value>
+  </data>
+  <data name="Error_Failed" xml:space="preserve">
+    <value>Fel: {0}</value>
+  </data>
+  <data name="Error_NoData" xml:space="preserve">
+    <value>Ingen data tillgänglig</value>
+  </data>
+  <data name="Error_SessionNotFound" xml:space="preserve">
+    <value>Session hittades inte.</value>
+  </data>
+
+  <!-- Vehicle Info -->
+  <data name="Vehicle_Manufacturer" xml:space="preserve">
+    <value>Tillverkare</value>
+  </data>
+  <data name="Vehicle_Model" xml:space="preserve">
+    <value>Modell</value>
+  </data>
+  <data name="Vehicle_Year" xml:space="preserve">
+    <value>Modellår</value>
+  </data>
+  <data name="Vehicle_Engine" xml:space="preserve">
+    <value>Motor</value>
+  </data>
+  <data name="Vehicle_EngineCode" xml:space="preserve">
+    <value>Motorkod</value>
+  </data>
+  <data name="Vehicle_FuelType" xml:space="preserve">
+    <value>Bränsletyp</value>
+  </data>
+  <data name="Vehicle_Transmission" xml:space="preserve">
+    <value>Växellåda</value>
+  </data>
+  <data name="Vehicle_VIN" xml:space="preserve">
+    <value>Chassinummer (VIN)</value>
+  </data>
+
+  <!-- Reports -->
+  <data name="Reports_Title" xml:space="preserve">
+    <value>RAPPORTER</value>
+  </data>
+  <data name="Reports_NoSessions" xml:space="preserve">
+    <value>Inga sessioner ännu.</value>
+  </data>
+  <data name="Reports_SessionDate" xml:space="preserve">
+    <value>{0:yyyy-MM-dd HH:mm}</value>
+  </data>
+  <data name="Reports_SessionDuration" xml:space="preserve">
+    <value>{0:g}</value>
+  </data>
+  <data name="Reports_SessionDTCs" xml:space="preserve">
+    <value>Felkoder: {0}</value>
+  </data>
+  <data name="Reports_SessionMeasurements" xml:space="preserve">
+    <value>Mätvärden: {0}</value>
+  </data>
+  <data name="Reports_Pagination" xml:space="preserve">
+    <value>Sida {0} av {1}</value>
+  </data>
+  <data name="Reports_PrevPage" xml:space="preserve">
+    <value>◀ Föregående</value>
+  </data>
+  <data name="Reports_NextPage" xml:space="preserve">
+    <value>Nästa ▶</value>
+  </data>
+  <data name="Reports_Filter" xml:space="preserve">
+    <value>Filtrera</value>
+  </data>
+  <data name="Reports_Search" xml:space="preserve">
+    <value>Sök:</value>
+  </data>
+  <data name="Reports_SessionsLoaded" xml:space="preserve">
+    <value>Sessioner laddade</value>
+  </data>
+
+  <!-- Live Data -->
+  <data name="LiveData_Title" xml:space="preserve">
+    <value>LIVEDATA</value>
+  </data>
+  <data name="LiveData_StartPolling" xml:space="preserve">
+    <value>Starta polling</value>
+  </data>
+  <data name="LiveData_StopPolling" xml:space="preserve">
+    <value>Stoppa polling</value>
+  </data>
+  <data name="LiveData_ReadNow" xml:space="preserve">
+    <value>Läs nu</value>
+  </data>
+  <data name="LiveData_ChartTitle" xml:space="preserve">
+    <value>GRAF</value>
+  </data>
+  <data name="LiveData_ChartInfo" xml:space="preserve">
+    <value>Historik från live-läsningar (max 120 punkter, ca 4 min vid 2 s). Inga påhittade punkter.</value>
+  </data>
+
+  <!-- Auto Scan -->
+  <data name="AutoScan_Title" xml:space="preserve">
+    <value>AUTO SCAN</value>
+  </data>
+  <data name="AutoScan_ReadAllPIDs" xml:space="preserve">
+    <value>Läs alla stödda PIDs</value>
+  </data>
+  <data name="AutoScan_ReadVIN" xml:space="preserve">
+    <value>Läs VIN</value>
+  </data>
+  <data name="AutoScan_ReadConfirmed" xml:space="preserve">
+    <value>Läs bekräftade DTC:er</value>
+  </data>
+  <data name="AutoScan_ReadPending" xml:space="preserve">
+    <value>Läs väntande DTC:er</value>
+  </data>
+  <data name="AutoScan_Save" xml:space="preserve">
+    <value>Spara mätningar</value>
+  </data>
+
+  <!-- DTC -->
+  <data name="DTC_Code" xml:space="preserve">
+    <value>Kod</value>
+  </data>
+  <data name="DTC_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="DTC_ECU" xml:space="preserve">
+    <value>ECU</value>
+  </data>
+  <data name="DTC_Description" xml:space="preserve">
+    <value>Beskrivning</value>
+  </data>
+
+  <!-- Control Units / VAG Catalog -->
+  <data name="ControlUnits_Title" xml:space="preserve">
+    <value>CONTROL UNITS</value>
+  </data>
+  <data name="ControlUnits_PartNumber" xml:space="preserve">
+    <value>Artikelnummer</value>
+  </data>
+  <data name="ControlUnits_EngineCode" xml:space="preserve">
+    <value>Motorkod</value>
+  </data>
+  <data name="ControlUnits_Chassis" xml:space="preserve">
+    <value>Chassi</value>
+  </data>
+  <data name="ControlUnits_Search" xml:space="preserve">
+    <value>Sök</value>
+  </data>
+  <data name="ControlUnits_BrowseChassis" xml:space="preserve">
+    <value>Bläddra per chassi</value>
+  </data>
+  <data name="ControlUnits_Favorites" xml:space="preserve">
+    <value>FAVORITER</value>
+  </data>
+  <data name="ControlUnits_AddFavorite" xml:space="preserve">
+    <value>Lägg till nuvarande artikelnummer</value>
+  </data>
+  <data name="ControlUnits_ChassisFiles" xml:space="preserve">
+    <value>CHASSI-FILER</value>
+  </data>
+  <data name="ControlUnits_Redirects" xml:space="preserve">
+    <value>OMDIRIGERINGAR</value>
+  </data>
+  <data name="ControlUnits_Resolve" xml:space="preserve">
+    <value>Lös upp med artikelnummer</value>
+  </data>
+  <data name="ControlUnits_Export" xml:space="preserve">
+    <value>Exportera mätblock</value>
+  </data>
+  <data name="ControlUnits_Groups" xml:space="preserve">
+    <value>MÄTBLOCK</value>
+  </data>
+  <data name="ControlUnits_Fields" xml:space="preserve">
+    <value>MÄTVÄRDEN</value>
+  </data>
+  <data name="ControlUnits_DisplayName" xml:space="preserve">
+    <value>Namn</value>
+  </data>
+  <data name="ControlUnits_Range" xml:space="preserve">
+    <value>Område</value>
+  </data>
+  <data name="ControlUnits_RedirectTarget" xml:space="preserve">
+    <value>Mål-ID</value>
+  </data>
+  <data name="ControlUnits_RedirectPartNumber" xml:space="preserve">
+    <value>Artikelnummer</value>
+  </data>
+  <data name="ControlUnits_NoFile" xml:space="preserve">
+    <value>(ingen fil vald)</value>
+  </data>
+  <data name="ControlUnits_Encrypted" xml:space="preserve">
+    <value>Krypterad .clb-fil — kan inte läsas utan VCDS.</value>
+  </data>
+  <data name="ControlUnits_LoadFavorite" xml:space="preserve">
+    <value>Ladda</value>
+  </data>
+  <data name="ControlUnits_RemoveFavorite" xml:space="preserve">
+    <value>Ta bort</value>
+  </data>
+  <data name="ControlUnits_ResolveSelected" xml:space="preserve">
+    <value>Lös upp med artikelnummer</value>
+  </data>
+  <data name="ControlUnits_ExportMeasurements" xml:space="preserve">
+    <value>Exportera mätblock</value>
+  </data>
+
+  <!-- ECU Coding -->
+  <data name="ECUCoding_Title" xml:space="preserve">
+    <value>ECU CODING</value>
+  </data>
+  <data name="ECUCoding_Warning" xml:space="preserve">
+    <value>ECU-kodning kan ändra fordonets beteende permanent. Endast för erfarna tekniker med tillgång till officiell verkstadslitteratur och säkerhetskopior.</value>
+  </data>
+  <data name="ECUCoding_Available" xml:space="preserve">
+    <value>TILLGÄNGLIGA FUNKTIONER</value>
+  </data>
+  <data name="ECUCoding_NotImplemented" xml:space="preserve">
+    <value>Inga funktioner tillgängliga ännu.</value>
+  </data>
+  <data name="ECUCoding_ReadCurrent" xml:space="preserve">
+    <value>Läs nuvarande kodning</value>
+  </data>
+  <data name="ECUCoding_Write" xml:space="preserve">
+    <value>Skriv kodning</value>
+  </data>
+
+  <!-- Adaptations -->
+  <data name="Adaptations_Title" xml:space="preserve">
+    <value>ADAPTATIONS</value>
+  </data>
+  <data name="Adaptations_Warning" xml:space="preserve">
+    <value>Felaktiga anpassningar kan orsaka fordonsskador eller säkerhetsrisker. Endast för kvalificerad personal med tillgång till officiell dokumentation.</value>
+  </data>
+  <data name="Adaptations_ECU" xml:space="preserve">
+    <value>ECU</value>
+  </data>
+  <data name="Adaptations_Channels" xml:space="preserve">
+    <value>TILLGÄNGLIGA KANALER</value>
+  </data>
+  <data name="Adaptations_Channel" xml:space="preserve">
+    <value>Kanal</value>
+  </data>
+  <data name="Adaptations_Description" xml:space="preserve">
+    <value>Beskrivning</value>
+  </data>
+  <data name="Adaptations_CurrentValue" xml:space="preserve">
+    <value>Nuvarande värde</value>
+  </data>
+  <data name="Adaptations_Range" xml:space="preserve">
+    <value>Område</value>
+  </data>
+  <data name="Adaptations_Modify" xml:space="preserve">
+    <value>Ändra</value>
+  </data>
+  <data name="Adaptations_ReadAll" xml:space="preserve">
+    <value>Läs alla kanaler</value>
+  </data>
+  <data name="Adaptations_Write" xml:space="preserve">
+    <value>Skriv kanal</value>
+  </data>
+  <data name="Adaptations_NoECU" xml:space="preserve">
+    <value>Välj en ECU för att se tillgängliga kanaler.</value>
+  </data>
+  <data name="Adaptations_NoChannels" xml:space="preserve">
+    <value>Inga kanaler tillgängliga för vald ECU.</value>
+  </data>
+
+  <!-- Hardware -->
+  <data name="Hardware_Title" xml:space="preserve">
+    <value>HARDWARE MANAGER</value>
+  </data>
+  <data name="Hardware_Scan" xml:space="preserve">
+    <value>Uppdatera</value>
+  </data>
+  <data name="Hardware_AutoConnect" xml:space="preserve">
+    <value>Anslut automatiskt</value>
+  </data>
+  <data name="Hardware_Detail" xml:space="preserve">
+    <value>VALD ENHET</value>
+  </data>
+  <data name="Hardware_Columns_Name" xml:space="preserve">
+    <value>Namn</value>
+  </data>
+  <data name="Hardware_Columns_Technology" xml:space="preserve">
+    <value>Teknik</value>
+  </data>
+  <data name="Hardware_Columns_Vendor" xml:space="preserve">
+    <value>Leverantör</value>
+  </data>
+  <data name="Hardware_Columns_Bitness" xml:space="preserve">
+    <value>Bitness</value>
+  </data>
+  <data name="Hardware_Columns_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Hardware_Columns_Session" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="Hardware_Columns_Detail" xml:space="preserve">
+    <value>Detaljer</value>
+  </data>
+
+  <!-- Sensors -->
+  <data name="Sensor_RPM" xml:space="preserve">
+    <value>Motorvarvtal</value>
+  </data>
+  <data name="Sensor_Coolant" xml:space="preserve">
+    <value>Kylvätsketemperatur</value>
+  </data>
+  <data name="Sensor_IntakeAir" xml:space="preserve">
+    <value>Insugslufttemperatur</value>
+  </data>
+  <data name="Sensor_ShortTrim" xml:space="preserve">
+    <value>Korttidsbränsletrim</value>
+  </data>
+  <data name="Sensor_LongTrim" xml:space="preserve">
+    <value>Långtidsbränsletrim</value>
+  </data>
+  <data name="Sensor_MAP" xml:space="preserve">
+    <value>Insugstryck</value>
+  </data>
+  <data name="Sensor_MAF" xml:space="preserve">
+    <value>Luftmassemätare</value>
+  </data>
+  <data name="Sensor_Load" xml:space="preserve">
+    <value>Motorbelastning</value>
+  </data>
+  <data name="Sensor_O2Upstream" xml:space="preserve">
+    <value>Främre lambdasond</value>
+  </data>
+  <data name="Sensor_O2Downstream" xml:space="preserve">
+    <value>Bakre lambdasond</value>
+  </data>
+  <data name="Sensor_Battery" xml:space="preserve">
+    <value>Styrdonsspänning</value>
+  </data>
+  <data name="Sensor_Speed" xml:space="preserve">
+    <value>Fordonshastighet</value>
+  </data>
+  <data name="Sensor_Throttle" xml:space="preserve">
+    <value>Gasspaltposition</value>
+  </data>
+  <data name="Sensor_Timing" xml:space="preserve">
+    <value>Tändförskjutning</value>
+  </data>
+  <data name="Sensor_O2Voltage" xml:space="preserve">
+    <value>Lambdasondspänning</value>
+  </data>
+  <data name="Sensor_Lambda" xml:space="preserve">
+    <value>Lambda</value>
+  </data>
+  <data name="Sensor_Voltage" xml:space="preserve">
+    <value>Styrdonsspänning</value>
+  </data>
+  <data name="Sensor_Misfire" xml:space="preserve">
+    <value>Misständningsräknare</value>
+  </data>
+  <data name="Sensor_TimingAdvance" xml:space="preserve">
+    <value>Tändförskjutning</value>
+  </data>
+  <data name="Sensor_EGR" xml:space="preserve">
+    <value>EGR-fel</value>
+  </data>
+  <data name="Sensor_FuelPressure" xml:space="preserve">
+    <value>Bränsletryck</value>
+  </data>
+  <data name="Sensor_FuelLevel" xml:space="preserve">
+    <value>Bränslenivå</value>
+  </data>
+  <data name="Sensor_DistanceMIL" xml:space="preserve">
+    <value>Distans sedan MIL</value>
+  </data>
+  <data name="Sensor_OilTemp" xml:space="preserve">
+    <value>Oljetemperatur</value>
+  </data>
+  <data name="Sensor_LoadPercent" xml:space="preserve">
+    <value>Motorbelastning</value>
+  </data>
+  <data name="Sensor_FuelSystem" xml:space="preserve">
+    <value>Bränslesystem status</value>
+  </data>
+  <data name="Sensor_OBDRequirements" xml:space="preserve">
+    <value>OBD-krav</value>
+  </data>
+  <data name="Sensor_AmbientAir" xml:space="preserve">
+    <value>Omgivande lufttemp</value>
+  </data>
+  <data name="Sensor_FuelType" xml:space="preserve">
+    <value>Bränsletyp</value>
+  </data>
+  <data name="Sensor_OilTemp2" xml:space="preserve">
+    <value>Oljetemperatur 2</value>
+  </data>
+
+  <!-- Reports / PDF -->
+  <data name="PDF_Title" xml:space="preserve">
+    <value>Diagnostikrapport</value>
+  </data>
+  <data name="PDF_VehicleInfo" xml:space="preserve">
+    <value>Fordon: {0} {1} ({2})</value>
+  </data>
+  <data name="PDF_Engine" xml:space="preserve">
+    <value>Motor: {0} {1}</value>
+  </data>
+  <data name="PDF_FuelTransmission" xml:space="preserve">
+    <value>Bränsle: {0}, Växellåda: {1}</value>
+  </data>
+  <data name="PDF_VIN" xml:space="preserve">
+    <value>VIN: {0}</value>
+  </data>
+  <data name="PDF_Notes" xml:space="preserve">
+    <value>Anteckningar: {0}</value>
+  </data>
+  <data name="PDF_Interface" xml:space="preserve">
+    <value>Gränssnitt: {0}</value>
+  </data>
+  <data name="PDF_Started" xml:space="preserve">
+    <value>Start: {0:yyyy-MM-dd HH:mm}</value>
+  </data>
+  <data name="PDF_Ended" xml:space="preserve">
+    <value>Slut: {0:yyyy-MM-dd HH:mm}</value>
+  </data>
+  <data name="PDF_Duration" xml:space="preserve">
+    <value>Varaktighet: {0:g}</value>
+  </data>
+  <data name="PDF_DTCs" xml:space="preserve">
+    <value>Felkoder</value>
+  </data>
+  <data name="PDF_DTC_Code" xml:space="preserve">
+    <value>Kod</value>
+  </data>
+  <data name="PDF_DTC_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="PDF_DTC_Description" xml:space="preserve">
+    <value>Beskrivning</value>
+  </data>
+  <data name="PDF_Measurements" xml:space="preserve">
+    <value>Mätvärden</value>
+  </data>
+  <data name="PDF_Measure_Sensor" xml:space="preserve">
+    <value>Sensor</value>
+  </data>
+  <data name="PDF_Measure_Value" xml:space="preserve">
+    <value>Värde</value>
+  </data>
+  <data name="PDF_Measure_Unit" xml:space="preserve">
+    <value>Enhet</value>
+  </data>
+  <data name="PDF_Measure_Time" xml:space="preserve">
+    <value>Tid</value>
+  </data>
+  <data name="PDF_NoDTCs" xml:space="preserve">
+    <value>Inga felkoder rapporterade.</value>
+  </data>
+  <data name="PDF_NoMeasurements" xml:space="preserve">
+    <value>Inga mätvärden sparade.</value>
+  </data>
+  <data name="PDF_AI" xml:space="preserve">
+    <value>AI-analys</value>
+  </data>
+  <data name="PDF_Generated" xml:space="preserve">
+    <value>Genererad av OBD2tool Professional - {0}</value>
+  </data>
+
+  <!-- ECU Coding Features -->
+  <data name="ECUFeature_Lights" xml:space="preserve">
+    <value>Ljus</value>
+  </data>
+  <data name="ECUFeature_Doors" xml:space="preserve">
+    <value>Dörrar</value>
+  </data>
+  <data name="ECUFeature_Instrument" xml:space="preserve">
+    <value>Instrumentpanel</value>
+  </data>
+  <data name="ECUFeature_Engine" xml:space="preserve">
+    <value>Motor</value>
+  </data>
+  <data name="ECUFeature_Comfort" xml:space="preserve">
+    <value>Komfort</value>
+  </data>
+
+  <!-- Adaptation Channels -->
+  <data name="AdaptChannel_IdleRPM" xml:space="preserve">
+    <value>Tomgångsdrehzahl</value>
+  </data>
+  <data name="AdaptChannel_StartEnrichment" xml:space="preserve">
+    <value>Startdväsning</value>
+  </data>
+  <data name="AdaptChannel_StartStop" xml:space="preserve">
+    <value>Start/stopp-funktion</value>
+  </data>
+  <data name="AdaptChannel_AC" xml:space="preserve">
+    <value>AC-kompressor</value>
+  </data>
+  <data name="AdaptChannel_Driveline" xml:space="preserve">
+    <value>Väljning av drivlina</value>
+  </data>
+
+  <!-- Status Availability -->
+  <data name="Avail_DriverReady" xml:space="preserve">
+    <value>DriverReady</value>
+  </data>
+  <data name="Avail_DevicePresent" xml:space="preserve">
+    <value>DevicePresent</value>
+  </data>
+  <data name="Avail_Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Avail_IncompatibleBitness" xml:space="preserve">
+    <value>IncompatibleBitness</value>
+  </data>
+  <data name="Avail_DriverMissing" xml:space="preserve">
+    <value>DriverMissing</value>
+  </data>
+  <data name="Avail_NotSupported" xml:space="preserve">
+    <value>NotSupported</value>
+  </data>
+  <data name="Avail_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Avail_Ready" xml:space="preserve">
+    <value>Redo (32-bitars brygga)</value>
+  </data>
+</root>

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
+using AudiAI.App.Services;
 using AudiAI.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -13,19 +14,21 @@ namespace AudiAI.App.ViewModels;
 public sealed partial class ReportsViewModel : ObservableObject
 {
     private readonly IDbContextFactory<AudiAiDbContext> _dbFactory;
+    private readonly LocalizationService _localization;
     private int _currentPage = 1;
     private const int PageSize = 20;
 
-    public ReportsViewModel(IDbContextFactory<AudiAiDbContext> dbFactory)
+    public ReportsViewModel(IDbContextFactory<AudiAiDbContext> dbFactory, LocalizationService localization)
     {
         _dbFactory = dbFactory;
+        _localization = localization;
         Sessions = [];
         _ = LoadSessionsAsync();
     }
 
     public ObservableCollection<SessionSummary> Sessions { get; }
 
-    public string ReportText => "PDF-rapporter implementeras i fas 8.";
+    public string ReportText => _localization.GetString("Card_ReportsInfo");
 
     public int CurrentPage
     {
@@ -81,7 +84,7 @@ public sealed partial class ReportsViewModel : ObservableObject
                     Timestamp = session.StartedUtc,
                     VehicleInfo = vehicle != null
                         ? $"{vehicle.Manufacturer} {vehicle.Model} ({vehicle.ModelYear}) {vehicle.EngineCode}"
-                        : "Okänt fordon",
+                        : _localization.GetString("Error_NoData"),
                     InterfaceName = session.InterfaceId,
                     Duration = session.EndedUtc.HasValue ? session.EndedUtc.Value - session.StartedUtc : null,
                     DtcCount = session.Dtcs.Count,

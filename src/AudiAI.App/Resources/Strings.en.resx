@@ -1,0 +1,885 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <!-- Application -->
+  <data name="App_Title" xml:space="preserve">
+    <value>OBD2tool Professional</value>
+  </data>
+  <data name="App_Subtitle" xml:space="preserve">
+    <value>Professional Diagnostics</value>
+  </data>
+
+  <!-- Navigation -->
+  <data name="Nav_Dashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Nav_Vehicle" xml:space="preserve">
+    <value>Vehicle Overview</value>
+  </data>
+  <data name="Nav_Hardware" xml:space="preserve">
+    <value>Hardware Manager</value>
+  </data>
+  <data name="Nav_FaultCodes" xml:space="preserve">
+    <value>Fault Codes</value>
+  </data>
+  <data name="Nav_AIMechanic" xml:space="preserve">
+    <value>AI Mechanic</value>
+  </data>
+  <data name="Nav_Reports" xml:space="preserve">
+    <value>Reports</value>
+  </data>
+  <data name="Nav_Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Nav_AutoScan" xml:space="preserve">
+    <value>Auto Scan</value>
+  </data>
+  <data name="Nav_LiveData" xml:space="preserve">
+    <value>Live Data</value>
+  </data>
+  <data name="Nav_ControlUnits" xml:space="preserve">
+    <value>Control Units</value>
+  </data>
+  <data name="Nav_ECUCoding" xml:space="preserve">
+    <value>ECU Coding</value>
+  </data>
+  <data name="Nav_Adaptations" xml:space="preserve">
+    <value>Adaptations</value>
+  </data>
+
+  <!-- Common Actions -->
+  <data name="Btn_Connect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="Btn_Disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="Btn_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Btn_Scan" xml:space="preserve">
+    <value>Scan</value>
+  </data>
+  <data name="Btn_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Btn_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Btn_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Btn_Next" xml:space="preserve">
+    <value>Next ▶</value>
+  </data>
+  <data name="Btn_Previous" xml:space="preserve">
+    <value>◀ Previous</value>
+  </data>
+  <data name="Btn_Filter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="Btn_StartPolling" xml:space="preserve">
+    <value>Start Polling</value>
+  </data>
+  <data name="Btn_StopPolling" xml:space="preserve">
+    <value>Stop Polling</value>
+  </data>
+  <data name="Btn_ReadNow" xml:space="preserve">
+    <value>Read Now</value>
+  </data>
+  <data name="Btn_ReadVIN" xml:space="preserve">
+    <value>Read VIN</value>
+  </data>
+  <data name="Btn_ReadConfirmedDTCs" xml:space="preserve">
+    <value>Read Confirmed DTCs</value>
+  </data>
+  <data name="Btn_ReadPendingDTCs" xml:space="preserve">
+    <value>Read Pending DTCs</value>
+  </data>
+  <data name="Btn_ReadAllSupported" xml:space="preserve">
+    <value>Read All Supported PIDs</value>
+  </data>
+
+  <!-- Status -->
+  <data name="Status_Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Status_Disconnected" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="Status_Connecting" xml:space="preserve">
+    <value>Connecting...</value>
+  </data>
+  <data name="Status_Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Status_NoSession" xml:space="preserve">
+    <value>No open session</value>
+  </data>
+  <data name="Status_Ready" xml:space="preserve">
+    <value>Ready – fetch data for analysis.</value>
+  </data>
+  <data name="Status_Analyzing" xml:space="preserve">
+    <value>Analyzing…</value>
+  </data>
+  <data name="Status_AnalyzeComplete" xml:space="preserve">
+    <value>Analysis complete</value>
+  </data>
+
+  <!-- Battery -->
+  <data name="Battery_Voltage" xml:space="preserve">
+    <value>Battery Voltage</value>
+  </data>
+  <data name="Battery_Live" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="Status_Unsupported" xml:space="preserve">
+    <value>Unsupported</value>
+  </data>
+  <data name="Battery_LowWarning" xml:space="preserve">
+    <value>Low control module voltage: {0} V (below 11.8 V). Check battery and charging.</value>
+  </data>
+  <data name="Coolant_ColdWarning" xml:space="preserve">
+    <value>Coolant is {0} °C – engine not warm; let it reach operating temperature before next analysis.</value>
+  </data>
+  <data name="Trim_Warning" xml:space="preserve">
+    <value>Fuel trim is {0} % – mixture not within normal range.</value>
+  </data>
+
+  <!-- Cards / UI -->
+  <data name="Card_Vehicle" xml:space="preserve">
+    <value>VEHICLE</value>
+  </data>
+  <data name="Card_Interfaces" xml:space="preserve">
+    <value>INTERFACES</value>
+  </data>
+  <data name="Card_Implemented" xml:space="preserve">
+    <value>IMPLEMENTED IN THIS PHASE</value>
+  </data>
+  <data name="Card_Pending" xml:space="preserve">
+    <value>PENDING</value>
+  </data>
+  <data name="Card_BatteryVoltage" xml:space="preserve">
+    <value>BATTERY VOLTAGE</value>
+  </data>
+  <data name="Card_OBDII" xml:space="preserve">
+    <value>OBD-II MEASUREMENTS</value>
+  </data>
+  <data name="Card_Diagnostics" xml:space="preserve">
+    <value>DIAGNOSTICS · READ-ONLY UDS</value>
+  </data>
+  <data name="Card_LiveData" xml:space="preserve">
+    <value>LIVE DATA</value>
+  </data>
+  <data name="Card_AIMechanic" xml:space="preserve">
+    <value>AI MECHANIC</value>
+  </data>
+  <data name="Card_Reports" xml:space="preserve">
+    <value>REPORTS</value>
+  </data>
+  <data name="Card_Sessions" xml:space="preserve">
+    <value>SESSION HISTORY</value>
+  </data>
+  <data name="Card_FaultCodes" xml:space="preserve">
+    <value>FAULT CODES (0x19 0x02)</value>
+  </data>
+  <data name="Card_Summary" xml:space="preserve">
+    <value>SUMMARY</value>
+  </data>
+  <data name="Card_Evidence" xml:space="preserve">
+    <value>EVIDENCE:</value>
+  </data>
+  <data name="Card_NextChecks" xml:space="preserve">
+    <value>CHECK:</value>
+  </data>
+  <data name="Card_Observations" xml:space="preserve">
+    <value>OBSERVATIONS</value>
+  </data>
+  <data name="Card_AutoScan" xml:space="preserve">
+    <value>AUTO SCAN</value>
+  </data>
+  <data name="Card_ControlUnits" xml:space="preserve">
+    <value>CONTROL UNITS</value>
+  </data>
+  <data name="Card_ECUCoding" xml:space="preserve">
+    <value>ECU CODING</value>
+  </data>
+  <data name="Card_Adaptations" xml:space="preserve">
+    <value>ADAPTATIONS</value>
+  </data>
+  <data name="Card_Search" xml:space="preserve">
+    <value>Search:</value>
+  </data>
+  <data name="Card_Favorites" xml:space="preserve">
+    <value>FAVORITES</value>
+  </data>
+  <data name="Card_ChassisFiles" xml:space="preserve">
+    <value>CHASSIS FILES</value>
+  </data>
+  <data name="Card_Redirects" xml:space="preserve">
+    <value>REDIRECTS</value>
+  </data>
+  <data name="Card_Groups" xml:space="preserve">
+    <value>MEASURING BLOCKS</value>
+  </data>
+  <data name="Card_SensorDefinitions" xml:space="preserve">
+    <value>SENSOR DEFINITIONS</value>
+  </data>
+  <data name="Card_SelectedECU" xml:space="preserve">
+    <value>SELECTED ECU</value>
+  </data>
+  <data name="Card_VIN" xml:space="preserve">
+    <value>VIN</value>
+  </data>
+  <data name="Card_Safety" xml:space="preserve">
+    <value>SAFETY</value>
+  </data>
+  <data name="Card_ReportsInfo" xml:space="preserve">
+    <value>PDF reports implemented in phase 8.</value>
+  </data>
+  <data name="Card_History" xml:space="preserve">
+    <value>History saved automatically when measurements are saved.</value>
+  </data>
+
+  <!-- Settings -->
+  <data name="Settings_Database" xml:space="preserve">
+    <value>Database</value>
+  </data>
+  <data name="Settings_Logs" xml:space="preserve">
+    <value>Logs</value>
+  </data>
+  <data name="Settings_VCDSLabels" xml:space="preserve">
+    <value>VCDS label files</value>
+  </data>
+  <data name="Settings_AIProvider" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="Settings_Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Settings_APIKey" xml:space="preserve">
+    <value>API Key</value>
+  </data>
+  <data name="Settings_AIKeyInfo" xml:space="preserve">
+    <value>No key is stored in the app, database, or source code. Provider and model configured in phase 7.</value>
+  </data>
+  <data name="Settings_Reports" xml:space="preserve">
+    <value>PDF reports implemented in phase 8.</value>
+  </data>
+  <data name="Settings_Safety" xml:space="preserve">
+    <value>The version is strictly read-only. ECU flashing, immobilizer, security access, actuator activation, and undocumented writes are not implemented and will not be added without documented protocol, compatibility check, and explicit consent.</value>
+  </data>
+  <data name="Settings_Version" xml:space="preserve">
+    <value>Version {0} (phase 7)</value>
+  </data>
+
+  <!-- Safety Warning -->
+  <data name="Safety_Notice" xml:space="preserve">
+    <value>Read-only mode. No commands sent to vehicle in this version.</value>
+  </data>
+  <data name="Safety_Warning_Coding" xml:space="preserve">
+    <value>ECU coding can permanently alter vehicle behavior. Only for experienced technicians with access to official workshop literature and backups.</value>
+  </data>
+  <data name="Safety_Warning_Adaptations" xml:space="preserve">
+    <value>Incorrect adaptations may cause vehicle damage or safety risks. Only for qualified personnel with access to official documentation.</value>
+  </data>
+  <data name="Safety_ReadOnly" xml:space="preserve">
+    <value>Read-only only: no ECU flashing, no immobilizer access, no security access, no actuator activation. Fault codes are never cleared automatically.</value>
+  </data>
+
+  <!-- AI Mechanic -->
+  <data name="AI_PhraseOption" xml:space="preserve">
+    <value>Use AI phrasing (sends diagnostic data)</value>
+  </data>
+  <data name="AI_Provider" xml:space="preserve">
+    <value>Local rule engine</value>
+  </data>
+  <data name="AI_Provider_OpenAI" xml:space="preserve">
+    <value>OpenAI-compatible</value>
+  </data>
+  <data name="AI_Provider_Local" xml:space="preserve">
+    <value>Local LLM</value>
+  </data>
+  <data name="AI_Disclaimer" xml:space="preserve">
+    <value>Hypotheses – not confirmed diagnosis. No commands sent to vehicle.</value>
+  </data>
+  <data name="AI_Summary_NoCodes" xml:space="preserve">
+    <value>No fault codes reported.</value>
+  </data>
+  <data name="AI_Summary_Codes" xml:space="preserve">
+    <value>{0} hypothesis(es) ranked by evidence.</value>
+  </data>
+  <data name="AI_Detail" xml:space="preserve">
+    <value>Hypotheses – not confirmed diagnosis. No commands sent to vehicle.</value>
+  </data>
+  <data name="AI_RefinerFailed" xml:space="preserve">
+    <value>AI phrasing could not be used; showing rule-based result.</value>
+  </data>
+
+  <!-- DTC Status -->
+  <data name="DTC_Stored" xml:space="preserve">
+    <value>Stored</value>
+  </data>
+  <data name="DTC_Pending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="DTC_Permanent" xml:space="preserve">
+    <value>Permanent</value>
+  </data>
+  <data name="DTC_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+
+  <!-- AI Hypothesis Strength -->
+  <data name="Strength_Strong" xml:space="preserve">
+    <value>STRONG</value>
+  </data>
+  <data name="Strength_Possible" xml:space="preserve">
+    <value>POSSIBLE</value>
+  </data>
+  <data name="Strength_Weak" xml:space="preserve">
+    <value>WEAK</value>
+  </data>
+
+  <!-- Phase Labels -->
+  <data name="Phase_7" xml:space="preserve">
+    <value>Phase 7 · read-only</value>
+  </data>
+  <data name="Phase_8" xml:space="preserve">
+    <value>Phase 8</value>
+  </data>
+
+  <!-- Validation -->
+  <data name="Error_NoSession" xml:space="preserve">
+    <value>No open session. Connect first.</value>
+  </data>
+  <data name="Error_Failed" xml:space="preserve">
+    <value>Error: {0}</value>
+  </data>
+  <data name="Error_NoData" xml:space="preserve">
+    <value>No data available</value>
+  </data>
+  <data name="Error_SessionNotFound" xml:space="preserve">
+    <value>Session not found.</value>
+  </data>
+
+  <!-- Vehicle Info -->
+  <data name="Vehicle_Manufacturer" xml:space="preserve">
+    <value>Manufacturer</value>
+  </data>
+  <data name="Vehicle_Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Vehicle_Year" xml:space="preserve">
+    <value>Model Year</value>
+  </data>
+  <data name="Vehicle_Engine" xml:space="preserve">
+    <value>Engine</value>
+  </data>
+  <data name="Vehicle_EngineCode" xml:space="preserve">
+    <value>Engine Code</value>
+  </data>
+  <data name="Vehicle_FuelType" xml:space="preserve">
+    <value>Fuel Type</value>
+  </data>
+  <data name="Vehicle_Transmission" xml:space="preserve">
+    <value>Transmission</value>
+  </data>
+  <data name="Vehicle_VIN" xml:space="preserve">
+    <value>VIN</value>
+  </data>
+
+  <!-- Reports -->
+  <data name="Reports_Title" xml:space="preserve">
+    <value>REPORTS</value>
+  </data>
+  <data name="Reports_NoSessions" xml:space="preserve">
+    <value>No sessions yet.</value>
+  </data>
+  <data name="Reports_SessionDate" xml:space="preserve">
+    <value>{0:yyyy-MM-dd HH:mm}</value>
+  </data>
+  <data name="Reports_SessionDuration" xml:space="preserve">
+    <value>{0:g}</value>
+  </data>
+  <data name="Reports_SessionDTCs" xml:space="preserve">
+    <value>DTCs: {0}</value>
+  </data>
+  <data name="Reports_SessionMeasurements" xml:space="preserve">
+    <value>Measurements: {0}</value>
+  </data>
+  <data name="Reports_Pagination" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="Reports_PrevPage" xml:space="preserve">
+    <value>◀ Previous</value>
+  </data>
+  <data name="Reports_NextPage" xml:space="preserve">
+    <value>Next ▶</value>
+  </data>
+  <data name="Reports_Filter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="Reports_Search" xml:space="preserve">
+    <value>Search:</value>
+  </data>
+  <data name="Reports_SessionsLoaded" xml:space="preserve">
+    <value>Sessions loaded</value>
+  </data>
+
+  <!-- Live Data -->
+  <data name="LiveData_Title" xml:space="preserve">
+    <value>LIVE DATA</value>
+  </data>
+  <data name="LiveData_StartPolling" xml:space="preserve">
+    <value>Start Polling</value>
+  </data>
+  <data name="LiveData_StopPolling" xml:space="preserve">
+    <value>Stop Polling</value>
+  </data>
+  <data name="LiveData_ReadNow" xml:space="preserve">
+    <value>Read Now</value>
+  </data>
+  <data name="LiveData_ChartTitle" xml:space="preserve">
+    <value>CHART</value>
+  </data>
+  <data name="LiveData_ChartInfo" xml:space="preserve">
+    <value>History from live readings (max 120 points, ~4 min at 2 s). No fabricated points.</value>
+  </data>
+
+  <!-- Auto Scan -->
+  <data name="AutoScan_Title" xml:space="preserve">
+    <value>AUTO SCAN</value>
+  </data>
+  <data name="AutoScan_ReadAllPIDs" xml:space="preserve">
+    <value>Read All Supported PIDs</value>
+  </data>
+  <data name="AutoScan_ReadVIN" xml:space="preserve">
+    <value>Read VIN</value>
+  </data>
+  <data name="AutoScan_ReadConfirmed" xml:space="preserve">
+    <value>Read Confirmed DTCs</value>
+  </data>
+  <data name="AutoScan_ReadPending" xml:space="preserve">
+    <value>Read Pending DTCs</value>
+  </data>
+  <data name="AutoScan_Save" xml:space="preserve">
+    <value>Save Measurements</value>
+  </data>
+
+  <!-- DTC -->
+  <data name="DTC_Code" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="DTC_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="DTC_ECU" xml:space="preserve">
+    <value>ECU</value>
+  </data>
+  <data name="DTC_Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+
+  <!-- Control Units / VAG Catalog -->
+  <data name="ControlUnits_Title" xml:space="preserve">
+    <value>CONTROL UNITS</value>
+  </data>
+  <data name="ControlUnits_PartNumber" xml:space="preserve">
+    <value>Part Number</value>
+  </data>
+  <data name="ControlUnits_EngineCode" xml:space="preserve">
+    <value>Engine Code</value>
+  </data>
+  <data name="ControlUnits_Chassis" xml:space="preserve">
+    <value>Chassis</value>
+  </data>
+  <data name="ControlUnits_Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="ControlUnits_BrowseChassis" xml:space="preserve">
+    <value>Browse by Chassis</value>
+  </data>
+  <data name="ControlUnits_Favorites" xml:space="preserve">
+    <value>FAVORITES</value>
+  </data>
+  <data name="ControlUnits_AddFavorite" xml:space="preserve">
+    <value>Add Current Part Number</value>
+  </data>
+  <data name="ControlUnits_ChassisFiles" xml:space="preserve">
+    <value>CHASSIS FILES</value>
+  </data>
+  <data name="ControlUnits_Redirects" xml:space="preserve">
+    <value>REDIRECTS</value>
+  </data>
+  <data name="ControlUnits_Resolve" xml:space="preserve">
+    <value>Resolve with Part Number</value>
+  </data>
+  <data name="ControlUnits_Export" xml:space="preserve">
+    <value>Export Measuring Blocks</value>
+  </data>
+  <data name="ControlUnits_Groups" xml:space="preserve">
+    <value>MEASURING BLOCKS</value>
+  </data>
+  <data name="ControlUnits_Fields" xml:space="preserve">
+    <value>MEASURING VALUES</value>
+  </data>
+  <data name="ControlUnits_DisplayName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="ControlUnits_Range" xml:space="preserve">
+    <value>Range</value>
+  </data>
+  <data name="ControlUnits_RedirectTarget" xml:space="preserve">
+    <value>Target ID</value>
+  </data>
+  <data name="ControlUnits_RedirectPartNumber" xml:space="preserve">
+    <value>Part Number</value>
+  </data>
+  <data name="ControlUnits_NoFile" xml:space="preserve">
+    <value>(no file selected)</value>
+  </data>
+  <data name="ControlUnits_Encrypted" xml:space="preserve">
+    <value>Encrypted .clb file — cannot be read without VCDS.</value>
+  </data>
+  <data name="ControlUnits_LoadFavorite" xml:space="preserve">
+    <value>Load</value>
+  </data>
+  <data name="ControlUnits_RemoveFavorite" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="ControlUnits_ResolveSelected" xml:space="preserve">
+    <value>Resolve with Part Number</value>
+  </data>
+  <data name="ControlUnits_ExportMeasurements" xml:space="preserve">
+    <value>Export Measuring Blocks</value>
+  </data>
+
+  <!-- ECU Coding -->
+  <data name="ECUCoding_Title" xml:space="preserve">
+    <value>ECU CODING</value>
+  </data>
+  <data name="ECUCoding_Warning" xml:space="preserve">
+    <value>ECU coding can permanently alter vehicle behavior. Only for experienced technicians with access to official workshop literature and backups.</value>
+  </data>
+  <data name="ECUCoding_Available" xml:space="preserve">
+    <value>AVAILABLE FUNCTIONS</value>
+  </data>
+  <data name="ECUCoding_NotImplemented" xml:space="preserve">
+    <value>No functions available yet.</value>
+  </data>
+  <data name="ECUCoding_ReadCurrent" xml:space="preserve">
+    <value>Read Current Coding</value>
+  </data>
+  <data name="ECUCoding_Write" xml:space="preserve">
+    <value>Write Coding</value>
+  </data>
+
+  <!-- Adaptations -->
+  <data name="Adaptations_Title" xml:space="preserve">
+    <value>ADAPTATIONS</value>
+  </data>
+  <data name="Adaptations_Warning" xml:space="preserve">
+    <value>Incorrect adaptations may cause vehicle damage or safety risks. Only for qualified personnel with access to official documentation.</value>
+  </data>
+  <data name="Adaptations_ECU" xml:space="preserve">
+    <value>ECU</value>
+  </data>
+  <data name="Adaptations_Channels" xml:space="preserve">
+    <value>AVAILABLE CHANNELS</value>
+  </data>
+  <data name="Adaptations_Channel" xml:space="preserve">
+    <value>Channel</value>
+  </data>
+  <data name="Adaptations_Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="Adaptations_CurrentValue" xml:space="preserve">
+    <value>Current Value</value>
+  </data>
+  <data name="Adaptations_Range" xml:space="preserve">
+    <value>Range</value>
+  </data>
+  <data name="Adaptations_Modify" xml:space="preserve">
+    <value>Modify</value>
+  </data>
+  <data name="Adaptations_ReadAll" xml:space="preserve">
+    <value>Read All Channels</value>
+  </data>
+  <data name="Adaptations_Write" xml:space="preserve">
+    <value>Write Channel</value>
+  </data>
+  <data name="Adaptations_NoECU" xml:space="preserve">
+    <value>Select an ECU to see available channels.</value>
+  </data>
+  <data name="Adaptations_NoChannels" xml:space="preserve">
+    <value>No channels available for selected ECU.</value>
+  </data>
+
+  <!-- Hardware -->
+  <data name="Hardware_Title" xml:space="preserve">
+    <value>HARDWARE MANAGER</value>
+  </data>
+  <data name="Hardware_Scan" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Hardware_AutoConnect" xml:space="preserve">
+    <value>Auto Connect</value>
+  </data>
+  <data name="Hardware_Detail" xml:space="preserve">
+    <value>SELECTED UNIT</value>
+  </data>
+  <data name="Hardware_Columns_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Hardware_Columns_Technology" xml:space="preserve">
+    <value>Technology</value>
+  </data>
+  <data name="Hardware_Columns_Vendor" xml:space="preserve">
+    <value>Vendor</value>
+  </data>
+  <data name="Hardware_Columns_Bitness" xml:space="preserve">
+    <value>Bitness</value>
+  </data>
+  <data name="Hardware_Columns_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Hardware_Columns_Session" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="Hardware_Columns_Detail" xml:space="preserve">
+    <value>Details</value>
+  </data>
+
+  <!-- Sensors -->
+  <data name="Sensor_RPM" xml:space="preserve">
+    <value>Engine RPM</value>
+  </data>
+  <data name="Sensor_Coolant" xml:space="preserve">
+    <value>Coolant Temperature</value>
+  </data>
+  <data name="Sensor_IntakeAir" xml:space="preserve">
+    <value>Intake Air Temperature</value>
+  </data>
+  <data name="Sensor_ShortTrim" xml:space="preserve">
+    <value>Short Term Fuel Trim</value>
+  </data>
+  <data name="Sensor_LongTrim" xml:space="preserve">
+    <value>Long Term Fuel Trim</value>
+  </data>
+  <data name="Sensor_MAP" xml:space="preserve">
+    <value>Manifold Pressure</value>
+  </data>
+  <data name="Sensor_MAF" xml:space="preserve">
+    <value>Mass Air Flow</value>
+  </data>
+  <data name="Sensor_Load" xml:space="preserve">
+    <value>Engine Load</value>
+  </data>
+  <data name="Sensor_O2Upstream" xml:space="preserve">
+    <value>Upstream O2 Sensor</value>
+  </data>
+  <data name="Sensor_O2Downstream" xml:space="preserve">
+    <value>Downstream O2 Sensor</value>
+  </data>
+  <data name="Sensor_Battery" xml:space="preserve">
+    <value>Control Module Voltage</value>
+  </data>
+  <data name="Sensor_Speed" xml:space="preserve">
+    <value>Vehicle Speed</value>
+  </data>
+  <data name="Sensor_Throttle" xml:space="preserve">
+    <value>Throttle Position</value>
+  </data>
+  <data name="Sensor_Timing" xml:space="preserve">
+    <value>Ignition Timing</value>
+  </data>
+  <data name="Sensor_O2Voltage" xml:space="preserve">
+    <value>O2 Sensor Voltage</value>
+  </data>
+  <data name="Sensor_Lambda" xml:space="preserve">
+    <value>Lambda</value>
+  </data>
+  <data name="Sensor_Voltage" xml:space="preserve">
+    <value>Control Module Voltage</value>
+  </data>
+  <data name="Sensor_Misfire" xml:space="preserve">
+    <value>Misfire Counters</value>
+  </data>
+  <data name="Sensor_TimingAdvance" xml:space="preserve">
+    <value>Ignition Advance</value>
+  </data>
+  <data name="Sensor_EGR" xml:space="preserve">
+    <value>EGR Error</value>
+  </data>
+  <data name="Sensor_FuelPressure" xml:space="preserve">
+    <value>Fuel Pressure</value>
+  </data>
+  <data name="Sensor_FuelLevel" xml:space="preserve">
+    <value>Fuel Level</value>
+  </data>
+  <data name="Sensor_DistanceMIL" xml:space="preserve">
+    <value>Distance Since MIL</value>
+  </data>
+  <data name="Sensor_OilTemp" xml:space="preserve">
+    <value>Oil Temperature</value>
+  </data>
+  <data name="Sensor_LoadPercent" xml:space="preserve">
+    <value>Engine Load</value>
+  </data>
+  <data name="Sensor_FuelSystem" xml:space="preserve">
+    <value>Fuel System Status</value>
+  </data>
+  <data name="Sensor_OBDRequirements" xml:space="preserve">
+    <value>OBD Requirements</value>
+  </data>
+  <data name="Sensor_AmbientAir" xml:space="preserve">
+    <value>Ambient Air Temperature</value>
+  </data>
+  <data name="Sensor_FuelType" xml:space="preserve">
+    <value>Fuel Type</value>
+  </data>
+
+  <!-- Reports / PDF -->
+  <data name="PDF_Title" xml:space="preserve">
+    <value>Diagnostic Report</value>
+  </data>
+  <data name="PDF_VehicleInfo" xml:space="preserve">
+    <value>Vehicle: {0} {1} ({2})</value>
+  </data>
+  <data name="PDF_Engine" xml:space="preserve">
+    <value>Engine: {0} {1}</value>
+  </data>
+  <data name="PDF_FuelTransmission" xml:space="preserve">
+    <value>Fuel: {0}, Transmission: {1}</value>
+  </data>
+  <data name="PDF_VIN" xml:space="preserve">
+    <value>VIN: {0}</value>
+  </data>
+  <data name="PDF_Notes" xml:space="preserve">
+    <value>Notes: {0}</value>
+  </data>
+  <data name="PDF_Interface" xml:space="preserve">
+    <value>Interface: {0}</value>
+  </data>
+  <data name="PDF_Started" xml:space="preserve">
+    <value>Started: {0:yyyy-MM-dd HH:mm}</value>
+  </data>
+  <data name="PDF_Ended" xml:space="preserve">
+    <value>Ended: {0:yyyy-MM-dd HH:mm}</value>
+  </data>
+  <data name="PDF_Duration" xml:space="preserve">
+    <value>Duration: {0:g}</value>
+  </data>
+  <data name="PDF_DTCs" xml:space="preserve">
+    <value>Fault Codes</value>
+  </data>
+  <data name="PDF_DTC_Code" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="PDF_DTC_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="PDF_DTC_Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="PDF_Measurements" xml:space="preserve">
+    <value>Measurements</value>
+  </data>
+  <data name="PDF_Measure_Sensor" xml:space="preserve">
+    <value>Sensor</value>
+  </data>
+  <data name="PDF_Measure_Value" xml:space="preserve">
+    <value>Value</value>
+  </data>
+  <data name="PDF_Measure_Unit" xml:space="preserve">
+    <value>Unit</value>
+  </data>
+  <data name="PDF_Measure_Time" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="PDF_NoDTCs" xml:space="preserve">
+    <value>No fault codes reported.</value>
+  </data>
+  <data name="PDF_NoMeasurements" xml:space="preserve">
+    <value>No measurements saved.</value>
+  </data>
+  <data name="PDF_AI" xml:space="preserve">
+    <value>AI Analysis</value>
+  </data>
+  <data name="PDF_Generated" xml:space="preserve">
+    <value>Generated by OBD2tool Professional - {0}</value>
+  </data>
+
+  <!-- ECU Coding Features -->
+  <data name="ECUFeature_Lights" xml:space="preserve">
+    <value>Lights</value>
+  </data>
+  <data name="ECUFeature_Doors" xml:space="preserve">
+    <value>Doors</value>
+  </data>
+  <data name="ECUFeature_Instrument" xml:space="preserve">
+    <value>Instrument Cluster</value>
+  </data>
+  <data name="ECUFeature_Engine" xml:space="preserve">
+    <value>Engine</value>
+  </data>
+  <data name="ECUFeature_Comfort" xml:space="preserve">
+    <value>Comfort</value>
+  </data>
+
+  <!-- Adaptation Channels -->
+  <data name="AdaptChannel_IdleRPM" xml:space="preserve">
+    <value>Idle RPM</value>
+  </data>
+  <data name="AdaptChannel_StartEnrichment" xml:space="preserve">
+    <value>Start Enrichment</value>
+  </data>
+  <data name="AdaptChannel_StartStop" xml:space="preserve">
+    <value>Start/Stop Function</value>
+  </data>
+  <data name="AdaptChannel_AC" xml:space="preserve">
+    <value>AC Compressor</value>
+  </data>
+  <data name="AdaptChannel_Driveline" xml:space="preserve">
+    <value>Driveline Selection</value>
+  </data>
+
+  <!-- Status Availability -->
+  <data name="Avail_DriverReady" xml:space="preserve">
+    <value>DriverReady</value>
+  </data>
+  <data name="Avail_DevicePresent" xml:space="preserve">
+    <value>DevicePresent</value>
+  </data>
+  <data name="Avail_Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Avail_IncompatibleBitness" xml:space="preserve">
+    <value>IncompatibleBitness</value>
+  </data>
+  <data name="Avail_DriverMissing" xml:space="preserve">
+    <value>DriverMissing</value>
+  </data>
+  <data name="Avail_NotSupported" xml:space="preserve">
+    <value>NotSupported</value>
+  </data>
+  <data name="Avail_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Avail_Ready" xml:space="preserve">
+    <value>Ready (32-bit bridge)</value>
+  </data>
+</root>

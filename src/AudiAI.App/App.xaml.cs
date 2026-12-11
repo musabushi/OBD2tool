@@ -162,6 +162,9 @@ public partial class App : Application
 
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
 
+        // Localization service
+        services.AddSingleton<LocalizationService>();
+
         // IDbContextFactory for Reports (database integration) - register explicitly BEFORE ReportsViewModel
         var dbOptions = new DbContextOptionsBuilder<AudiAiDbContext>()
             .UseSqlite($"Data Source={AppPaths.DatabasePath}")
@@ -185,7 +188,8 @@ public partial class App : Application
             sp.GetRequiredService<VehicleProfile>(),
             sp.GetRequiredService<AiProviderSettings>()));
         services.AddSingleton<ReportsViewModel>(sp => new ReportsViewModel(
-            sp.GetRequiredService<IDbContextFactory<AudiAiDbContext>>()));
+            sp.GetRequiredService<IDbContextFactory<AudiAiDbContext>>(),
+            sp.GetRequiredService<LocalizationService>()));
         services.AddSingleton<ECUCodingViewModel>();
         services.AddSingleton<AdaptationsViewModel>();
         services.AddSingleton<HistoryViewModel>();

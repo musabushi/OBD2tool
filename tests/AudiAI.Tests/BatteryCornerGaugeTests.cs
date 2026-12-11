@@ -57,7 +57,7 @@ public sealed class BatteryCornerGaugeTests
                 new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-battery-tests")),
                 new AppSettingsService(),
                 new VagCatalogExportService()),
-            new ReportsViewModel(new FakeDbContextFactory()),
+            new ReportsViewModel(new FakeDbContextFactory(), new LocalizationService()),
             new ECUCodingViewModel(),
             new AdaptationsViewModel(),
             sessions);

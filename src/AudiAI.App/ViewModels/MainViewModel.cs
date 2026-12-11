@@ -127,6 +127,15 @@ public sealed partial class MainViewModel : ObservableObject
         IsSidebarCollapsed = !IsSidebarCollapsed;
     }
 
+    [RelayCommand]
+    private void Navigate(NavigationEntry? entry)
+    {
+        if (entry is not null)
+        {
+            SelectedPage = entry;
+        }
+    }
+
     public async Task InitializeAsync()
     {
         await _interfaces.RefreshAsync();

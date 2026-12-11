@@ -1,3 +1,4 @@
+using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
 using AudiAI.Storage;
 using AudiAI.Storage.Entities;
@@ -22,11 +23,13 @@ public sealed class ReportsViewModelTests
             .UseInMemoryDatabase(dbName)
             .Options;
 
+    private static LocalizationService CreateLocalization() => new LocalizationService();
+
     [Fact]
     public async Task LoadSessions_EmptyDb_ReturnsEmptyList()
     {
         var factory = new SimpleDbContextFactory<AudiAiDbContext>(CreateOptions("TestReports_Empty"));
-        var vm = new ReportsViewModel(factory);
+        var vm = new ReportsViewModel(factory, CreateLocalization());
         await vm.LoadSessionsAsync();
         Assert.Empty(vm.Sessions);
     }
@@ -65,7 +68,7 @@ public sealed class ReportsViewModelTests
         }
 
         var factory = new SimpleDbContextFactory<AudiAiDbContext>(CreateOptions("TestReports_WithData"));
-        var vm = new ReportsViewModel(factory);
+        var vm = new ReportsViewModel(factory, CreateLocalization());
         await vm.LoadSessionsAsync();
 
         Assert.Single(vm.Sessions);
@@ -81,7 +84,7 @@ public sealed class ReportsViewModelTests
     public async Task LoadSessions_EmptyDb_ShowsNoSessionsMessage()
     {
         var factory = new SimpleDbContextFactory<AudiAiDbContext>(CreateOptions("TestReports_EmptyMsg"));
-        var vm = new ReportsViewModel(factory);
+        var vm = new ReportsViewModel(factory, CreateLocalization());
         await vm.LoadSessionsAsync();
         Assert.Empty(vm.Sessions);
     }
@@ -125,7 +128,7 @@ public sealed class ReportsViewModelTests
         }
 
         var factory = new SimpleDbContextFactory<AudiAiDbContext>(CreateOptions("TestReports_Filter"));
-        var vm = new ReportsViewModel(factory);
+        var vm = new ReportsViewModel(factory, CreateLocalization());
         await vm.LoadSessionsAsync();
 
         Assert.Equal(2, vm.Sessions.Count);
