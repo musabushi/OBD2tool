@@ -1,0 +1,162 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using AudiAI.AI;
+using AudiAI.Communication.ObdII;
+using AudiAI.Core.Abstractions;
+using AudiAI.Core.Models;
+using AudiAI.Vehicle;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace AudiAI.App.ViewModels;
+
+/// <summary>ViewModel for the AI mechanic page. Captures a fresh snapshot and shows ranked hypotheses.</summary>
+public sealed partial class AiMechanicViewModel : ObservableObject
+{
+    private readonly IDiagnosticSnapshotService _snapshot;
+    private readonly IAiMechanicService _mechanic;
+    private readonly VehicleProfile _vehicle;
+    private readonly AiProviderSettings? _aiSettings;
+    private readonly IReadOnlyList<SensorDefinition> _sensors;
+
+    public AiMechanicViewModel(
+        IDiagnosticSnapshotService snapshot,
+        IAiMechanicService mechanic,
+        VehicleProfile vehicle,
+        AiProviderSettings? aiSettings = null,
+        IReadOnlyList<SensorDefinition>? sensors = null)
+    {
+        _snapshot = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
+        _mechanic = mechanic ?? throw new ArgumentNullException(nameof(mechanic));
+        _vehicle = vehicle ?? throw new ArgumentNullException(nameof(vehicle));
+        _aiSettings = aiSettings;
+        _sensors = sensors ?? ObdSensorCatalogue.Create().Where(s => s.ObdPid is not null).ToList();
+
+        Dtcs = [];
+        Hypotheses = [];
+        Observations = [];
+        StatusText = "Initialiserar…";
+        CanAnalyze = false;
+        UseAiPhrasing = false;
+    }
+
+    public ObservableCollection<DtcRecord> Dtcs { get; }
+
+    public ObservableCollection<AiHypothesis> Hypotheses { get; }
+
+    public ObservableCollection<string> Observations { get; }
+
+    [ObservableProperty]
+    private string _statusText = string.Empty;
+
+    [ObservableProperty]
+    private string _summaryText = string.Empty;
+
+    [ObservableProperty]
+    private string _providerText = string.Empty;
+
+    [ObservableProperty]
+    private bool _canAnalyze;
+
+    [ObservableProperty]
+    private bool _isAnalyzing;
+
+    [ObservableProperty]
+    private bool _useAiPhrasing;
+
+    public bool AiAvailable => _aiSettings?.IsConfigured == true;
+
+    public async Task RefreshStateAsync()
+    {
+        try
+        {
+            await _snapshot.AttachAsync();
+            CanAnalyze = _snapshot.IsOpen;
+            StatusText = CanAnalyze
+                ? "Redo – hämta data för analys."
+                : "Frånkopplad – anslut via Gränssnitt.";
+            SummaryText = string.Empty;
+            ProviderText = string.Empty;
+            Dtcs.Clear();
+            Hypotheses.Clear();
+            Observations.Clear();
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Fel: {ex.Message}";
+            CanAnalyze = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task AnalyzeAsync()
+    {
+        if (!CanAnalyze || IsAnalyzing)
+        {
+            return;
+        }
+
+        IsAnalyzing = true;
+        StatusText = "Analyserar…";
+
+        try
+        {
+            var result = await _snapshot.CaptureAsync(
+                _vehicle,
+                _sensors,
+                TimeSpan.FromSeconds(2));
+
+            if (result.Status != ReadingStatus.Live || result.Snapshot is null)
+            {
+                StatusText = result.Message;
+                return;
+            }
+
+            Dtcs.Clear();
+            foreach (var dtc in result.Snapshot.Dtcs)
+            {
+                Dtcs.Add(dtc);
+            }
+
+            var request = new AiMechanicRequest
+            {
+                Vehicle = result.Snapshot.Vehicle,
+                Dtcs = result.Snapshot.Dtcs,
+                LiveData = result.Snapshot.LiveData,
+                UseAiPhrasing = UseAiPhrasing
+            };
+
+            var mechanicResult = await _mechanic.AnalyzeAsync(request);
+
+            Hypotheses.Clear();
+            if (mechanicResult.Hypotheses is not null)
+            {
+                foreach (var hypothesis in mechanicResult.Hypotheses)
+                {
+                    Hypotheses.Add(hypothesis);
+                }
+            }
+
+            Observations.Clear();
+            if (mechanicResult.Observations is not null)
+            {
+                foreach (var observation in mechanicResult.Observations)
+                {
+                    Observations.Add(observation);
+                }
+            }
+
+            SummaryText = mechanicResult.Summary;
+            ProviderText = mechanicResult.Provider;
+            StatusText = $"Analys klar {DateTime.Now:HH:mm:ss} · {mechanicResult.Provider}";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Fel vid analys: {ex.Message}";
+        }
+        finally
+        {
+            IsAnalyzing = false;
+        }
+    }
+}

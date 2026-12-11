@@ -36,7 +36,10 @@ public sealed class ViewModelTests
             interfaces,
             new VehicleViewModel(registry),
             new DiagnosticsViewModel(new UdsService(new FakeDiagnosticSessionManager())),
-            new AiMechanicViewModel(),
+            new AiMechanicViewModel(
+                new FakeSnapshotService(),
+                new FakeMechanicService(),
+                registry.SelectedProfile),
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),
             new ObdIIViewModel(new LiveDataService(new FakeObdIIClient())),

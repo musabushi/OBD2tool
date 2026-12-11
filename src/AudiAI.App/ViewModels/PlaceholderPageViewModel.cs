@@ -23,17 +23,6 @@ public class PlaceholderPageViewModel : ObservableObject
         + "aktiveras först när föregående fas är verifierad mot fordon eller dokumenterad API.";
 }
 
-public sealed class AiMechanicViewModel : PlaceholderPageViewModel
-{
-    public AiMechanicViewModel()
-        : base(
-            "AI-mekaniker",
-            "AI-analys av felkoder och mätvärden med rangordnade hypoteser och tydlig osäkerhet.",
-            "Fas 7")
-    {
-    }
-}
-
 public sealed class HistoryViewModel : PlaceholderPageViewModel
 {
     public HistoryViewModel()

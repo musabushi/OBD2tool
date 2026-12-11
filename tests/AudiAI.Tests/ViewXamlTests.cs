@@ -33,6 +33,8 @@ public sealed class ViewXamlTests
                 application.Resources["BatteryStateBrush"] = new BatteryStateToBrushConverter();
                 application.Resources["BatteryVoltageStatusBrush"] = new BatteryVoltageStatusToBrushConverter();
                 application.Resources["ReadingStatusBrush"] = new ReadingStatusToBrushConverter();
+                application.Resources["AnalyzeButtonTextConverter"] = new AnalyzeButtonTextConverter();
+                application.Resources["CountToVisibilityConverter"] = new CountToVisibilityConverter();
 
                 foreach (var viewType in new[]
                 {
@@ -45,7 +47,8 @@ public sealed class ViewXamlTests
                     typeof(SettingsView),
                     typeof(VagCatalogView),
                     typeof(DiagnosticsView),
-                    typeof(PlaceholderView)
+                    typeof(PlaceholderView),
+                    typeof(AiMechanicView)
                 })
                 {
                     var view = (FrameworkElement)Activator.CreateInstance(viewType)!;

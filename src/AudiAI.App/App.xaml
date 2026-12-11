@@ -15,6 +15,8 @@
             <conv:BatteryStateToBrushConverter x:Key="BatteryStateBrush" />
             <conv:BatteryVoltageStatusToBrushConverter x:Key="BatteryVoltageStatusBrush" />
             <conv:ReadingStatusToBrushConverter x:Key="ReadingStatusBrush" />
+            <conv:AnalyzeButtonTextConverter x:Key="AnalyzeButtonTextConverter" />
+            <conv:CountToVisibilityConverter x:Key="CountToVisibilityConverter" />
 
             <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
                 <views:DashboardView />
@@ -41,7 +43,7 @@
                 <views:DiagnosticsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:AiMechanicViewModel}">
-                <views:PlaceholderView />
+                <views:AiMechanicView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
                 <views:PlaceholderView />

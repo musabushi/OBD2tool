@@ -139,7 +139,14 @@ public partial class App : Application
         // Read-only UDS (0x22 / 0x19 0x02) over the already open session, with its own gate.
         services.AddSingleton<UdsService>();
 
-        services.AddSingleton<IAiMechanicService, UnavailableAiMechanicService>();
+        // Snapshot service for AI mechanic (read-only, uses LiveDataService gate).
+        services.AddSingleton<IDiagnosticSnapshotService>(sp =>
+            new DiagnosticSnapshotService(sp.GetRequiredService<LiveDataService>()));
+
+        // Rule-based AI mechanic (offline, deterministic).
+        services.AddSingleton<RuleBasedAiMechanic>();
+        services.AddSingleton<IAiMechanicService>(sp => sp.GetRequiredService<RuleBasedAiMechanic>());
+
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
 
         // VehicleProfile som alltid pekar på den valda profilen i registret
@@ -152,7 +159,10 @@ public partial class App : Application
         services.AddSingleton<VehicleViewModel>(sp => new VehicleViewModel(sp.GetRequiredService<VehicleProfileRegistry>()));
         services.AddSingleton<DiagnosticsViewModel>(sp =>
             new DiagnosticsViewModel(sp.GetRequiredService<UdsService>()));
-        services.AddSingleton<AiMechanicViewModel>();
+        services.AddSingleton<AiMechanicViewModel>(sp => new AiMechanicViewModel(
+            sp.GetRequiredService<IDiagnosticSnapshotService>(),
+            sp.GetRequiredService<IAiMechanicService>(),
+            sp.GetRequiredService<VehicleProfile>()));
         services.AddSingleton<HistoryViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton(sp =>

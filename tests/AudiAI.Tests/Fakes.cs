@@ -1,3 +1,4 @@
+using AudiAI.AI;
 using AudiAI.Communication.J2534;
 using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Vas;
@@ -94,4 +95,37 @@ internal sealed class FakeDiagnosticSessionManager : IDiagnosticSessionManager
 
     public Task<int?> TryReadBatteryMillivoltsAsync(string interfaceId, CancellationToken ct = default) =>
         Task.FromResult<int?>(null);
+}
+
+internal sealed class FakeSnapshotService : IDiagnosticSnapshotService
+{
+    public bool IsOpen { get; set; }
+    public int CaptureCalls { get; private set; }
+    public SnapshotResult Result { get; set; } =
+        new(ReadingStatus.Disconnected, null, "Ingen öppen session.");
+
+    public Task AttachAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task<SnapshotResult> CaptureAsync(
+        VehicleProfile vehicle,
+        IReadOnlyList<SensorDefinition> sensors,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        CaptureCalls++;
+        return Task.FromResult(Result);
+    }
+}
+
+internal sealed class FakeMechanicService : IAiMechanicService
+{
+    public AiMechanicRequest? LastRequest { get; private set; }
+    public AiMechanicResult Result { get; set; } = new(true, "Test");
+
+    public Task<AiMechanicResult> AnalyzeAsync(
+        AiMechanicRequest request, CancellationToken cancellationToken = default)
+    {
+        LastRequest = request;
+        return Task.FromResult(Result);
+    }
 }

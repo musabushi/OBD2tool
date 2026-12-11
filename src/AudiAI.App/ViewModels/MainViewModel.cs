@@ -24,6 +24,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DiagnosticsViewModel _diagnostics;
     private readonly VagCatalogViewModel _vag;
     private readonly IDiagnosticSessionManager? _sessions;
+    private readonly AiMechanicViewModel _aiMechanic;
     private readonly DispatcherTimer _batteryTimer;
     private string _previousPageKey = string.Empty;
 
@@ -49,6 +50,7 @@ public sealed partial class MainViewModel : ObservableObject
         _diagnostics = diagnostics;
         _vag = vag;
         _sessions = sessions;
+        _aiMechanic = aiMechanic;
 
         Pages =
         [
@@ -96,7 +98,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private BatteryGaugeState batteryState = BatteryGaugeState.NoSession;
 
-    public string PhaseLabel => "Fas 5–6 · skrivskyddad";
+    public string PhaseLabel => "Fas 7 · skrivskyddad";
 
     public async Task InitializeAsync()
     {
@@ -153,6 +155,12 @@ public sealed partial class MainViewModel : ObservableObject
         {
             // Ansluter bara till en redan öppnad session; skickar ingen trafik själv.
             _ = _diagnostics.RefreshStateAsync();
+        }
+
+        if (value?.Key == "ai")
+        {
+            // Ansluter bara till en redan öppnad session; startar ingen analys själv.
+            _ = _aiMechanic.RefreshStateAsync();
         }
 
         // Ingen bakgrundstrafik på andra sidor: stoppa pollningen när man lämnar Livedata.
