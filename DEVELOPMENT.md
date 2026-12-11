@@ -401,6 +401,25 @@ The native backend (`--bridge` without `--simulate`) is deliberately not impleme
 returns exit code 3 and writes an explanation to stderr rather than pretending to talk to a
 vehicle.
 
+## AI-mekaniker (Phase 7)
+
+Arkitektur: deterministisk `RuleBasedAiMechanic` i `AudiAI.AI` äger hypoteser, styrka och bevis.
+`DiagnosticSnapshotService` i `AudiAI.Communication` läser VIN/DTC/livedata via befintlig
+`LiveDataService` (samma serialiserings-gate). WPF-sidan visar resultat; en valfri
+OpenAI-kompatibel klient (`OpenAiCompatibleAiMechanic`) får bara formulera om regelmotorns
+hypoteser.
+
+Säkerhet:
+- Ingen fordonstjänst: AI producerar text, aldrig kommandon.
+- Ingen automatisk analys: snapshot hämtas först på knapptryck.
+- Inga påhittade värden: okänd DTC → generisk post; saknad livedata → "underlag saknas".
+- VIN i snapshot för visning, men saneras bort från LLM-prompten.
+- API-nyckel läses endast från miljövariabel (`AUDI_AI_API_KEY_ENV`, default `AUDI_AI_OPENROUTER_KEY`), loggas aldrig, sparas aldrig, skickas aldrig i prompten.
+- LLM-kontrakt: returnerar `{summary, hypotheses[{id, reasoning, nextChecks}]}`. `id` måste matcha baseline; okända id:n kastas. Alla DTC-koder i svaret måste finnas i requesten.
+- Kostnad: regelmotorn alltid gratis/offline. LLM-anrop sker endast vid aktivt val (kryssruta + knapp). Lokalt Ollama kostar noll per anrop; moln kostar per token (modellberoende).
+
+Verifiering: alla regler tester mot fakes; LLM-validering testas med fake HTTP-handler.
+
 ## Testing
 
 ```powershell
@@ -461,7 +480,7 @@ retention. Unhandled dispatcher exceptions are logged as Fatal and shown to the 
 | 4 (done) | OBD-II read-only: VIN, ECU id, DTCs, PIDs, live data (UI klar 2026-12-11: Livedata-sida + VIN/DTC på OBD-II-vyn; väntar verifiering mot riktig bil) | Verified on the actual A3 8P |
 | 5 (read-only del klar) | UDS read-only: VIN 0xF190 och DTC 0x19 0x02 på Diagnostik-sidan (UI klar 2026-12-11; ECU-adresser/DIDs är vanliga VAG-värden och väntar on-car-verifiering) | Verified UDS answers on the actual A3 8P; VW PDU API only through a documented, authorised path |
 | 6 (done) | Live-graf på Livedata-sidan med ringbuffert per sensor, max 120 punkter (UI klar 2026-12-11) | Data source verified on the car in Phase 4/5 |
-| 7 | AI mechanic with ranked hypotheses and Swedish explanations | AI cannot emit commands; human approval for tools |
+| 7 (klar) | AI-mekaniker: offline regelbaserad analys (misfire, mager blandning, katalysator, termostat, EVAP, tomgång, generiska koder), valfri AI-formulering (OpenAI-kompatibel endpoint – moln eller lokal Ollama/LM Studio), opt-in per analys, VIN skickas aldrig till extern leverantör | Regelbaserad engine testad mot simulator/fakes, LLM-lagret validerar id-konsistens och DTC-validering; on-car-gate kvarstår |
 | 8 | History, PDF reports, localization | Reports contain only recorded data |
 
 ## Known constraints

@@ -4,13 +4,15 @@ A Windows workshop application for read-only vehicle diagnostics with an AI-assi
 analysis layer. The first supported vehicle is an **Audi A3 8P, model year 2007, 1.6 MPI (BGU),
 manual transmission**.
 
-> **Status: Phase 1 complete; read-only OBD-II, read-only UDS and live charts working (Phases 3–6).**
+> **Status: Phase 7 complete; AI-mekaniker med offline regelbaserad analys och valfri AI-formulering (moln eller lokal).**  
 > The application starts, discovers installed diagnostic interfaces, stores its data and can open a
 > diagnostic session on exactly one discovered interface at a time: J2534 through the 32-bit host,
 > VAS 6154 through a TCP/IP DoIP connection. Over an open J2534 session it can read Mode 01 PIDs,
 > confirmed DTCs and the VIN, show live values in an OBD-II measurement table and on the **Livedata**
 > page with a live chart, and read VIN and DTCs over read-only UDS on the **Diagnostik** page.
-> Nothing is ever written to the vehicle.
+> The **AI-mekaniker** page captures a fresh snapshot and shows ranked hypotheses with evidence and
+> next checks — offline by default, with optional AI rephrasing (OpenAI-compatible endpoint, cloud
+> or local Ollama/LM Studio). Nothing is ever written to the vehicle.
 
 ## What works today
 
@@ -33,9 +35,9 @@ manual transmission**.
 | **Diagnostik** page: ECU picker (engine/gearbox/ABS), VIN and DTC read buttons, DTC list | Working (simulator); VAS 6154 reports "UDS stöds ännu inte" explicitly |
 | SQLite database created by EF Core migration | Working |
 | File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
-| Automated tests | 336 passing |
+| Automated tests | 366 passing (364 + 2 host tests) |
 | VAG-specific diagnostics | VCDS label-läsare i `AudiAI.Vehicle`; sidan **VAG-katalog** i appen (artikelnummer + chassibläddring, skrivskyddat, ingen hårdvara) |
-| AI analysis | **Not implemented** (Phase 7) |
+| AI analysis | **Implemented** (Phase 7) — offline rules (misfire, lean, catalyst, thermostat, EVAP, idle, generic codes), optional AI rephrasing (OpenAI-compatible endpoint, cloud or local), opt-in, VIN never sent |
 | PDF reports, history | **Not implemented** (Phase 8) |
 
 ## Safety
