@@ -72,7 +72,7 @@ public sealed class BridgeClientTests
 
         var result = await chain.Client.SendUdsRequestAsync(channel, [0x22, 0x00, 0xF1]);
 
-        Assert.Equal("7F2201", result.Data);
+        Assert.Equal("7F2231", result.Data);
     }
 
     [Fact]

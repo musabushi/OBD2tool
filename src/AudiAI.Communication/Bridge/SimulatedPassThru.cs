@@ -18,6 +18,11 @@ public sealed class SimulatedPassThru : IPassThruApi
 
     private static readonly HashSet<int> SupportedBaudRates = [250_000, 500_000];
 
+    /// <summary>Simulated ECUs: engine (0x7E0) and gearbox (0x7E1). Nothing else answers.</summary>
+    private static readonly HashSet<int> SimulatedEcuCanIds = [0x7E0, 0x7E1];
+
+    private const string SimulatedUdsVin = "WAUZZZ8P37A123456";
+
     private readonly bool _attached;
     private readonly HashSet<int> _devices = [];
     private readonly Dictionary<int, int> _channels = [];
@@ -125,6 +130,13 @@ public sealed class SimulatedPassThru : IPassThruApi
             return J2534Status.NoError;
         }
 
+        // Only the simulated ECUs answer at all; a request to another address stays pending
+        // so the caller sees a timeout, exactly like a module that is not on the bus.
+        if (!SimulatedEcuCanIds.Contains(pending.CanId))
+        {
+            return J2534Status.NoError;
+        }
+
         // The simulated ECU only answers on its own response id (request + 8). A request
         // addressed to another ECU stays pending, so the caller sees a timeout — exactly
         // like a physical request with no answering module.
@@ -180,9 +192,30 @@ public sealed class SimulatedPassThru : IPassThruApi
             ObdIIMode.ShowConfirmedDTCs => SimulateConfirmedDtcResponse(),
             ObdIIMode.ShowPendingDTCs => SimulatePendingDtcResponse(),
             ObdIIMode.RequestVehicleInformation => SimulateVehicleInfoResponse(pid),
+
+            // Read-only UDS services used by the Diagnostics page.
+            0x22 when request.Length >= 3 =>
+                SimulateUdsReadDataByIdentifier((ushort)((request[1] << 8) | request[2])),
+            0x19 when request.Length >= 3 && request[1] == 0x02 => SimulateUdsDtcByStatusMask(request[2]),
+
+            // UDS write/control/session services are refused by the simulated ECU: a real
+            // ECU would answer serviceNotSupported (0x11) for services it does not expose,
+            // and this tool never sends them anyway.
+            >= 0x10 and <= 0x3E => [0x7F, mode, 0x11],
+
             _ => [0x7F, mode, (byte)J2534Status.NotSupported],
         };
     }
+
+    private static byte[] SimulateUdsReadDataByIdentifier(ushort did) => did switch
+    {
+        0xF190 => [0x62, 0xF1, 0x90, .. EncodeString(SimulatedUdsVin)],
+        _ => [0x7F, 0x22, 0x31], // requestOutOfRange
+    };
+
+    private static byte[] SimulateUdsDtcByStatusMask(byte mask) =>
+        // 59 02 <statusAvailabilityMask> <DTC high> <DTC low> <status> — P0300 stored.
+        [0x59, 0x02, mask, 0x03, 0x00, 0x18];
 
     private static byte[] SimulateMode01Response(byte pid)
     {

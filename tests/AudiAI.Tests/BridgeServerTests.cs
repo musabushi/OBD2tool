@@ -195,6 +195,22 @@ public sealed class BridgeServerTests
     }
 
     [Fact]
+    public void UdsRequest_ReadsVinFromSimulator()
+    {
+        var server = Server();
+        var open = DeviceId(Handle(server, Json(28, "open", new { })));
+        var channel = ChannelId(Handle(server,
+            Json(29, "connect", new { deviceId = open, protocol = "iso15765", baud = 500000 })));
+
+        var response = Handle(server, Json(30, "udsRequest", new { channelId = channel, data = "22F190" }));
+
+        Assert.True(response.Ok);
+        Assert.Equal(
+            "62F190" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes("WAUZZZ8P37A123456")),
+            response.Result!.Value.GetProperty("data").GetString());
+    }
+
+    [Fact]
     public void UdsRequest_IsRoutedWithCanIdAndReturnsEcuPayload()
     {
         var server = Server();
@@ -206,7 +222,7 @@ public sealed class BridgeServerTests
             Json(27, "udsRequest", new { channelId = channel, data = "2200F1", canId = 0x7E1 }));
 
         Assert.True(response.Ok);
-        Assert.Equal("7F2201", response.Result!.Value.GetProperty("data").GetString());
+        Assert.Equal("7F2231", response.Result!.Value.GetProperty("data").GetString());
     }
 
     [Fact]
