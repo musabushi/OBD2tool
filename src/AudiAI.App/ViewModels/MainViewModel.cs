@@ -25,6 +25,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly VagCatalogViewModel _vag;
     private readonly IDiagnosticSessionManager? _sessions;
     private readonly AiMechanicViewModel _aiMechanic;
+    private readonly HistoryViewModel _history;
+    private readonly SettingsViewModel _settings;
     private readonly DispatcherTimer _batteryTimer;
     private string _previousPageKey = string.Empty;
 
@@ -51,19 +53,24 @@ public sealed partial class MainViewModel : ObservableObject
         _vag = vag;
         _sessions = sessions;
         _aiMechanic = aiMechanic;
+        _history = history;
+        _settings = settings;
 
+        // 12-page navigation matching the Professional OEM Dark UI spec
         Pages =
         [
-            new NavigationEntry("dashboard", "Översikt", "◈", dashboard),
-            new NavigationEntry("vehicle", "Fordon", "▤", vehicle),
-            new NavigationEntry("interfaces", "Gränssnitt", "⊙", interfaces),
-            new NavigationEntry("diagnostics", "Diagnostik", "⌁", diagnostics),
-            new NavigationEntry("ai", "AI-mekaniker", "✦", aiMechanic),
-            new NavigationEntry("history", "Historik", "◷", history),
-            new NavigationEntry("settings", "Inställningar", "⚙", settings),
-            new NavigationEntry("obdii", "OBD-II", "🔍", obdII),
-            new NavigationEntry("livedata", "Livedata", "📈", liveData),
-            new NavigationEntry("vag", "VAG-katalog", "▦", vag)
+            new NavigationEntry("dashboard", "Dashboard", "◈", dashboard),
+            new NavigationEntry("vehicle", "Vehicle Overview", "▤", vehicle),
+            new NavigationEntry("hardware", "Hardware Manager", "⊙", interfaces),
+            new NavigationEntry("faultcodes", "Fault Codes", "⌁", diagnostics),
+            new NavigationEntry("aimechanic", "AI Mechanic", "✦", aiMechanic),
+            new NavigationEntry("reports", "Reports", "◷", history),
+            new NavigationEntry("settings", "Settings", "⚙", settings),
+            new NavigationEntry("autoscan", "Auto Scan", "🔍", obdII),
+            new NavigationEntry("livedata", "Live Data", "📈", liveData),
+            new NavigationEntry("controlunits", "Control Units", "▦", vag),
+            new NavigationEntry("ecucoding", "ECU Coding", "⚙", new PlaceholderPageViewModel("ECU Coding", "ECU coding and programming (placeholder).", "Fas 8+")),
+            new NavigationEntry("adaptations", "Adaptations", "⚙", new PlaceholderPageViewModel("Adaptations", "Channel adaptations and basic settings (placeholder).", "Fas 8+"))
         ];
 
         SelectedPage = Pages[0];
@@ -139,28 +146,44 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedPageChanged(NavigationEntry? value)
     {
-        if (value?.Key == "obdii")
+        // Auto Scan (was OBD-II)
+        if (value?.Key == "autoscan")
         {
             // Ansluter bara till en redan öppnad session; startar aldrig en anslutning själv.
             _ = _obdII.RefreshStateAsync();
         }
 
+        // Live Data
         if (value?.Key == "livedata")
         {
             // En gång när sidan visas; pollingen startas manuellt med knappen.
             _ = _liveData.RefreshStateAsync();
         }
 
-        if (value?.Key == "diagnostics")
+        // Fault Codes (was Diagnostics)
+        if (value?.Key == "faultcodes")
         {
             // Ansluter bara till en redan öppnad session; skickar ingen trafik själv.
             _ = _diagnostics.RefreshStateAsync();
         }
 
-        if (value?.Key == "ai")
+        // AI Mechanic
+        if (value?.Key == "aimechanic")
         {
             // Ansluter bara till en redan öppnad session; startar ingen analys själv.
             _ = _aiMechanic.RefreshStateAsync();
+        }
+
+        // Hardware Manager (was Interfaces)
+        if (value?.Key == "hardware")
+        {
+            _ = _interfaces.RefreshAsync();
+        }
+
+        // Control Units (was VAG-katalog)
+        if (value?.Key == "controlunits")
+        {
+            // VAG-katalog initialiseras vid visning om det behövs
         }
 
         // Ingen bakgrundstrafik på andra sidor: stoppa pollningen när man lämnar Livedata.

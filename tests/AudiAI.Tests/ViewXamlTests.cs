@@ -23,18 +23,46 @@ public sealed class ViewXamlTests
             try
             {
                 var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                
+                // Load new theme system
                 application.Resources.MergedDictionaries.Add(new ResourceDictionary
                 {
                     Source = new Uri(
-                        "pack://application:,,,/AudiAI.App;component/Resources/Theme.Dark.xaml",
+                        "pack://application:,,,/AudiAI.App;component/Themes/Colors.xaml",
                         UriKind.Absolute)
                 });
+                application.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri(
+                        "pack://application:,,,/AudiAI.App;component/Themes/Typography.xaml",
+                        UriKind.Absolute)
+                });
+                application.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri(
+                        "pack://application:,,,/AudiAI.App;component/Themes/Buttons.xaml",
+                        UriKind.Absolute)
+                });
+                application.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri(
+                        "pack://application:,,,/AudiAI.App;component/Themes/Cards.xaml",
+                        UriKind.Absolute)
+                });
+                application.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri(
+                        "pack://application:,,,/AudiAI.App;component/Themes/Controls.xaml",
+                        UriKind.Absolute)
+                });
+                
                 application.Resources["AvailabilityBrush"] = new AvailabilityToBrushConverter();
                 application.Resources["BatteryStateBrush"] = new BatteryStateToBrushConverter();
                 application.Resources["BatteryVoltageStatusBrush"] = new BatteryVoltageStatusToBrushConverter();
                 application.Resources["ReadingStatusBrush"] = new ReadingStatusToBrushConverter();
                 application.Resources["AnalyzeButtonTextConverter"] = new AnalyzeButtonTextConverter();
                 application.Resources["CountToVisibilityConverter"] = new CountToVisibilityConverter();
+                application.Resources["BoolToVisibility"] = new BooleanToVisibilityConverter();
 
                 foreach (var viewType in new[]
                 {

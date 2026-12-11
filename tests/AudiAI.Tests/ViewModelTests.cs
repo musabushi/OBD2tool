@@ -66,15 +66,21 @@ public sealed class ViewModelTests
     }
 
     [Fact]
-    public void MainViewModel_ExposesTenPagesAndStartsOnOverview()
+    public void MainViewModel_ExposesTwelvePagesAndStartsOnDashboard()
     {
         var interfaces = new InterfacesViewModel(new FakeDiscoveryService());
         var viewModel = CreateMain(interfaces);
 
-        Assert.Equal(10, viewModel.Pages.Count);
-        Assert.Contains(viewModel.Pages, page => page.Key == "vag");
-        Assert.Contains(viewModel.Pages, page => page.Key == "obdii");
+        Assert.Equal(12, viewModel.Pages.Count);
+        Assert.Contains(viewModel.Pages, page => page.Key == "controlunits");
+        Assert.Contains(viewModel.Pages, page => page.Key == "autoscan");
         Assert.Contains(viewModel.Pages, page => page.Key == "livedata");
+        Assert.Contains(viewModel.Pages, page => page.Key == "hardware");
+        Assert.Contains(viewModel.Pages, page => page.Key == "faultcodes");
+        Assert.Contains(viewModel.Pages, page => page.Key == "aimechanic");
+        Assert.Contains(viewModel.Pages, page => page.Key == "reports");
+        Assert.Contains(viewModel.Pages, page => page.Key == "ecucoding");
+        Assert.Contains(viewModel.Pages, page => page.Key == "adaptations");
         Assert.Equal("dashboard", viewModel.Pages[0].Key);
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
     }
