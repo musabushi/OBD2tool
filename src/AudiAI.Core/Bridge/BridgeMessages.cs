@@ -58,6 +58,11 @@ public sealed record ObdRequestParams(int ChannelId, string Data);
 
 public sealed record ObdRequestResult(string Data);
 
+/// <summary>Read-only UDS request. <c>canId</c> defaults to the engine ECU (0x7E0).</summary>
+public sealed record UdsRequestParams(int ChannelId, string Data, int? CanId = null, int? TimeoutMs = null);
+
+public sealed record UdsRequestResult(string Data);
+
 public sealed record BatteryVoltageParams(int DeviceId);
 
 public sealed record BatteryVoltageResult(int Millivolts, double Volts);

@@ -104,7 +104,7 @@ public sealed class BridgeServer
                 _ => Error(
                     request.Id,
                     BridgeErrorCodes.UnknownMethod,
-                    $"Method '{request.Method}' is not supported. The bridge only opens and closes devices and channels.")
+                    $"Method '{request.Method}' is not supported. The bridge only opens, closes, connects, disconnects and reads (obdRequest, udsRequest, batteryVoltage).")
             };
         }
         catch (PassThruException ex)

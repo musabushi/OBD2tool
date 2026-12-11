@@ -145,6 +145,20 @@ public sealed class BridgeServerTests
     }
 
     [Fact]
+    public void BridgeProtocol_IsVersionThree() => Assert.Equal(3, BridgeProtocol.Version);
+
+    [Fact]
+    public void UdsRequestParams_DefaultCanIdAndTimeoutAreNull()
+    {
+        var parameters = new UdsRequestParams(7, "22F190");
+
+        Assert.Equal(7, parameters.ChannelId);
+        Assert.Equal("22F190", parameters.Data);
+        Assert.Null(parameters.CanId);
+        Assert.Null(parameters.TimeoutMs);
+    }
+
+    [Fact]
     public void UnknownMethod_IsRejected()
     {
         var response = Handle(Server(), Json(14, "write", new { }));

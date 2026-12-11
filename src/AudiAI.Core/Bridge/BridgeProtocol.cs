@@ -7,13 +7,14 @@ namespace AudiAI.Core.Bridge;
 /// </summary>
 public static class BridgeProtocol
 {
-    public const int Version = 2;
+    public const int Version = 3;
 }
 
 /// <summary>
 /// The complete method surface of the bridge. Open/Close/Connect/Disconnect manage device
 /// and channel lifetime. obdRequest transports OBD-II request/response frames on an open
-/// channel. batteryVoltage reads the adapter's own READ_VBATT measurement (read-only).
+/// channel; udsRequest does the same for read-only UDS payloads on a configurable CAN id.
+/// batteryVoltage reads the adapter's own READ_VBATT measurement (read-only).
 /// There is no filter, no mutating write and no programming surface (no Mode 04 clearDTC,
 /// no ECU programming, no actuator activation) in this protocol.
 /// </summary>
@@ -25,6 +26,7 @@ public static class BridgeMethods
     public const string Connect = "connect";
     public const string Disconnect = "disconnect";
     public const string ObdRequest = "obdRequest";
+    public const string UdsRequest = "udsRequest";
     public const string BatteryVoltage = "batteryVoltage";
 }
 
