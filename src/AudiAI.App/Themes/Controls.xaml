@@ -203,6 +203,32 @@
     </Style>
 
     <!-- === Input Styles === -->
+    <!-- ComboBox ToggleButton (must be defined before BaseComboBoxStyle for StaticResource) -->
+    <Style x:Key="ComboBoxToggleButtonStyle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="{TemplateBinding Background}"
+                            Padding="8">
+                        <Path x:Name="Arrow"
+                              Data="M0,0 L6,0 L3,4 Z"
+                              Fill="{StaticResource TextSecondaryBrush}"
+                              VerticalAlignment="Center"
+                              HorizontalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Arrow" Property="Data" Value="M0,4 L6,4 L3,0 Z" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="BaseTextBoxStyle" TargetType="TextBox">
         <Setter Property="FontFamily" Value="{StaticResource DefaultFontFamily}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBase}" />
@@ -302,31 +328,6 @@
                         <Trigger Property="IsFocused" Value="True">
                             <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource PrimaryBrush}" />
                             <Setter TargetName="Root" Property="BorderThickness" Value="2" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <Style x:Key="ComboBoxToggleButtonStyle" TargetType="ToggleButton">
-        <Setter Property="Width" Value="36" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border Background="{TemplateBinding Background}"
-                            Padding="8">
-                        <Path x:Name="Arrow"
-                              Data="M0,0 L6,0 L3,4 Z"
-                              Fill="{StaticResource TextSecondaryBrush}"
-                              VerticalAlignment="Center"
-                              HorizontalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Arrow" Property="Data" Value="M0,4 L6,4 L3,0 Z" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

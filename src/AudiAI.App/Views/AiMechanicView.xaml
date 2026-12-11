@@ -13,15 +13,15 @@
         </Grid.RowDefinitions>
 
         <!-- Statuskort -->
-        <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="18,14">
+        <Border Grid.Row="0" Style="{StaticResource DiagnosticCardStyle}" Padding="18,14">
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="AI-MEKANIKER" Style="{StaticResource CardTitle}" />
-                    <TextBlock Text="{Binding ProviderText}" Style="{StaticResource Caption}"
+                    <TextBlock Text="AI-MEKANIKER" Style="{StaticResource CardTitleStyle}" />
+                    <TextBlock Text="{Binding ProviderText}" Style="{StaticResource CaptionStyle}"
                                Margin="12,0,0,0" VerticalAlignment="Center"
-                               Foreground="{StaticResource AccentBrush}" />
+                               Foreground="{StaticResource AIBrush}" />
                 </StackPanel>
-                <TextBlock Text="{Binding StatusText}" Style="{StaticResource Caption}"
+                <TextBlock Text="{Binding StatusText}" Style="{StaticResource CaptionStyle}"
                            Margin="0,6,0,0" TextWrapping="Wrap" />
 
                 <CheckBox Content="Använd AI-formulering (skickar diagnostikdata)"
@@ -33,12 +33,12 @@
         </Border>
 
         <!-- Knapp och DTC-chips -->
-        <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="18,14" Margin="0,16,0,0">
+        <Border Grid.Row="1" Style="{StaticResource DiagnosticCardStyle}" Padding="18,14" Margin="0,16,0,0">
             <StackPanel>
                 <Button Content="{Binding IsAnalyzing, Converter={StaticResource AnalyzeButtonTextConverter}}"
                         Command="{Binding AnalyzeCommand}"
                         IsEnabled="{Binding CanAnalyze}"
-                        Padding="16,8" HorizontalAlignment="Left" />
+                        Padding="16,8" HorizontalAlignment="Left" Style="{StaticResource PrimaryButtonStyle}" />
 
                 <ItemsControl ItemsSource="{Binding Dtcs}" Margin="0,12,0,0">
                     <ItemsControl.ItemsPanel>
@@ -48,9 +48,9 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="{StaticResource SurfaceAltBrush}"
-                                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                                    CornerRadius="4" Padding="8,2" Margin="0,0,6,0">
+                            <Border Style="{StaticResource DtcChipStyle}"
+                                    Background="{StaticResource WarningAltBrush}"
+                                    BorderBrush="{StaticResource WarningBrush}">
                                 <TextBlock FontSize="12">
                                     <Run Text="{Binding Code}" FontWeight="SemiBold" />
                                     <Run Text="·" />
@@ -64,16 +64,16 @@
         </Border>
 
         <!-- Sammanfattning -->
-        <Border Grid.Row="2" Style="{StaticResource CardBorder}" Padding="18,14" Margin="0,16,0,0">
+        <Border Grid.Row="2" Style="{StaticResource DiagnosticCardStyle}" Padding="18,14" Margin="0,16,0,0">
             <StackPanel>
-                <TextBlock Text="SAMMANFATTNING" Style="{StaticResource CardTitle}" />
-                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource Caption}"
+                <TextBlock Text="SAMMANFATTNING" Style="{StaticResource CardTitleStyle}" />
+                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource CaptionStyle}"
                            Margin="0,6,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
 
         <!-- Hypoteslista -->
-        <Border Grid.Row="3" Style="{StaticResource CardBorder}" Padding="0" Margin="0,16,0,0">
+        <Border Grid.Row="3" Style="{StaticResource DiagnosticCardStyle}" Padding="0" Margin="0,16,0,0">
             <DataGrid ItemsSource="{Binding Hypotheses}"
                       AutoGenerateColumns="False"
                       CanUserAddRows="False"
@@ -87,15 +87,15 @@
                             <DataTemplate>
                                 <StackPanel Margin="6,8,6,4">
                                     <TextBlock>
-                                        <Run Text="{Binding StrengthLabel}" FontWeight="Bold" FontSize="11" />
+                                        <Run Text="{Binding StrengthLabel}" FontWeight="Bold" FontSize="11" Foreground="{StaticResource AIBrush}" />
                                         <Run Text=" " />
                                         <Run Text="{Binding Title}" FontWeight="SemiBold" />
                                     </TextBlock>
                                     <TextBlock Text="{Binding Reasoning}"
-                                               Style="{StaticResource Caption}"
+                                               Style="{StaticResource CaptionStyle}"
                                                Margin="0,4,0,0" TextWrapping="Wrap" />
                                     <TextBlock Text="Bevis:"
-                                               Style="{StaticResource Caption}"
+                                               Style="{StaticResource CaptionStyle}"
                                                Foreground="{StaticResource TextSecondaryBrush}"
                                                Margin="0,8,0,2" />
                                     <ItemsControl ItemsSource="{Binding Evidence}"
@@ -103,12 +103,12 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding StringFormat='• {0}'}"
-                                                           Style="{StaticResource Caption}" />
+                                                           Style="{StaticResource CaptionStyle}" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <TextBlock Text="Kontrollera:"
-                                               Style="{StaticResource Caption}"
+                                               Style="{StaticResource CaptionStyle}"
                                                Foreground="{StaticResource TextSecondaryBrush}"
                                                Margin="0,8,0,2" />
                                     <ItemsControl ItemsSource="{Binding NextChecks}"
@@ -116,7 +116,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding StringFormat='• {0}'}"
-                                                           Style="{StaticResource Caption}" />
+                                                           Style="{StaticResource CaptionStyle}" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -129,24 +129,24 @@
         </Border>
 
         <!-- Observationer -->
-        <Border Grid.Row="4" Style="{StaticResource CardBorder}" Padding="18,14" Margin="0,16,0,0">
+        <Border Grid.Row="4" Style="{StaticResource DiagnosticCardStyle}" Padding="18,14" Margin="0,16,0,0">
             <StackPanel>
-                <TextBlock Text="OBSERVATIONER" Style="{StaticResource CardTitle}"
+                <TextBlock Text="OBSERVATIONER" Style="{StaticResource CardTitleStyle}"
                            Visibility="{Binding Observations.Count, Converter={StaticResource CountToVisibilityConverter}}" />
                 <ItemsControl ItemsSource="{Binding Observations}"
                               Margin="0,6,0,0">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding StringFormat='• {0}'}"
-                                       Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                       Style="{StaticResource CaptionStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
                 <TextBlock Text="Hypoteser – inte fastställd diagnos. Inga kommandon skickas till bilen."
-                           Style="{StaticResource Caption}"
+                           Style="{StaticResource CaptionStyle}"
                            Margin="0,12,0,0"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="{StaticResource TextMutedBrush}"
                            TextWrapping="Wrap" />
             </StackPanel>
         </Border>

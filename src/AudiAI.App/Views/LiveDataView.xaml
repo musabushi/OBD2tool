@@ -4,29 +4,29 @@
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
-            <Border Style="{StaticResource CardBorder}" Padding="18,14">
+            <Border Style="{StaticResource DiagnosticCardStyle}" Padding="18,14">
                 <Grid>
                     <StackPanel>
-                        <TextBlock Text="LIVEDATA" Style="{StaticResource CardTitle}" />
-                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource Caption}"
+                        <TextBlock Text="LIVEDATA" Style="{StaticResource CardTitleStyle}" />
+                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource CaptionStyle}"
                                    Margin="0,6,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button Content="Starta polling"
                                 Command="{Binding StartPollingCommand}"
-                                Padding="10,3" Margin="0,0,8,0" />
+                                Padding="10,3" Margin="0,0,8,0" Style="{StaticResource PrimaryButtonStyle}" />
                         <Button Content="Stoppa polling"
                                 Command="{Binding StopPollingCommand}"
                                 IsEnabled="{Binding IsPolling}"
-                                Padding="10,3" Margin="0,0,8,0" />
+                                Padding="10,3" Margin="0,0,8,0" Style="{StaticResource SecondaryButtonStyle}" />
                         <Button Content="Läs nu"
                                 Command="{Binding ReadNowCommand}"
-                                Padding="10,3" />
+                                Padding="10,3" Style="{StaticResource SecondaryButtonStyle}" />
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <Border Style="{StaticResource CardBorder}" Padding="14" Margin="0,16,0,0">
+            <Border Style="{StaticResource DiagnosticCardStyle}" Padding="14" Margin="0,16,0,0">
                 <ItemsControl ItemsSource="{Binding Tiles}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -36,11 +36,9 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Width="220" Margin="6" Padding="12,10"
-                                    Background="{StaticResource SurfaceAltBrush}"
-                                    BorderBrush="{StaticResource BorderBrush}"
-                                    BorderThickness="1" CornerRadius="6">
+                                    Style="{StaticResource CompactCardStyle}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding DisplayName}" Style="{StaticResource Caption}"
+                                    <TextBlock Text="{Binding DisplayName}" Style="{StaticResource CaptionStyle}"
                                                TextWrapping="Wrap" ToolTip="{Binding Source}" />
                                     <TextBlock Text="{Binding ValueText}" FontSize="24" FontWeight="SemiBold"
                                                Margin="0,6,0,0"
@@ -59,20 +57,21 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Border>
-            <Border Style="{StaticResource CardBorder}" Padding="14" Margin="0,16,0,0">
+
+            <Border Style="{StaticResource DiagnosticCardStyle}" Padding="14" Margin="0,16,0,0">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="GRAF" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                        <TextBlock Text="GRAF" Style="{StaticResource CardTitleStyle}" VerticalAlignment="Center" />
                         <ComboBox ItemsSource="{Binding Tiles}"
                                   DisplayMemberPath="DisplayName"
                                   SelectedItem="{Binding SelectedTile}"
-                                  MinWidth="200" Margin="16,0,0,0" />
+                                  MinWidth="200" Margin="16,0,0,0" Style="{StaticResource BaseComboBoxStyle}" />
                     </StackPanel>
                     <lvc:CartesianChart Series="{Binding ChartSeries}"
                                         XAxes="{Binding ChartXAxes}"
                                         Height="260" Margin="0,10,0,0" />
                     <TextBlock Text="Historik från live-läsningar (max 120 punkter, ca 4 min vid 2 s). Inga påhittade punkter."
-                               Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                               Style="{StaticResource CaptionStyle}" Margin="0,6,0,0" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </StackPanel>

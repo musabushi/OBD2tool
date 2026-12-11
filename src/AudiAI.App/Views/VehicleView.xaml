@@ -8,13 +8,13 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Style="{StaticResource CardBorder}">
+        <Border Grid.Row="0" Style="{StaticResource DiagnosticCardStyle}">
             <StackPanel>
-                <TextBlock Text="FORDONSPROFIL" Style="{StaticResource CardTitle}" />
-                <TextBlock Text="{Binding Title}" Style="{StaticResource CardValue}" />
+                <TextBlock Text="FORDONSPROFIL" Style="{StaticResource CardTitleStyle}" />
+                <TextBlock Text="{Binding Title}" Style="{StaticResource CardValueStyle}" />
                 <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
 
-                <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,14" />
+                <Separator Style="{StaticResource CardDividerStyle}" />
 
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -25,31 +25,31 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="MÄRKE / MODELL" Style="{StaticResource CardTitle}" FontSize="10" />
+                        <TextBlock Text="MÄRKE / MODELL" Style="{StaticResource CardTitleStyle}" FontSize="10" />
                         <TextBlock Text="{Binding Profile.Manufacturer}" Margin="0,4,0,0" />
                         <TextBlock Text="{Binding Profile.Model}" Foreground="{StaticResource TextSecondaryBrush}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1">
-                        <TextBlock Text="MODELLÅR" Style="{StaticResource CardTitle}" FontSize="10" />
+                        <TextBlock Text="MODELLÅR" Style="{StaticResource CardTitleStyle}" FontSize="10" />
                         <TextBlock Text="{Binding Profile.ModelYear}" Margin="0,4,0,0" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="MOTOR" Style="{StaticResource CardTitle}" FontSize="10" />
+                        <TextBlock Text="MOTOR" Style="{StaticResource CardTitleStyle}" FontSize="10" />
                         <TextBlock Text="{Binding Profile.Engine}" Margin="0,4,0,0" />
                         <TextBlock Text="{Binding Profile.EngineCode}" Foreground="{StaticResource TextSecondaryBrush}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="3">
-                        <TextBlock Text="VIN" Style="{StaticResource CardTitle}" FontSize="10" />
+                        <TextBlock Text="VIN" Style="{StaticResource CardTitleStyle}" FontSize="10" />
                         <TextBlock Text="{Binding VinText}" Margin="0,4,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                 </Grid>
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="2" Style="{StaticResource CardBorder}" Padding="0">
+        <Border Grid.Row="2" Style="{StaticResource DiagnosticCardStyle}" Padding="0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -57,8 +57,8 @@
                 </Grid.RowDefinitions>
 
                 <Grid Grid.Row="0" Margin="18,16,18,10">
-                    <TextBlock Text="SENSORDEFINITIONER" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding SensorCountText}" Style="{StaticResource Caption}"
+                    <TextBlock Text="SENSORDEFINITIONER" Style="{StaticResource CardTitleStyle}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding SensorCountText}" Style="{StaticResource CaptionStyle}"
                                HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
 
