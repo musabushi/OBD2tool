@@ -162,6 +162,13 @@ public partial class App : Application
 
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
 
+        // IDbContextFactory for Reports (database integration) - register explicitly BEFORE ReportsViewModel
+        var dbOptions = new DbContextOptionsBuilder<AudiAiDbContext>()
+            .UseSqlite($"Data Source={AppPaths.DatabasePath}")
+            .Options;
+        services.AddSingleton<IDbContextFactory<AudiAiDbContext>>(new SimpleDbContextFactory<AudiAiDbContext>(
+            new DbContextOptionsBuilder<AudiAiDbContext>().UseSqlite($"Data Source={AppPaths.DatabasePath}").Options));
+
         // VehicleProfile som alltid pekar på den valda profilen i registret
         services.AddSingleton<VehicleProfile>(sp => sp.GetRequiredService<VehicleProfileRegistry>().SelectedProfile);
 
@@ -177,7 +184,8 @@ public partial class App : Application
             sp.GetRequiredService<IAiMechanicService>(),
             sp.GetRequiredService<VehicleProfile>(),
             sp.GetRequiredService<AiProviderSettings>()));
-        services.AddSingleton<ReportsViewModel>();
+        services.AddSingleton<ReportsViewModel>(sp => new ReportsViewModel(
+            sp.GetRequiredService<IDbContextFactory<AudiAiDbContext>>()));
         services.AddSingleton<ECUCodingViewModel>();
         services.AddSingleton<AdaptationsViewModel>();
         services.AddSingleton<HistoryViewModel>();

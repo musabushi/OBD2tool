@@ -1,6 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
+using AudiAI.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.EntityFrameworkCore;
 using Serilog;
 
 namespace AudiAI.App.ViewModels;
@@ -8,37 +12,89 @@ namespace AudiAI.App.ViewModels;
 /// <summary>View model for the Reports page - session history and PDF reports.</summary>
 public sealed partial class ReportsViewModel : ObservableObject
 {
-    public ReportsViewModel()
+    private readonly IDbContextFactory<AudiAiDbContext> _dbFactory;
+    private int _currentPage = 1;
+    private const int PageSize = 20;
+
+    public ReportsViewModel(IDbContextFactory<AudiAiDbContext> dbFactory)
     {
+        _dbFactory = dbFactory;
         Sessions = [];
-        // Placeholder data for now - database integration will be added in Phase 8
-        Sessions.Add(new SessionSummary
-        {
-            Id = Guid.NewGuid(),
-            Timestamp = DateTimeOffset.Now.AddDays(-1),
-            VehicleInfo = "Audi A3 8P 2007 1.6 MPI BGU",
-            InterfaceName = "j2534:MongoosePro JLR",
-            Duration = TimeSpan.FromMinutes(45),
-            DtcCount = 2,
-            MeasurementCount = 150,
-            OpenCommand = new RelayCommand<SessionSummary>(OpenSession),
-        });
-        Sessions.Add(new SessionSummary
-        {
-            Id = Guid.NewGuid(),
-            Timestamp = DateTimeOffset.Now.AddDays(-3),
-            VehicleInfo = "Audi A3 8P 2007 1.6 MPI BGU",
-            InterfaceName = "j2534:MongoosePro JLR",
-            Duration = TimeSpan.FromMinutes(30),
-            DtcCount = 0,
-            MeasurementCount = 120,
-            OpenCommand = new RelayCommand<SessionSummary>(OpenSession),
-        });
+        _ = LoadSessionsAsync();
     }
 
     public ObservableCollection<SessionSummary> Sessions { get; }
 
     public string ReportText => "PDF-rapporter implementeras i fas 8.";
+
+    public int CurrentPage
+    {
+        get => _currentPage;
+        set => SetProperty(ref _currentPage, value);
+    }
+
+    public int TotalPages { get; private set; }
+
+    public string SearchText { get; set; } = string.Empty;
+
+    public async Task LoadSessionsAsync()
+    {
+        try
+        {
+            await using var db = _dbFactory.CreateDbContext();
+            
+            var query = db.Sessions
+                .Include(s => s.Dtcs)
+                .Include(s => s.Measurements)
+                .AsQueryable();
+
+            // Apply search filter
+            if (!string.IsNullOrWhiteSpace(SearchText))
+            {
+                var searchLower = SearchText.ToLowerInvariant();
+                query = query.Where(s => s.InterfaceId.ToLower().Contains(searchLower) 
+                    || s.Dtcs.Any(d => d.Code.ToLower().Contains(searchLower)));
+            }
+
+            var totalCount = await query.CountAsync();
+            TotalPages = (int)Math.Ceiling(totalCount / (double)PageSize);
+
+            var sessions = await query
+                .OrderByDescending(s => s.StartedUtc)
+                .Skip((CurrentPage - 1) * PageSize)
+                .Take(PageSize)
+                .ToListAsync();
+
+            // Load vehicles for these sessions
+            var vehicleIds = sessions.Select(s => s.VehicleId).Distinct().ToList();
+            var vehicles = await db.Vehicles
+                .Where(v => vehicleIds.Contains(v.Id))
+                .ToDictionaryAsync(v => v.Id);
+
+            Sessions.Clear();
+            foreach (var session in sessions)
+            {
+                vehicles.TryGetValue(session.VehicleId, out var vehicle);
+                Sessions.Add(new SessionSummary
+                {
+                    Id = session.Id,
+                    Timestamp = session.StartedUtc,
+                    VehicleInfo = vehicle != null
+                        ? $"{vehicle.Manufacturer} {vehicle.Model} ({vehicle.ModelYear}) {vehicle.EngineCode}"
+                        : "Okänt fordon",
+                    InterfaceName = session.InterfaceId,
+                    Duration = session.EndedUtc.HasValue ? session.EndedUtc.Value - session.StartedUtc : null,
+                    DtcCount = session.Dtcs.Count,
+                    MeasurementCount = session.Measurements.Count,
+                    OpenCommand = new RelayCommand<SessionSummary>(OpenSession),
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to load sessions");
+        }
+    }
 
     private void OpenSession(SessionSummary? summary)
     {
@@ -50,9 +106,33 @@ public sealed partial class ReportsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void RefreshAsync()
+    private async Task RefreshAsync() => await LoadSessionsAsync();
+
+    [RelayCommand]
+    private async Task NextPageAsync()
     {
-        // Placeholder - database integration will be added in Phase 8
+        if (CurrentPage < TotalPages)
+        {
+            CurrentPage++;
+            await LoadSessionsAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task PreviousPageAsync()
+    {
+        if (CurrentPage > 1)
+        {
+            CurrentPage--;
+            await LoadSessionsAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task ApplyFilterAsync()
+    {
+        CurrentPage = 1;
+        await LoadSessionsAsync();
     }
 }
 

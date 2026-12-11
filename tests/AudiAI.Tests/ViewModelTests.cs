@@ -49,7 +49,7 @@ public sealed class ViewModelTests
                 new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-viewmodel-tests")),
                 new AppSettingsService(),
                 new VagCatalogExportService()),
-            new ReportsViewModel(),
+            new ReportsViewModel(new FakeDbContextFactory()),
             new ECUCodingViewModel(),
             new AdaptationsViewModel());
     }
