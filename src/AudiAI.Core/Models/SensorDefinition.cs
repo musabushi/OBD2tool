@@ -1,3 +1,5 @@
+using AudiAI.Core.ObdII;
+
 namespace AudiAI.Core.Models;
 
 /// <summary>
@@ -30,8 +32,11 @@ public sealed record SensorDefinition
     /// <summary>Standard OBD-II mode 01 PID, or <c>null</c> when the value is not a mode 01 PID.</summary>
     public int? ObdPid { get; init; }
 
-    /// <summary>Decoding: value = raw * Scale + Offset. Applied in a later phase.</summary>
+    /// <summary>Decoding: value = raw * Scale + Offset for <see cref="ObdPidDecode.Linear"/>.</summary>
     public double Scale { get; init; } = 1d;
+
+    /// <summary>How the PID's data bytes are decoded. Linear PIDs use Scale/Offset; special PIDs ignore them.</summary>
+    public ObdPidDecode Decode { get; init; } = ObdPidDecode.Linear;
 
     public double Offset { get; init; }
 

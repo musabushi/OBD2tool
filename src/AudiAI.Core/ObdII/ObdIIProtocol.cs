@@ -49,6 +49,41 @@ public static class ObdIIProtocol
         return raw * scale + offset;
     }
 
+    /// <summary>
+    /// Decodes a sensor's data bytes according to its <see cref="SensorDefinition.Decode"/> kind.
+    /// Linear PIDs use raw * Scale + Offset; the special kinds have a fixed format.
+    /// </summary>
+    /// <exception cref="ObdIIProtocolException">The sensor has no PID or the data is too short for its decode kind.</exception>
+    public static double DecodeSensorValue(AudiAI.Core.Models.SensorDefinition sensor, byte[] data)
+    {
+        if (sensor is null)
+        {
+            throw new ObdIIProtocolException("No sensor to decode.");
+        }
+
+        if (sensor.ObdPid is null)
+        {
+            throw new ObdIIProtocolException($"Sensor '{sensor.Key}' has no OBD-II PID.");
+        }
+
+        if (data is null || data.Length == 0)
+        {
+            throw new ObdIIProtocolException($"No data bytes to decode for PID 0x{sensor.ObdPid.Value:X2}.");
+        }
+
+        return sensor.Decode switch
+        {
+            ObdPidDecode.O2SensorVoltage => data.Length < 2
+                ? throw new ObdIIProtocolException(
+                    $"O2 sensor PID 0x{sensor.ObdPid.Value:X2} requires two data bytes (ER, voltage).")
+                // Byte A is the equivalence ratio; byte B is the voltage: V = B * 0.005.
+                : data[1] * 0.005d,
+            ObdPidDecode.LookupByte => data[0],
+            ObdPidDecode.FuelPressureRel => data[0] * 3.0d,
+            _ => DecodePidValue(data, sensor.Scale, sensor.Offset)
+        };
+    }
+
     /// <summary>Decodes a DTC from two bytes (ISO 15031-5 encoding).</summary>
     /// <remarks>
     /// Byte 0: bits 7-6 = type (00=P, 01=C, 10=B, 11=U), bits 5-4 = digit 1, bits 3-0 = digit 2.
