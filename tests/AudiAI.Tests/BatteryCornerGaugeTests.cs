@@ -1,6 +1,7 @@
 using System.IO;
 using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
+using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
@@ -46,6 +47,7 @@ public sealed class BatteryCornerGaugeTests
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),
             new ObdIIViewModel(new FakeObdIIClient()),
+            new LiveDataViewModel(new LiveDataService(new FakeObdIIClient())),
             new VagCatalogViewModel(
                 registry.SelectedProfile,
                 new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-battery-tests")),

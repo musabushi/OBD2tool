@@ -441,7 +441,7 @@ retention. Unhandled dispatcher exceptions are logged as Fatal and shown to the 
 | 1 (done) | Solution, dashboard, vehicle profile, discovery | Release build 0 warnings, all tests green, app launches |
 | 2 | Interface status details, persisted interface history | Discovery still cannot claim `Connected` |
 | 3 | 32-bit bridge protocol (done), native J2534 backend, UI connect button, timeouts | Works against the simulator, then against an attached adapter with ignition on and engine off |
-| 4 | OBD-II read-only: VIN, ECU id, DTCs, PIDs, live data | Verified on the actual A3 8P |
+| 4 | OBD-II read-only: VIN, ECU id, DTCs, PIDs, live data (UI klar 2026-12-11: Livedata-sida + VIN/DTC på OBD-II-vyn; väntar verifiering mot riktig bil) | Verified on the actual A3 8P |
 | 5 | VAG-specific functions after protocol verification | Documented, authorised API only |
 | 6 | Live charts | Data source verified in Phase 4 |
 | 7 | AI mechanic with ranked hypotheses and Swedish explanations | AI cannot emit commands; human approval for tools |

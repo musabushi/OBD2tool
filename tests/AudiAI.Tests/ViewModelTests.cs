@@ -1,6 +1,8 @@
 using System.IO;
+using System.Linq;
 using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
+using AudiAI.Communication.ObdII;
 using AudiAI.Core.Models;
 using AudiAI.Tests.ObdII;
 using AudiAI.Vehicle;
@@ -37,6 +39,7 @@ public sealed class ViewModelTests
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),
             new ObdIIViewModel(new FakeObdIIClient()),
+            new LiveDataViewModel(new LiveDataService(new FakeObdIIClient())),
             new VagCatalogViewModel(
                 registry.SelectedProfile,
                 new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-viewmodel-tests")),
@@ -59,16 +62,33 @@ public sealed class ViewModelTests
     }
 
     [Fact]
-    public void MainViewModel_ExposesNinePagesAndStartsOnOverview()
+    public void MainViewModel_ExposesTenPagesAndStartsOnOverview()
     {
         var interfaces = new InterfacesViewModel(new FakeDiscoveryService());
         var viewModel = CreateMain(interfaces);
 
-        Assert.Equal(9, viewModel.Pages.Count);
+        Assert.Equal(10, viewModel.Pages.Count);
         Assert.Contains(viewModel.Pages, page => page.Key == "vag");
         Assert.Contains(viewModel.Pages, page => page.Key == "obdii");
+        Assert.Contains(viewModel.Pages, page => page.Key == "livedata");
         Assert.Equal("dashboard", viewModel.Pages[0].Key);
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
+    }
+
+    [Fact]
+    public async Task MainViewModel_NavigatingAwayFromLivedata_StopsPolling()
+    {
+        var interfaces = new InterfacesViewModel(new FakeDiscoveryService());
+        var viewModel = CreateMain(interfaces);
+        var liveData = viewModel.Pages.First(p => p.Key == "livedata").ViewModel as LiveDataViewModel;
+        Assert.NotNull(liveData);
+        await liveData!.StartPollingCommand.ExecuteAsync(null);
+        Assert.True(liveData.IsPolling);
+
+        viewModel.SelectedPage = viewModel.Pages.First(p => p.Key == "livedata");
+        viewModel.SelectedPage = viewModel.Pages.First(p => p.Key == "dashboard");
+
+        Assert.False(liveData.IsPolling);
     }
 
     [Fact]

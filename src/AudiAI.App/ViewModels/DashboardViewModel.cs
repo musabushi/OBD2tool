@@ -64,22 +64,26 @@ public sealed partial class DashboardViewModel : ObservableObject
         "Skrivskyddat läge. Inga kommandon skickas till fordonet i denna version.";
 
     public string PhaseNotice =>
-        "Fas 1: fordonprofil, gränssnittsdetektering och skrivskyddad instrumentpanel.";
+        "Fas 4: OBD-II read-only – VIN, felkoder och livedata via J2534/VAS.";
 
     public IReadOnlyList<string> Implemented { get; } =
     [
         "Fordonprofil för Audi A3 8P 2007, 1.6 MPI BGU",
         "J2534-detektering i både 64- och 32-bitars registervy",
         "VAS 6154-detektering via USB/PnP",
+        "J2534-kommunikation via 32-bitarsbron (ISO-TP över CAN)",
+        "OBD-II read-only: VIN, felkoder (Mode 03/07) och livedata (Mode 01)",
+        "Livedata-sida: live-polling av sensorer var 2:a sekund",
+        "Batterispänningsövervakning (PID 0x42 + READ_VBATT)",
         "SQLite-databas med migrering",
         "Loggning till fil under %LOCALAPPDATA%"
     ];
 
     public IReadOnlyList<string> Pending { get; } =
     [
-        "Fas 3: J2534-kommunikation via 32-bitarsbron",
-        "Fas 4: OBD-II-läsning av VIN, felkoder och livedata",
+        "Verifiering mot riktig A3 8P (kabel i, tändning på)",
         "Fas 5: VAG-specifik diagnostik efter verifierad kompatibilitet",
+        "Fas 6: live-grafer",
         "Fas 7: AI-mekaniker med evidensbaserad orsaksrangordning",
         "Fas 8: historik och PDF-rapporter"
     ];

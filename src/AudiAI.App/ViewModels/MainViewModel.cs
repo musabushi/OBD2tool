@@ -20,9 +20,11 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly InterfacesViewModel _interfaces;
     private readonly VehicleProfileRegistry _vehicleProfileRegistry;
     private readonly ObdIIViewModel _obdII;
+    private readonly LiveDataViewModel _liveData;
     private readonly VagCatalogViewModel _vag;
     private readonly IDiagnosticSessionManager? _sessions;
     private readonly DispatcherTimer _batteryTimer;
+    private string _previousPageKey = string.Empty;
 
     public MainViewModel(
         VehicleProfileRegistry vehicleProfileRegistry,
@@ -34,6 +36,7 @@ public sealed partial class MainViewModel : ObservableObject
         HistoryViewModel history,
         SettingsViewModel settings,
         ObdIIViewModel obdII,
+        LiveDataViewModel liveData,
         VagCatalogViewModel vag,
         IDiagnosticSessionManager? sessions = null)
     {
@@ -41,6 +44,7 @@ public sealed partial class MainViewModel : ObservableObject
         _dashboard = dashboard;
         _interfaces = interfaces;
         _obdII = obdII;
+        _liveData = liveData;
         _vag = vag;
         _sessions = sessions;
 
@@ -54,6 +58,7 @@ public sealed partial class MainViewModel : ObservableObject
             new NavigationEntry("history", "Historik", "◷", history),
             new NavigationEntry("settings", "Inställningar", "⚙", settings),
             new NavigationEntry("obdii", "OBD-II", "🔍", obdII),
+            new NavigationEntry("livedata", "Livedata", "📈", liveData),
             new NavigationEntry("vag", "VAG-katalog", "▦", vag)
         ];
 
@@ -89,7 +94,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private BatteryGaugeState batteryState = BatteryGaugeState.NoSession;
 
-    public string PhaseLabel => "Fas 1 · skrivskyddad";
+    public string PhaseLabel => "Fas 4 · skrivskyddad";
 
     public async Task InitializeAsync()
     {
@@ -135,6 +140,20 @@ public sealed partial class MainViewModel : ObservableObject
             // Ansluter bara till en redan öppnad session; startar aldrig en anslutning själv.
             _ = _obdII.RefreshStateAsync();
         }
+
+        if (value?.Key == "livedata")
+        {
+            // En gång när sidan visas; pollingen startas manuellt med knappen.
+            _ = _liveData.RefreshStateAsync();
+        }
+
+        // Ingen bakgrundstrafik på andra sidor: stoppa pollningen när man lämnar Livedata.
+        if (_previousPageKey == "livedata" && value?.Key != "livedata" && _liveData.IsPolling)
+        {
+            _liveData.StopPolling();
+        }
+
+        _previousPageKey = value?.Key ?? string.Empty;
     }
 
     private void UpdateSummaries()
