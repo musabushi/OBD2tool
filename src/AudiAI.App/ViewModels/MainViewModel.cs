@@ -96,7 +96,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private BatteryGaugeState batteryState = BatteryGaugeState.NoSession;
 
-    public string PhaseLabel => "Fas 4 · skrivskyddad";
+    public string PhaseLabel => "Fas 5–6 · skrivskyddad";
 
     public async Task InitializeAsync()
     {

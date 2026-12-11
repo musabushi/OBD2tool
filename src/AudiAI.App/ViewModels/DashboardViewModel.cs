@@ -64,7 +64,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         "Skrivskyddat läge. Inga kommandon skickas till fordonet i denna version.";
 
     public string PhaseNotice =>
-        "Fas 4: OBD-II read-only – VIN, felkoder och livedata via J2534/VAS.";
+        "Fas 5–6: read-only UDS (VIN, felkoder) och live-graf via J2534.";
 
     public IReadOnlyList<string> Implemented { get; } =
     [
@@ -74,6 +74,8 @@ public sealed partial class DashboardViewModel : ObservableObject
         "J2534-kommunikation via 32-bitarsbron (ISO-TP över CAN)",
         "OBD-II read-only: VIN, felkoder (Mode 03/07) och livedata (Mode 01)",
         "Livedata-sida: live-polling av sensorer var 2:a sekund",
+        "Live-graf på Livedata-sidan (ringbuffert per sensor, max 120 punkter)",
+        "UDS read-only (VIN 0xF190, DTC 0x19 0x02) via J2534",
         "Batterispänningsövervakning (PID 0x42 + READ_VBATT)",
         "SQLite-databas med migrering",
         "Loggning till fil under %LOCALAPPDATA%"
@@ -81,9 +83,8 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     public IReadOnlyList<string> Pending { get; } =
     [
-        "Verifiering mot riktig A3 8P (kabel i, tändning på)",
-        "Fas 5: VAG-specifik diagnostik efter verifierad kompatibilitet",
-        "Fas 6: live-grafer",
+        "Verifiering mot riktig A3 8P (kabel i, tändning på) – även UDS-adresser och DIDs",
+        "Fas 5b: VAG-specifik diagnostik (VW PDU API) efter verifierad kompatibilitet",
         "Fas 7: AI-mekaniker med evidensbaserad orsaksrangordning",
         "Fas 8: historik och PDF-rapporter"
     ];

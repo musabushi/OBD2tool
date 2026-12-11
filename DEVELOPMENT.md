@@ -332,21 +332,22 @@ Volkswagens egna PDU API finns installerat (`C:\Program Files\VW_PDUAPI_OE`, `C:
 
 `Vas6154Detector` matchar nu också på hårdvaru-id `VID_103A&PID_6154` utöver visningsnamnet, så kabeln rapporteras som `DevicePresent` även om den visas som en generisk "USB-enhet". Kommunikation är inte påstådd — bara att enheten finns.
 
-## Bridge protocol (Phase 3, step 2)
-The 64-bit application and the 32-bit bridge talk over the child process's stdin/stdout:
+## Bridge protocol (Phase 3, step 2; v3 for Phase 5)
+The 64-bit application and the 32-bit J2534 host talk over the child process's stdin/stdout:
 
 - one JSON object per line, UTF-8, no BOM;
 - one response line per request line, in order, echoing the request `id`;
 - stdout carries only protocol lines; diagnostics go to stderr;
-- `v` is the protocol version. Version 1 is the only version this build speaks, and both sides
-  reject anything else instead of guessing.
+- `v` is the protocol version. Version 3 is the current version. It is additive: `ping`, `open`,
+  `close`, `connect`, `disconnect`, `obdRequest` and `batteryVoltage` keep their v2 shapes, and
+  `udsRequest` is new. Both sides reject any other version instead of guessing.
 
 Request and response shapes:
 
 ```json
-{"v":1,"id":2,"method":"open","params":{}}
-{"v":1,"id":2,"ok":true,"result":{"deviceId":1}}
-{"v":1,"id":3,"ok":false,"error":{"code":"PassThruError","message":"ERR_DEVICE_NOT_CONNECTED","j2534Status":8}}
+{"v":3,"id":2,"method":"open","params":{}}
+{"v":3,"id":2,"ok":true,"result":{"deviceId":1}}
+{"v":3,"id":3,"ok":false,"error":{"code":"PassThruError","message":"ERR_DEVICE_NOT_CONNECTED","j2534Status":8}}
 ```
 
 | Method | Params | Result | Purpose |
@@ -356,10 +357,17 @@ Request and response shapes:
 | `close` | `deviceId` | `closed` | `PassThruClose` |
 | `connect` | `deviceId`, `protocol`, `baud` | `channelId` | `PassThruConnect` |
 | `disconnect` | `deviceId`, `channelId` | `disconnected` | `PassThruDisconnect` |
+| `obdRequest` | `channelId`, `data` (hex) | `data` (hex) | Mode 01–09 read request |
+| `udsRequest` | `channelId`, `data` (hex), optional `canId` (default 0x7E0), optional `timeoutMs` (default 1000) | `data` (hex) | Read-only UDS on `canId`; the response is read from `canId + 8` |
+| `batteryVoltage` | `deviceId` | `millivolts` | Read-only `READ_VBATT` |
 
 Safety properties enforced by code and tests:
 
-- there is no method that writes a message, starts a filter, issues an IOCTL or clears codes;
+- there is no method that clears codes, writes data, starts an actuator, opens a security session
+  or performs routine control;
+- `udsRequest` only transports the payload the caller supplies. The app encodes exactly two read
+  services (`0x22 ReadDataByIdentifier` and `0x19 0x02 ReadDtcByStatusMask`) and refuses
+  `0x10`/`0x14`/`0x27`/`0x2E`/`0x31` locally, before anything is sent;
 - any unknown method (including names that look like vehicle writes) is rejected with
   `UnknownMethod`;
 - malformed JSON produces `InvalidRequest` and the loop keeps running;
@@ -373,7 +381,11 @@ ends the loop, and a wedged process is killed on dispose.
 `SimulatedPassThru` is the in-memory backend used by the tests and by
 `AudiAI.Bridge32 --bridge --simulate`. It follows the same state machine: an open device is
 required before `connect`, the protocol must be `iso15765` or `iso9141`, the baud rate must be
-250 000 or 500 000, and every failure uses the documented status code.
+250 000 or 500 000, and every failure uses the documented status code. It answers OBD-II reads
+and, for the simulated ECUs `0x7E0` (engine) and `0x7E1` (gearbox), read-only UDS:
+`22 F1 90` returns a VIN, `19 02 xx` returns one stored DTC, an unknown DID is
+`7F 22 31` and any write/session service is `7F <svc> 11`. An address outside those two stays
+silent, so "no answer" is never invented.
 
 ```powershell
 dotnet publish src\AudiAI.Bridge32 -c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts\bridge32
@@ -395,7 +407,7 @@ vehicle.
 dotnet test tests\AudiAI.Tests\AudiAI.Tests.csproj -c Release
 ```
 
-60 tests, no hardware required. They cover:
+The full suite, no hardware required. They cover:
 
 - J2534 classification for missing drivers, wrong bitness, unknown architecture and ordering;
 - PE header reading, including managed assemblies and non-PE files;
@@ -404,6 +416,11 @@ dotnet test tests\AudiAI.Tests\AudiAI.Tests.csproj -c Release
 - vehicle profile validity, absence of invented support and VIN, PID honesty, decoding maths;
 - SQLite migrations and persistence of a session with DTC and measurement;
 - view model behaviour, including "never report Connected";
+- read-only UDS: ISO-TP addressing per ECU, bridge `udsRequest`, VIN/DTC parsing, negative
+  responses (NRC), timeout, the rule that write services never leave the app, one-request-at-a-time
+  serialisation, and the explicit "UDS över VAS 6154 stöds ännu inte" answer;
+- live charts: history only from live readings, ring buffer capped at 120 points, chart rebuilt
+  when the selected sensor changes;
 - placeholder services refusing to fabricate output;
 - the bridge protocol: ping/open/connect/disconnect, wrong version, malformed JSON, missing
   parameters, unknown methods, J2534 error mapping and the rule that no write method exists;
@@ -441,9 +458,9 @@ retention. Unhandled dispatcher exceptions are logged as Fatal and shown to the 
 | 1 (done) | Solution, dashboard, vehicle profile, discovery | Release build 0 warnings, all tests green, app launches |
 | 2 | Interface status details, persisted interface history | Discovery still cannot claim `Connected` |
 | 3 | 32-bit bridge protocol (done), native J2534 backend, UI connect button, timeouts | Works against the simulator, then against an attached adapter with ignition on and engine off |
-| 4 | OBD-II read-only: VIN, ECU id, DTCs, PIDs, live data (UI klar 2026-12-11: Livedata-sida + VIN/DTC på OBD-II-vyn; väntar verifiering mot riktig bil) | Verified on the actual A3 8P |
-| 5 | VAG-specific functions after protocol verification | Documented, authorised API only |
-| 6 | Live charts | Data source verified in Phase 4 |
+| 4 (done) | OBD-II read-only: VIN, ECU id, DTCs, PIDs, live data (UI klar 2026-12-11: Livedata-sida + VIN/DTC på OBD-II-vyn; väntar verifiering mot riktig bil) | Verified on the actual A3 8P |
+| 5 (read-only del klar) | UDS read-only: VIN 0xF190 och DTC 0x19 0x02 på Diagnostik-sidan (UI klar 2026-12-11; ECU-adresser/DIDs är vanliga VAG-värden och väntar on-car-verifiering) | Verified UDS answers on the actual A3 8P; VW PDU API only through a documented, authorised path |
+| 6 (done) | Live-graf på Livedata-sidan med ringbuffert per sensor, max 120 punkter (UI klar 2026-12-11) | Data source verified on the car in Phase 4/5 |
 | 7 | AI mechanic with ranked hypotheses and Swedish explanations | AI cannot emit commands; human approval for tools |
 | 8 | History, PDF reports, localization | Reports contain only recorded data |
 
