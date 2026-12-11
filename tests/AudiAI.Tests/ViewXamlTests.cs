@@ -68,15 +68,18 @@ public sealed class ViewXamlTests
                 {
                     typeof(AudiAI.App.MainWindow),
                     typeof(DashboardView),
-                    typeof(InterfacesView),
-                    typeof(ObdIIView),
+                    typeof(HardwareView),
+                    typeof(AutoScanView),
                     typeof(LiveDataView),
                     typeof(VehicleView),
                     typeof(SettingsView),
-                    typeof(VagCatalogView),
-                    typeof(DiagnosticsView),
+                    typeof(ControlUnitsView),
+                    typeof(FaultCodesView),
                     typeof(PlaceholderView),
-                    typeof(AiMechanicView)
+                    typeof(AiMechanicView),
+                    typeof(ReportsView),
+                    typeof(ECUCodingView),
+                    typeof(AdaptationsView)
                 })
                 {
                     var view = (FrameworkElement)Activator.CreateInstance(viewType)!;
@@ -98,7 +101,7 @@ public sealed class ViewXamlTests
     }
 
     [Fact]
-    public void Granssnittstabellen_HarIngenFastRadhojd()
+    public void HardwareTabellen_HarIngenFastRadhojd()
     {
         // DataGrid.RowHeight är en double, så "Auto" kastar XamlParseException vid visning.
         // Radhöjden ska lämnas orörd (NaN = Anpassa) och bara MinRowHeight sättas.
@@ -107,7 +110,7 @@ public sealed class ViewXamlTests
             "src",
             "AudiAI.App",
             "Views",
-            "InterfacesView.xaml"));
+            "HardwareView.xaml"));
 
         Assert.DoesNotContain("RowHeight=\"Auto\"", xaml, StringComparison.Ordinal);
         Assert.Contains("MinRowHeight=", xaml, StringComparison.Ordinal);

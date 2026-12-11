@@ -25,31 +25,38 @@
             <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
                 <views:DashboardView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:InterfacesViewModel}">
-                <views:InterfacesView />
-            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:VehicleViewModel}">
                 <views:VehicleView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
                 <views:SettingsView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:ObdIIViewModel}">
-                <views:ObdIIView />
-            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:LiveDataViewModel}">
                 <views:LiveDataView />
-            </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:VagCatalogViewModel}">
-                <views:VagCatalogView />
-            </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
-                <views:DiagnosticsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:AiMechanicViewModel}">
                 <views:AiMechanicView />
             </DataTemplate>
+
+            <!-- Renamed views with existing ViewModels -->
+            <DataTemplate DataType="{x:Type vm:InterfacesViewModel}">
+                <views:HardwareView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ObdIIViewModel}">
+                <views:AutoScanView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
+                <views:FaultCodesView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:VagCatalogViewModel}">
+                <views:ControlUnitsView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
+                <views:ReportsView />
+            </DataTemplate>
+
+            <!-- Placeholder views with PlaceholderPageViewModel -->
+            <DataTemplate DataType="{x:Type vm:PlaceholderPageViewModel}">
                 <views:PlaceholderView />
             </DataTemplate>
         </ResourceDictionary>
