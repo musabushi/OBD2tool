@@ -3,6 +3,7 @@ using System.Linq;
 using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
 using AudiAI.Communication.ObdII;
+using AudiAI.Communication.Uds;
 using AudiAI.Core.Models;
 using AudiAI.Tests.ObdII;
 using AudiAI.Vehicle;
@@ -34,7 +35,7 @@ public sealed class ViewModelTests
             new DashboardViewModel(registry.SelectedProfile),
             interfaces,
             new VehicleViewModel(registry),
-            new DiagnosticsViewModel(),
+            new DiagnosticsViewModel(new UdsService(new FakeDiagnosticSessionManager())),
             new AiMechanicViewModel(),
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),

@@ -3,6 +3,7 @@ using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
 using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Sessions;
+using AudiAI.Communication.Uds;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
@@ -42,7 +43,7 @@ public sealed class BatteryCornerGaugeTests
             new DashboardViewModel(registry.SelectedProfile),
             interfaces,
             new VehicleViewModel(registry),
-            new DiagnosticsViewModel(),
+            new DiagnosticsViewModel(new UdsService(sessions)),
             new AiMechanicViewModel(),
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),

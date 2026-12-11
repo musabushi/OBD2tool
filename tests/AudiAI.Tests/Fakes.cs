@@ -1,7 +1,9 @@
 using AudiAI.Communication.J2534;
+using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Vas;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
+using AudiAI.Core.ObdII;
 
 namespace AudiAI.Tests;
 
@@ -55,4 +57,41 @@ internal sealed class FakeDiscoveryService : IInterfaceDiscoveryService
     public Task<IReadOnlyList<DiagnosticInterfaceDescriptor>> DiscoverAsync(
         CancellationToken cancellationToken = default) =>
         Task.FromResult(_descriptors);
+}
+
+/// <summary>A session manager with no open session and no traffic; used where sessions are irrelevant.</summary>
+internal sealed class FakeDiagnosticSessionManager : IDiagnosticSessionManager
+{
+    public bool SessionOpen { get; set; }
+
+    public Task<IReadOnlyList<DiagnosticInterfaceDescriptor>> GetAvailableInterfaces(
+        CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<DiagnosticInterfaceDescriptor>>([]);
+
+    public Task<IDiagnosticSession> OpenSession(string interfaceId, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task CloseSession(string interfaceId, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    public Task<bool> TryGetSessionIsOpen(string interfaceId, CancellationToken ct = default) =>
+        Task.FromResult(SessionOpen);
+
+    public Task<ObdIIResult> SendObdRequestAsync(
+        string interfaceId,
+        ObdIIRequest request,
+        TimeSpan? timeout = null,
+        CancellationToken ct = default) =>
+        Task.FromResult(ObdIIResult.Failed("not used"));
+
+    public Task<UdsResult> SendUdsRequestAsync(
+        string interfaceId,
+        int canId,
+        byte[] payload,
+        TimeSpan? timeout = null,
+        CancellationToken ct = default) =>
+        Task.FromResult(UdsResult.Failed("not used"));
+
+    public Task<int?> TryReadBatteryMillivoltsAsync(string interfaceId, CancellationToken ct = default) =>
+        Task.FromResult<int?>(null);
 }

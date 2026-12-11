@@ -8,6 +8,7 @@ using AudiAI.Communication.Discovery;
 using AudiAI.Communication.J2534;
 using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Sessions;
+using AudiAI.Communication.Uds;
 using AudiAI.Communication.Vas;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
@@ -135,6 +136,9 @@ public partial class App : Application
         // same client — one gate so live polling never runs parallel with other requests.
         services.AddSingleton<LiveDataService>();
 
+        // Read-only UDS (0x22 / 0x19 0x02) over the already open session, with its own gate.
+        services.AddSingleton<UdsService>();
+
         services.AddSingleton<IAiMechanicService, UnavailableAiMechanicService>();
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
 
@@ -146,7 +150,8 @@ public partial class App : Application
             sp.GetRequiredService<BatteryVoltageService>()));
         services.AddSingleton<InterfacesViewModel>();
         services.AddSingleton<VehicleViewModel>(sp => new VehicleViewModel(sp.GetRequiredService<VehicleProfileRegistry>()));
-        services.AddSingleton<DiagnosticsViewModel>();
+        services.AddSingleton<DiagnosticsViewModel>(sp =>
+            new DiagnosticsViewModel(sp.GetRequiredService<UdsService>()));
         services.AddSingleton<AiMechanicViewModel>();
         services.AddSingleton<HistoryViewModel>();
         services.AddSingleton<SettingsViewModel>();

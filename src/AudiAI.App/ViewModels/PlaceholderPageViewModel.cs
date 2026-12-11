@@ -23,17 +23,6 @@ public class PlaceholderPageViewModel : ObservableObject
         + "aktiveras först när föregående fas är verifierad mot fordon eller dokumenterad API.";
 }
 
-public sealed class DiagnosticsViewModel : PlaceholderPageViewModel
-{
-    public DiagnosticsViewModel()
-        : base(
-            "Diagnostik",
-            "Läsning av felkoder, frysta data och livedata via standardiserat OBD-II.",
-            "Fas 4")
-    {
-    }
-}
-
 public sealed class AiMechanicViewModel : PlaceholderPageViewModel
 {
     public AiMechanicViewModel()

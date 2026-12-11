@@ -21,6 +21,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly VehicleProfileRegistry _vehicleProfileRegistry;
     private readonly ObdIIViewModel _obdII;
     private readonly LiveDataViewModel _liveData;
+    private readonly DiagnosticsViewModel _diagnostics;
     private readonly VagCatalogViewModel _vag;
     private readonly IDiagnosticSessionManager? _sessions;
     private readonly DispatcherTimer _batteryTimer;
@@ -45,6 +46,7 @@ public sealed partial class MainViewModel : ObservableObject
         _interfaces = interfaces;
         _obdII = obdII;
         _liveData = liveData;
+        _diagnostics = diagnostics;
         _vag = vag;
         _sessions = sessions;
 
@@ -145,6 +147,12 @@ public sealed partial class MainViewModel : ObservableObject
         {
             // En gång när sidan visas; pollingen startas manuellt med knappen.
             _ = _liveData.RefreshStateAsync();
+        }
+
+        if (value?.Key == "diagnostics")
+        {
+            // Ansluter bara till en redan öppnad session; skickar ingen trafik själv.
+            _ = _diagnostics.RefreshStateAsync();
         }
 
         // Ingen bakgrundstrafik på andra sidor: stoppa pollningen när man lämnar Livedata.

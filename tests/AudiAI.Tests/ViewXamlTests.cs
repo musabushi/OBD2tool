@@ -44,6 +44,7 @@ public sealed class ViewXamlTests
                     typeof(VehicleView),
                     typeof(SettingsView),
                     typeof(VagCatalogView),
+                    typeof(DiagnosticsView),
                     typeof(PlaceholderView)
                 })
                 {

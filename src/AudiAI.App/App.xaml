@@ -38,7 +38,7 @@
                 <views:VagCatalogView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
-                <views:PlaceholderView />
+                <views:DiagnosticsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:AiMechanicViewModel}">
                 <views:PlaceholderView />
