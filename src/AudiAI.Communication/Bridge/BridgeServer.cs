@@ -100,6 +100,7 @@ public sealed class BridgeServer
                 BridgeMethods.Connect => HandleConnect(request),
                 BridgeMethods.Disconnect => HandleDisconnect(request),
                 BridgeMethods.ObdRequest => HandleObdRequest(request),
+                BridgeMethods.UdsRequest => HandleUdsRequest(request),
                 BridgeMethods.BatteryVoltage => HandleBatteryVoltage(request),
                 _ => Error(
                     request.Id,
@@ -198,6 +199,55 @@ public sealed class BridgeServer
         var responseBytes = bytesRead > 0 ? buffer.Take(bytesRead).ToArray() : Array.Empty<byte>();
 
         return Ok(request.Id, new ObdRequestResult(Convert.ToHexString(responseBytes)));
+    }
+
+    /// <summary>
+    /// Read-only UDS request/response on a configurable CAN id (default 0x7E0, engine).
+    /// The response is expected on <c>canId + 8</c>. Nothing here can write to an ECU:
+    /// the payload is whatever the caller sends, and the UDS service only encodes read
+    /// services (0x22, 0x19 0x02).
+    /// </summary>
+    private BridgeResponse HandleUdsRequest(BridgeRequest request)
+    {
+        var parameters = RequireParams<UdsRequestParams>(request);
+
+        if (string.IsNullOrWhiteSpace(parameters.Data))
+        {
+            throw new BadRequestException("udsRequest requires a non-empty 'data' field (hex-encoded).");
+        }
+
+        byte[] requestBytes;
+        try
+        {
+            requestBytes = Convert.FromHexString(parameters.Data);
+        }
+        catch (FormatException ex)
+        {
+            throw new BadRequestException($"udsRequest 'data' is not valid hex: {ex.Message}");
+        }
+
+        var canId = parameters.CanId ?? 0x7E0;
+        if (canId is < 0 or > 0x7FF)
+        {
+            throw new BadRequestException("udsRequest 'canId' must be an 11-bit CAN id.");
+        }
+
+        var timeoutMs = parameters.TimeoutMs ?? 1000;
+        if (timeoutMs <= 0)
+        {
+            throw new BadRequestException("udsRequest 'timeoutMs' must be positive.");
+        }
+
+        var writeStatus = _api.WriteMsgs(parameters.ChannelId, requestBytes, canId);
+        _log?.Invoke($"udsRequest: wrote {writeStatus} bytes on channel {parameters.ChannelId} (canId 0x{canId:X})");
+
+        var buffer = new byte[4096];
+        var bytesRead = _api.ReadMsgs(parameters.ChannelId, buffer, out var numMsgs, timeoutMs, canId + 8);
+        _log?.Invoke($"udsRequest: read {bytesRead} byte(s) in {numMsgs} message(s) on channel {parameters.ChannelId}");
+
+        var responseBytes = bytesRead > 0 ? buffer.Take(bytesRead).ToArray() : Array.Empty<byte>();
+
+        return Ok(request.Id, new UdsRequestResult(Convert.ToHexString(responseBytes)));
     }
 
     /// <summary>Read-only READ_VBATT: the voltage the adapter measures on the OBD connector.</summary>

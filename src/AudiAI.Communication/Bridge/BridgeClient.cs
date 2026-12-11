@@ -132,6 +132,23 @@ public sealed class BridgeClient : IAsyncDisposable
             cancellationToken).ConfigureAwait(false);
 
     /// <summary>
+    /// Read-only UDS request/response on a configurable CAN id (default 0x7E0, engine).
+    /// The bridge only transports the payload; the caller is responsible for using read
+    /// services only.
+    /// </summary>
+    public async Task<UdsRequestResult> SendUdsRequestAsync(
+        int channelId,
+        byte[] payload,
+        int? canId = null,
+        int timeoutMs = 1000,
+        CancellationToken cancellationToken = default) =>
+        Deserialize<UdsRequestResult>(
+            await SendAsync(
+                BridgeMethods.UdsRequest,
+                new UdsRequestParams(channelId, Convert.ToHexString(payload), canId, timeoutMs),
+                cancellationToken).ConfigureAwait(false));
+
+    /// <summary>
     /// Read-only READ_VBATT: the voltage the adapter measures on the vehicle connector.
     /// Never sends anything to the vehicle.
     /// </summary>

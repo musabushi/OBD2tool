@@ -64,6 +64,18 @@ public sealed class BridgeClientTests
     }
 
     [Fact]
+    public async Task UdsRequest_RoundTrips()
+    {
+        await using var chain = CreateChain(new SimulatedPassThru());
+        var device = await chain.Client.OpenAsync();
+        var channel = await chain.Client.ConnectAsync(device, "iso15765", 500_000);
+
+        var result = await chain.Client.SendUdsRequestAsync(channel, [0x22, 0x00, 0xF1]);
+
+        Assert.Equal("7F2201", result.Data);
+    }
+
+    [Fact]
     public async Task PassThruFailure_SurfacesAsBridgeExceptionWithJ2534Status()
     {
         await using var chain = CreateChain(new SimulatedPassThru(attached: false));

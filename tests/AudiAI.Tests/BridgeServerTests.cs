@@ -177,6 +177,39 @@ public sealed class BridgeServerTests
     }
 
     [Fact]
+    public void UdsRequest_InvalidHex_IsRejected()
+    {
+        var response = Handle(Server(), Json(23, "udsRequest", new { channelId = 1, data = "ZZ" }));
+
+        Assert.False(response.Ok);
+        Assert.Equal(BridgeErrorCodes.InvalidRequest, response.Error!.Code);
+    }
+
+    [Fact]
+    public void UdsRequest_MissingData_IsRejected()
+    {
+        var response = Handle(Server(), Json(24, "udsRequest", new { channelId = 1 }));
+
+        Assert.False(response.Ok);
+        Assert.Equal(BridgeErrorCodes.InvalidRequest, response.Error!.Code);
+    }
+
+    [Fact]
+    public void UdsRequest_IsRoutedWithCanIdAndReturnsEcuPayload()
+    {
+        var server = Server();
+        var open = DeviceId(Handle(server, Json(25, "open", new { })));
+        var channel = ChannelId(Handle(server,
+            Json(26, "connect", new { deviceId = open, protocol = "iso15765", baud = 500000 })));
+
+        var response = Handle(server,
+            Json(27, "udsRequest", new { channelId = channel, data = "2200F1", canId = 0x7E1 }));
+
+        Assert.True(response.Ok);
+        Assert.Equal("7F2201", response.Result!.Value.GetProperty("data").GetString());
+    }
+
+    [Fact]
     public void MissingParameters_AreRejected()
     {
         var response = Handle(Server(), Json(16, "connect"));
