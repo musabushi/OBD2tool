@@ -32,6 +32,7 @@ public sealed class ViewXamlTests
                 application.Resources["AvailabilityBrush"] = new AvailabilityToBrushConverter();
                 application.Resources["BatteryStateBrush"] = new BatteryStateToBrushConverter();
                 application.Resources["BatteryVoltageStatusBrush"] = new BatteryVoltageStatusToBrushConverter();
+                application.Resources["ReadingStatusBrush"] = new ReadingStatusToBrushConverter();
 
                 foreach (var viewType in new[]
                 {
