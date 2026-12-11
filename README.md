@@ -4,12 +4,13 @@ A Windows workshop application for read-only vehicle diagnostics with an AI-assi
 analysis layer. The first supported vehicle is an **Audi A3 8P, model year 2007, 1.6 MPI (BGU),
 manual transmission**.
 
-> **Status: Phase 1 complete; Phase 3 (communication) and read-only OBD-II reading working.**
+> **Status: Phase 1 complete; read-only OBD-II, read-only UDS and live charts working (Phases 3–6).**
 > The application starts, discovers installed diagnostic interfaces, stores its data and can open a
 > diagnostic session on exactly one discovered interface at a time: J2534 through the 32-bit host,
 > VAS 6154 through a TCP/IP DoIP connection. Over an open J2534 session it can read Mode 01 PIDs,
-> confirmed DTCs and the VIN, and show live values in an OBD-II measurement table. Nothing is ever
-> written to the vehicle.
+> confirmed DTCs and the VIN, show live values in an OBD-II measurement table and on the **Livedata**
+> page with a live chart, and read VIN and DTCs over read-only UDS on the **Diagnostik** page.
+> Nothing is ever written to the vehicle.
 
 ## What works today
 
@@ -21,14 +22,18 @@ manual transmission**.
 | J2534 driver architecture check from the PE header (no DLL is loaded) | Working |
 | VAS 6154 detection through USB / Plug and Play | Working |
 | 32-bit bridge probe: loads a J2534 driver, checks exports, calls `PassThruOpen`/`Close` | Working — the attached adapter answers `STATUS_NOERROR` (no channel, no vehicle traffic) |
-| 32-bit bridge protocol: `ping`/`open`/`connect`/`close`/`obdRequest` over JSON lines, with timeout and error mapping | Working against the simulator and the J2534 host |
+| 32-bit bridge protocol v3: `ping`/`open`/`connect`/`disconnect`/`obdRequest`/`udsRequest`/`batteryVoltage` over JSON lines, with timeout and error mapping | Working against the simulator and the J2534 host |
 | Dual-interface diagnostic sessions, one interface per session (never mixed) | Implemented; J2534 device open verified, VAS TCP/DoIP not yet reachable on the test bench |
 | Per-interface **Anslut** / **Koppla från** in the interface table, with honest success/error text | Working |
 | Read-only OBD-II: Mode 01 live data, Mode 03 DTCs, Mode 09 VIN | Implemented; awaiting verification on the car |
 | **OBD-II** page: per-sensor buttons, supported-PID scan, measurement table, save to JSON | Working |
+| **Livedata** page: 2 s polling of every catalogue PID, one tile per sensor, ring buffer per sensor | Working (simulator); awaiting the car |
+| Live chart on the Livedata page (LiveCharts2, max 120 points = ~4 min at 2 s) | Working; history only from live readings |
+| Read-only UDS over J2534: `0x22` ReadDataByIdentifier (VIN `0xF190`) and `0x19 0x02` ReadDtcByStatusMask | Implemented and tested against the simulator; ECU addresses/DIDs awaiting on-car verification |
+| **Diagnostik** page: ECU picker (engine/gearbox/ABS), VIN and DTC read buttons, DTC list | Working (simulator); VAS 6154 reports "UDS stöds ännu inte" explicitly |
 | SQLite database created by EF Core migration | Working |
 | File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
-| Automated tests | 155 passing |
+| Automated tests | 336 passing |
 | VAG-specific diagnostics | VCDS label-läsare i `AudiAI.Vehicle`; sidan **VAG-katalog** i appen (artikelnummer + chassibläddring, skrivskyddat, ingen hårdvara) |
 | AI analysis | **Not implemented** (Phase 7) |
 | PDF reports, history | **Not implemented** (Phase 8) |
@@ -117,8 +122,8 @@ AudiAIDiagnostic.sln
 src/
   AudiAI.App/            WPF shell, MVVM view models, views, theme, settings
   AudiAI.Core/           domain models and all transport interfaces (no dependencies)
-  AudiAI.Communication/  read-only J2534/VAS discovery, bridge protocol/client and sessions
-  AudiAI.Vehicle/        vehicle profiles, sensor catalogue, profile validation
+  AudiAI.Communication/  read-only J2534/VAS discovery, bridge protocol/client, sessions and UDS
+  AudiAI.Vehicle/        vehicle profiles, sensor catalogue, UDS catalogue, profile validation
   AudiAI.AI/             AI provider settings and the not-configured placeholder
   AudiAI.Storage/        EF Core DbContext, entities, migrations
   AudiAI.Reporting/      report contract placeholder
@@ -142,27 +147,39 @@ placeholders:
 - `UnavailableReportGenerator` returns a failure instead of writing a fake PDF.
 - `SimulatedPassThru` implements the J2534 state machine in memory for the bridge tests and
   `--bridge --simulate`. It never touches hardware and reports `backend: "simulator"` on `ping`.
-- The bridge can open a device and a channel, but no protocol method exists that writes a
-  message, starts a filter, issues an IOCTL or sends anything to a vehicle.
+  It answers OBD-II reads and, for the simulated ECUs `0x7E0`/`0x7E1`, read-only UDS (VIN, one
+  DTC, negative responses). An address outside those ECUs stays silent instead of inventing data.
+- The bridge has no method that clears codes, writes data, opens a security session, activates an
+  actuator or starts a routine. `udsRequest` only transports the payload it is given; the app
+  encodes exactly `0x22` and `0x19 0x02` and refuses `0x10`/`0x14`/`0x27`/`0x2E`/`0x31` locally.
 
 ## Bridge protocol
 
-`AudiAI.Bridge32 --bridge --simulate` speaks a versioned line protocol (one JSON object per line)
-over stdin/stdout: `ping`, `open`, `close`, `connect`, `disconnect`. `BridgeClient` in
+`AudiAI.Bridge32 --bridge --simulate` (and the same simulator inside `AudiAI.J2534Host`) speaks a
+versioned line protocol (one JSON object per line) over stdin/stdout. Version 3 is additive and
+provides `ping`, `open`, `close`, `connect`, `disconnect`, `obdRequest`, `udsRequest` and
+`batteryVoltage`. `udsRequest` takes a hex payload plus optional `canId` (default `0x7E0`) and
+`timeoutMs` (default 1000); the response is read from `canId + 8`. `BridgeClient` in
 `AudiAI.Communication` starts the process, matches responses by id and times out instead of
 hanging. Driver failures keep their documented J2534 status code, and unknown methods are
 rejected, including anything that looks like a vehicle write.
 
 ```powershell
 dotnet publish src\AudiAI.Bridge32 -c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts\bridge32
-'{"v":1,"id":1,"method":"ping"}' | & artifacts\bridge32\AudiAI.Bridge32.exe --bridge --simulate
+'{"v":3,"id":1,"method":"ping"}' | & artifacts\bridge32\AudiAI.Bridge32.exe --bridge --simulate
+```
+
+Read-only UDS over the same transport:
+
+```powershell
+'{"v":3,"id":2,"method":"udsRequest","params":{"channelId":1,"data":"22F190","canId":2016}}'
 ```
 
 The simulator is used by the bridge tests and `--bridge --simulate`. The native J2534 backend
 lives in the separate 32-bit `AudiAI.J2534Host --j2534` process, which is what the diagnostic
-session starts; that host loads the real driver and calls `PassThruOpen`/`PassThruClose` only.
-No protocol method writes a message, starts a filter, issues an IOCTL or sends anything to a
-vehicle. Details in `DEVELOPMENT.md`.
+session starts; it loads the real driver and performs only read requests (`obdRequest`,
+`udsRequest`, `batteryVoltage`) on an open channel. No protocol method clears codes, writes data,
+starts a security session or activates an actuator. Details in `DEVELOPMENT.md`.
 
 ## Diagnostic sessions
 
@@ -184,24 +201,29 @@ Rules enforced by the code and tests:
   false connection.
 - The USB path for the VAS cable is not implemented yet (`OpenUsbAsync` throws
   `NotSupportedException`); only the DoIP/TCP path is wired.
-- Only device/TCP open-close happens. There is no ECU read, no DTC request and no vehicle message.
+- Only device/TCP open-close and read-only requests happen. There is no clear-DTC, no write, no
+  security access and no actuator activation. UDS is implemented for J2534 only; a VAS session
+  answers "UDS över VAS 6154 stöds ännu inte" instead of silently using another transport.
 
 The VAS DoIP port `13400` was not listening when checked on the test bench, so the VAS TCP path
 is implemented and unit-tested against a fake listener but unverified against the cable. The
 MongoosePro JLR adapter answers `PassThruOpen` (`STATUS_NOERROR`), but `PassThruConnect` against
 the car has not been run.
 
-## Next phase
+## What remains before on-car claims
 
-The dual-interface session layer is implemented and tested. What remains before any ECU data can
-be claimed:
+The session layer, read-only OBD-II, read-only UDS and the live chart are implemented and tested
+against the simulator. Still unverified on the car:
 
-1. package the published `AudiAI.J2534Host` folder with the app (the locator finds it during
-   development, but a clean deployed build still needs the publish step above);
-2. prove `PassThruConnect` against the car with the ignition on and the engine off — the JLR
+1. prove `PassThruConnect` against the car with the ignition on and the engine off — the JLR
    variant's ability to speak the A3 8P protocol is still unverified;
-3. verify the VAS 6154 DoIP path once port `13400` answers, and implement/verify the USB path;
-4. add honest crash and timeout handling when the bridge or TCP peer dies mid-session.
+2. verify OBD-II reads (VIN, DTCs, supported PIDs, live data) on a real A3 8P;
+3. verify the UDS addresses `0x7E0`/`0x7E1`/`0x7E2` and DID `0xF190` on the car — the catalogue
+   entries are deliberately marked "verifieras mot bilen";
+4. verify the VAS 6154 DoIP path once port `13400` answers, and verify/implement the USB path;
+   UDS over VAS is explicitly not implemented yet;
+5. package the published `AudiAI.J2534Host` folder with the app (the locator finds it during
+   development, but a clean deployed build still needs the publish step above).
 
-OBD-II reads (VIN, DTCs, supported PIDs, live data) come after that. See `DEVELOPMENT.md` for the
-roadmap and its gates.
+No ECU write, clear-DTC, security access, coding or actuator activation exists in this build. See
+`DEVELOPMENT.md` for the roadmap and its gates.
