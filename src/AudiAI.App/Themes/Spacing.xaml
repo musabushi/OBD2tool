@@ -1,0 +1,30 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:System="clr-namespace:System;assembly=mscorlib">
+
+    <!-- === Spacing Scale === -->
+    <System:Double x:Key="SpacingXS">4</System:Double>
+    <System:Double x:Key="SpacingSM">8</System:Double>
+    <System:Double x:Key="SpacingMD">12</System:Double>
+    <System:Double x:Key="SpacingLG">16</System:Double>
+    <System:Double x:Key="SpacingXL">24</System:Double>
+    <System:Double x:Key="Spacing2XL">32</System:Double>
+    <System:Double x:Key="Spacing3XL">48</System:Double>
+
+    <!-- === Border Radius Scale === -->
+    <System:Double x:Key="CornerRadiusXS">4</System:Double>
+    <System:Double x:Key="CornerRadiusSM">6</System:Double>
+    <System:Double x:Key="CornerRadiusMD">8</System:Double>
+    <System:Double x:Key="CornerRadiusLG">12</System:Double>
+    <System:Double x:Key="CornerRadiusXL">16</System:Double>
+    <System:Double x:Key="CornerRadiusFull">999</System:Double>
+
+    <!-- === Transition Tokens === -->
+    <System:String x:Key="TransitionFast">0.15s</System:String>
+    <System:String x:Key="TransitionNormal">0.25s</System:String>
+    <System:String x:Key="TransitionSlow">0.35s</System:String>
+    <System:String x:Key="EasingStandard">0.4, 0.0, 0.2, 1</System:String>
+    <System:String x:Key="EasingAccelerate">0.4, 0.0, 1, 1</System:String>
+    <System:String x:Key="EasingDecelerate">0.0, 0.0, 0.2, 1</System:String>
+
+</ResourceDictionary>

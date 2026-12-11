@@ -177,6 +177,9 @@ public partial class App : Application
             sp.GetRequiredService<IAiMechanicService>(),
             sp.GetRequiredService<VehicleProfile>(),
             sp.GetRequiredService<AiProviderSettings>()));
+        services.AddSingleton<ReportsViewModel>();
+        services.AddSingleton<ECUCodingViewModel>();
+        services.AddSingleton<AdaptationsViewModel>();
         services.AddSingleton<HistoryViewModel>();
         services.AddSingleton<SettingsViewModel>(sp => new SettingsViewModel(
             sp.GetRequiredService<AppSettingsService>(),

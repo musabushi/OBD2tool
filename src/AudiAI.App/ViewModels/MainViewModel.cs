@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Windows.Input;
 using System.Windows.Threading;
 using AudiAI.App.Services;
 using AudiAI.Communication.Sessions;
@@ -7,6 +8,7 @@ using AudiAI.Core.Models;
 using AudiAI.Vehicle;
 using AudiAI.Vehicle.Vag;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Serilog;
 
 namespace AudiAI.App.ViewModels;
@@ -27,6 +29,9 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly AiMechanicViewModel _aiMechanic;
     private readonly HistoryViewModel _history;
     private readonly SettingsViewModel _settings;
+    private readonly ReportsViewModel _reports;
+    private readonly ECUCodingViewModel _ecuCoding;
+    private readonly AdaptationsViewModel _adaptations;
     private readonly DispatcherTimer _batteryTimer;
     private string _previousPageKey = string.Empty;
 
@@ -42,6 +47,9 @@ public sealed partial class MainViewModel : ObservableObject
         ObdIIViewModel obdII,
         LiveDataViewModel liveData,
         VagCatalogViewModel vag,
+        ReportsViewModel reports,
+        ECUCodingViewModel ecuCoding,
+        AdaptationsViewModel adaptations,
         IDiagnosticSessionManager? sessions = null)
     {
         _vehicleProfileRegistry = vehicleProfileRegistry;
@@ -55,6 +63,9 @@ public sealed partial class MainViewModel : ObservableObject
         _aiMechanic = aiMechanic;
         _history = history;
         _settings = settings;
+        _reports = reports;
+        _ecuCoding = ecuCoding;
+        _adaptations = adaptations;
 
         // 12-page navigation matching the Professional OEM Dark UI spec
         Pages =
@@ -64,13 +75,13 @@ public sealed partial class MainViewModel : ObservableObject
             new NavigationEntry("hardware", "Hardware Manager", "⊙", interfaces),
             new NavigationEntry("faultcodes", "Fault Codes", "⌁", diagnostics),
             new NavigationEntry("aimechanic", "AI Mechanic", "✦", aiMechanic),
-            new NavigationEntry("reports", "Reports", "◷", history),
+            new NavigationEntry("reports", "Reports", "◷", reports),
             new NavigationEntry("settings", "Settings", "⚙", settings),
             new NavigationEntry("autoscan", "Auto Scan", "🔍", obdII),
             new NavigationEntry("livedata", "Live Data", "📈", liveData),
             new NavigationEntry("controlunits", "Control Units", "▦", vag),
-            new NavigationEntry("ecucoding", "ECU Coding", "⚙", new PlaceholderPageViewModel("ECU Coding", "ECU coding and programming (placeholder).", "Fas 8+")),
-            new NavigationEntry("adaptations", "Adaptations", "⚙", new PlaceholderPageViewModel("Adaptations", "Channel adaptations and basic settings (placeholder).", "Fas 8+"))
+            new NavigationEntry("ecucoding", "ECU Coding", "⚙", ecuCoding),
+            new NavigationEntry("adaptations", "Adaptations", "⚙", adaptations)
         ];
 
         SelectedPage = Pages[0];
@@ -105,7 +116,16 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private BatteryGaugeState batteryState = BatteryGaugeState.NoSession;
 
+    [ObservableProperty]
+    private bool isSidebarCollapsed = false;
+
     public string PhaseLabel => "Fas 7 · skrivskyddad";
+
+    [RelayCommand]
+    private void ToggleSidebar()
+    {
+        IsSidebarCollapsed = !IsSidebarCollapsed;
+    }
 
     public async Task InitializeAsync()
     {

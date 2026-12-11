@@ -5,6 +5,9 @@ using AudiAI.Communication.Vas;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
+using AudiAI.Storage;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AudiAI.Tests;
 
@@ -143,5 +146,16 @@ internal sealed class FakeRefiner : IAiMechanicRefiner
     {
         LastRequest = request;
         return Task.FromResult(Result);
+    }
+}
+
+internal sealed class FakeDbContextFactory : IDbContextFactory<AudiAiDbContext>
+{
+    public AudiAiDbContext CreateDbContext()
+    {
+        var options = new DbContextOptionsBuilder<AudiAiDbContext>()
+            .UseInMemoryDatabase("FakeReportsDb")
+            .Options;
+        return new AudiAiDbContext(options);
     }
 }

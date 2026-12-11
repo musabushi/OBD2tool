@@ -79,6 +79,17 @@ public sealed partial class InterfaceRowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanConnect))]
     private bool isConnected;
 
+    /// <summary>True while a connection attempt is in progress.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StateAvailability))]
+    [NotifyPropertyChangedFor(nameof(CanConnect))]
+    private bool isConnecting;
+
+    /// <summary>True if the last connection attempt failed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StateAvailability))]
+    private bool hasError;
+
     public string SessionText => IsConnected ? "Ansluten" : "Ej ansluten";
 
     /// <summary>False when the interface is already in use or cannot host a session.</summary>

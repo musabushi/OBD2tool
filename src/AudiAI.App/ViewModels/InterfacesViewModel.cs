@@ -154,6 +154,9 @@ public sealed partial class InterfacesViewModel : ObservableObject
 
         var interfaceId = row.Descriptor.Id;
 
+        row.IsConnecting = true;
+        row.HasError = false;
+
         try
         {
             await _sessions.OpenSession(interfaceId);
@@ -164,8 +167,13 @@ public sealed partial class InterfacesViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            row.HasError = true;
             ConnectionStatusText = $"Anslutning misslyckades för {row.DisplayName}: {ex.Message}";
             Log.Error(ex, "Failed to open session for {InterfaceId}", interfaceId);
+        }
+        finally
+        {
+            row.IsConnecting = false;
         }
     }
 
@@ -190,6 +198,9 @@ public sealed partial class InterfacesViewModel : ObservableObject
             return;
         }
 
+        row.IsConnecting = true;
+        row.HasError = false;
+
         try
         {
             await _sessions.CloseSession(interfaceId);
@@ -200,8 +211,13 @@ public sealed partial class InterfacesViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            row.HasError = true;
             ConnectionStatusText = $"Frånkoppling misslyckades för {row.DisplayName}: {ex.Message}";
             Log.Error(ex, "Failed to close session for {InterfaceId}", interfaceId);
+        }
+        finally
+        {
+            row.IsConnecting = false;
         }
     }
 

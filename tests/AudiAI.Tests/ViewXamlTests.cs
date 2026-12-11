@@ -40,6 +40,12 @@ public sealed class ViewXamlTests
                 application.Resources.MergedDictionaries.Add(new ResourceDictionary
                 {
                     Source = new Uri(
+                        "pack://application:,,,/AudiAI.App;component/Themes/Spacing.xaml",
+                        UriKind.Absolute)
+                });
+                application.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri(
                         "pack://application:,,,/AudiAI.App;component/Themes/Buttons.xaml",
                         UriKind.Absolute)
                 });

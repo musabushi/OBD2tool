@@ -48,7 +48,10 @@ public sealed class ViewModelTests
                 registry.SelectedProfile,
                 new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-viewmodel-tests")),
                 new AppSettingsService(),
-                new VagCatalogExportService()));
+                new VagCatalogExportService()),
+            new ReportsViewModel(),
+            new ECUCodingViewModel(),
+            new AdaptationsViewModel());
     }
 
     [Fact]
