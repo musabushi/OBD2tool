@@ -8,7 +8,7 @@ public sealed class SettingsViewModel
 {
     private readonly AppSettingsService _settings;
 
-    public SettingsViewModel(AppSettingsService settings) => _settings = settings;
+    public SettingsViewModel(AppSettingsService settings, AiProviderSettings? ai = null) => _settings = settings;
 
     public string DatabasePath => AppPaths.DatabasePath;
 
@@ -18,7 +18,7 @@ public sealed class SettingsViewModel
 
     public string AiProviderText => _settings.Current.Ai.Provider switch
     {
-        AiProviderKind.OpenRouter => "OpenRouter",
+        AiProviderKind.OpenAiCompatible => "OpenAI-kompatibel",
         AiProviderKind.Local => "Lokal LLM",
         _ => "Ingen vald"
     };
@@ -40,5 +40,5 @@ public sealed class SettingsViewModel
     public string VersionText =>
         Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0";
 
-    public string VersionLabel => $"Version {VersionText} (fas 1)";
+    public string VersionLabel => $"Version {VersionText} (fas 7)";
 }

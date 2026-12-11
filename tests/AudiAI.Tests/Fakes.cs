@@ -129,3 +129,19 @@ internal sealed class FakeMechanicService : IAiMechanicService
         return Task.FromResult(Result);
     }
 }
+
+internal sealed class FakeRefiner : IAiMechanicRefiner
+{
+    public bool IsConfigured { get; set; } = true;
+    public AiMechanicRequest? LastRequest { get; private set; }
+    public AiMechanicResult? Result { get; set; }
+
+    public Task<AiMechanicResult?> RefineAsync(
+        AiMechanicRequest request,
+        AiMechanicResult baseline,
+        CancellationToken cancellationToken = default)
+    {
+        LastRequest = request;
+        return Task.FromResult(Result);
+    }
+}

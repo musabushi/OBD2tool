@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using AudiAI.AI;
 using AudiAI.App.Services;
@@ -145,7 +146,19 @@ public partial class App : Application
 
         // Rule-based AI mechanic (offline, deterministic).
         services.AddSingleton<RuleBasedAiMechanic>();
-        services.AddSingleton<IAiMechanicService>(sp => sp.GetRequiredService<RuleBasedAiMechanic>());
+
+        // AI provider settings from environment (never stores secrets).
+        services.AddSingleton(sp => AiProviderSettings.FromEnvironment());
+
+        // Optional LLM refiner (OpenAI-compatible endpoint - cloud or local).
+        services.AddSingleton<IAiMechanicRefiner>(sp => new OpenAiCompatibleAiMechanic(
+            new HttpClient { Timeout = TimeSpan.FromSeconds(20) },
+            sp.GetRequiredService<AiProviderSettings>()));
+
+        // Orchestrator: rules first, optional LLM rephrasing on top.
+        services.AddSingleton<IAiMechanicService>(sp => new AiMechanicService(
+            sp.GetRequiredService<RuleBasedAiMechanic>(),
+            sp.GetRequiredService<IAiMechanicRefiner>()));
 
         services.AddSingleton<IReportGenerator, UnavailableReportGenerator>();
 
@@ -162,9 +175,12 @@ public partial class App : Application
         services.AddSingleton<AiMechanicViewModel>(sp => new AiMechanicViewModel(
             sp.GetRequiredService<IDiagnosticSnapshotService>(),
             sp.GetRequiredService<IAiMechanicService>(),
-            sp.GetRequiredService<VehicleProfile>()));
+            sp.GetRequiredService<VehicleProfile>(),
+            sp.GetRequiredService<AiProviderSettings>()));
         services.AddSingleton<HistoryViewModel>();
-        services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<SettingsViewModel>(sp => new SettingsViewModel(
+            sp.GetRequiredService<AppSettingsService>(),
+            sp.GetRequiredService<AiProviderSettings>()));
         services.AddSingleton(sp =>
             new ObdIIViewModel(sp.GetRequiredService<LiveDataService>()));
         services.AddSingleton(sp =>
