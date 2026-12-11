@@ -30,9 +30,21 @@ public interface IPassThruApi
     /// <returns>Number of bytes written.</returns>
     int WriteMsgs(int channelId, byte[] data);
 
+    /// <summary>Writes a read-only UDS request frame on <paramref name="canId"/>.</summary>
+    /// <returns>Number of bytes written.</returns>
+    int WriteMsgs(int channelId, byte[] data, int canId) => WriteMsgs(channelId, data);
+
     /// <summary>Reads OBD-II response frames from an open channel.</summary>
     /// <returns>Number of messages read into <paramref name="buffer"/>.</returns>
     int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout);
+
+    /// <summary>
+    /// Reads response frames for a UDS request sent on <paramref name="canId"/>: only frames
+    /// from <paramref name="expectedResponseCanId"/> are accepted.
+    /// </summary>
+    /// <returns>Number of messages read into <paramref name="buffer"/>.</returns>
+    int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout, int expectedResponseCanId)
+        => ReadMsgs(channelId, buffer, out numMsgs, timeout);
 
     /// <summary>
     /// Read-only battery voltage on the vehicle connector, measured by the adapter itself

@@ -1,4 +1,5 @@
 using System.Text;
+using AudiAI.Communication.J2534;
 using AudiAI.Core.Bridge;
 using AudiAI.Core.ObdII;
 
@@ -20,7 +21,7 @@ public sealed class SimulatedPassThru : IPassThruApi
     private readonly bool _attached;
     private readonly HashSet<int> _devices = [];
     private readonly Dictionary<int, int> _channels = [];
-    private readonly Dictionary<int, byte[]> _pendingRequests = [];
+    private readonly Dictionary<int, (int CanId, byte[] Request)> _pendingRequests = [];
     private int _nextDeviceId;
     private int _nextChannelId;
 
@@ -88,7 +89,9 @@ public sealed class SimulatedPassThru : IPassThruApi
         _channels.Remove(channelId);
     }
 
-    public int WriteMsgs(int channelId, byte[] data)
+    public int WriteMsgs(int channelId, byte[] data) => WriteMsgs(channelId, data, 0x7E0);
+
+    public int WriteMsgs(int channelId, byte[] data, int canId)
     {
         if (!_channels.ContainsKey(channelId))
         {
@@ -100,11 +103,14 @@ public sealed class SimulatedPassThru : IPassThruApi
             throw new PassThruException(J2534Status.NullParameter, "Request data must not be empty.");
         }
 
-        _pendingRequests[channelId] = data;
+        _pendingRequests[channelId] = (canId, data);
         return data.Length;
     }
 
-    public int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout)
+    public int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout) =>
+        ReadMsgs(channelId, buffer, out numMsgs, timeout, expectedResponseCanId: 0);
+
+    public int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout, int expectedResponseCanId)
     {
         numMsgs = 0;
 
@@ -113,13 +119,25 @@ public sealed class SimulatedPassThru : IPassThruApi
             throw new PassThruException(J2534Status.InvalidChannelId, $"Channel {channelId} is not open.");
         }
 
-        if (!_pendingRequests.TryGetValue(channelId, out var request) || request is null)
+        if (!_pendingRequests.TryGetValue(channelId, out var pending))
         {
             // No pending request: nothing to respond to yet.
             return J2534Status.NoError;
         }
 
-        var response = SimulateEcuResponse(request);
+        // The simulated ECU only answers on its own response id (request + 8). A request
+        // addressed to another ECU stays pending, so the caller sees a timeout — exactly
+        // like a physical request with no answering module.
+        var responseCanId = pending.CanId + 8;
+        var matches = expectedResponseCanId == 0
+            ? IsoTpFraming.IsObdResponseId(responseCanId)
+            : IsoTpFraming.IsResponseId(responseCanId, expectedResponseCanId);
+        if (!matches)
+        {
+            return J2534Status.NoError;
+        }
+
+        var response = SimulateEcuResponse(pending.Request);
         var copyLength = Math.Min(response.Length, buffer.Length);
         Array.Copy(response, 0, buffer, 0, copyLength);
         numMsgs = 1;

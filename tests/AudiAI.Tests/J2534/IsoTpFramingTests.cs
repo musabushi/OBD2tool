@@ -15,6 +15,25 @@ public sealed class IsoTpFramingTests
     }
 
     [Fact]
+    public void BuildRequest_UsesSuppliedCanId()
+    {
+        var engine = IsoTpFraming.BuildRequest([0x22, 0xF1, 0x90], 0x7E0);
+        var gearbox = IsoTpFraming.BuildRequest([0x22, 0xF1, 0x90], IsoTpFraming.ObdRequestId + 1);
+
+        Assert.Equal(new byte[] { 0x00, 0x00, 0x07, 0xE0, 0x03, 0x22, 0xF1, 0x90 }, engine);
+        Assert.Equal(new byte[] { 0x00, 0x00, 0x07, 0xE1, 0x03, 0x22, 0xF1, 0x90 }, gearbox);
+    }
+
+    [Fact]
+    public void IsResponseId_RequiresExactResponseId()
+    {
+        Assert.True(IsoTpFraming.IsResponseId(0x7E8, 0x7E8));
+        Assert.True(IsoTpFraming.IsResponseId(0x7E9, 0x7E9));
+        Assert.False(IsoTpFraming.IsResponseId(0x7E9, 0x7E8));
+        Assert.False(IsoTpFraming.IsResponseId(0x7E0, 0x7E8));
+    }
+
+    [Fact]
     public void BuildRequest_RejectsOversizedPayload()
     {
         Assert.Throws<ArgumentException>(() => IsoTpFraming.BuildRequest(new byte[8]));

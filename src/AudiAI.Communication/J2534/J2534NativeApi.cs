@@ -85,6 +85,7 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
     private readonly PassThruStopMsgFilterDelegate _stopMsgFilter;
     private readonly PassThruIoctlDelegate _ioctl;
     private readonly PassThruGetLastErrorDelegate _getLastError;
+    private readonly HashSet<(int ChannelId, int RequestCanId)> _flowControlFilters = [];
 
     public J2534NativeApi(string dllPath)
     {
@@ -164,7 +165,8 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
 
         if (protocolId == Iso15765)
         {
-            InstallFlowControlFilter(channelId);
+            InstallFlowControlFilter(channelId, IsoTpFraming.ObdRequestId);
+            _flowControlFilters.Add(((int)channelId, IsoTpFraming.ObdRequestId));
         }
 
         return (int)channelId;
@@ -177,6 +179,8 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
         {
             throw new PassThruException(status, $"PassThruDisconnect failed: {J2534StatusText.Describe(status)} — {LastErrorText()}");
         }
+
+        _flowControlFilters.RemoveWhere(entry => entry.ChannelId == channelId);
     }
 
     /// <summary>
@@ -204,7 +208,9 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
         }
     }
 
-    public int WriteMsgs(int channelId, byte[] data)
+    public int WriteMsgs(int channelId, byte[] data) => WriteMsgs(channelId, data, IsoTpFraming.ObdRequestId);
+
+    public int WriteMsgs(int channelId, byte[] data, int canId)
     {
         if (data is null || data.Length == 0)
         {
@@ -212,8 +218,14 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
         }
 
         // A J2534 ISO15765 message carries the 4-byte CAN id followed by the ISO-TP frame.
-        // The bridge protocol sends the bare OBD-II payload, so the framing is added here.
-        var message = _protocolId == Iso15765 ? IsoTpFraming.BuildRequest(data) : data;
+        // The bridge protocol sends the bare payload, so the framing is added here. Each
+        // request id needs its own flow-control filter (response canId+8, flow canId).
+        var message = _protocolId == Iso15765 ? IsoTpFraming.BuildRequest(data, canId) : data;
+
+        if (_protocolId == Iso15765 && _flowControlFilters.Add((channelId, canId)))
+        {
+            InstallFlowControlFilter((uint)channelId, canId);
+        }
 
         var msg = NewMessage(_protocolId);
         msg.DataSize = (uint)message.Length;
@@ -229,7 +241,13 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
         return data.Length;
     }
 
-    public int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout)
+    public int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout) =>
+        ReadMsgs(channelId, buffer, out numMsgs, timeout, expectedResponseCanId: null);
+
+    public int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout, int expectedResponseCanId) =>
+        ReadMsgs(channelId, buffer, out numMsgs, timeout, (int?)expectedResponseCanId);
+
+    private int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout, int? expectedResponseCanId)
     {
         numMsgs = 0;
         if (buffer is null || buffer.Length == 0)
@@ -286,7 +304,10 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
                 continue;
             }
 
-            if (!IsoTpFraming.IsObdResponseId(frame.CanId))
+            var matchesResponse = expectedResponseCanId is { } expected
+                ? IsoTpFraming.IsResponseId(frame.CanId, expected)
+                : IsoTpFraming.IsObdResponseId(frame.CanId);
+            if (!matchesResponse)
             {
                 continue;
             }
@@ -308,8 +329,10 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
         }
     }
 
-    private void InstallFlowControlFilter(uint channelId)
+    private void InstallFlowControlFilter(uint channelId, int requestCanId)
     {
+        var responseCanId = requestCanId + 8;
+
         var mask = NewMessage(Iso15765);
         mask.DataSize = 4;
         mask.Data[0] = 0xFF;
@@ -319,17 +342,17 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
 
         var pattern = NewMessage(Iso15765);
         pattern.DataSize = 4;
-        pattern.Data[0] = 0x00;
-        pattern.Data[1] = 0x00;
-        pattern.Data[2] = 0x07;
-        pattern.Data[3] = 0xE8;
+        pattern.Data[0] = (byte)(responseCanId >> 24);
+        pattern.Data[1] = (byte)(responseCanId >> 16);
+        pattern.Data[2] = (byte)(responseCanId >> 8);
+        pattern.Data[3] = (byte)responseCanId;
 
         var flow = NewMessage(Iso15765);
         flow.DataSize = 4;
-        flow.Data[0] = 0x00;
-        flow.Data[1] = 0x00;
-        flow.Data[2] = 0x07;
-        flow.Data[3] = 0xE0;
+        flow.Data[0] = (byte)(requestCanId >> 24);
+        flow.Data[1] = (byte)(requestCanId >> 16);
+        flow.Data[2] = (byte)(requestCanId >> 8);
+        flow.Data[3] = (byte)requestCanId;
 
         var status = _startMsgFilter(channelId, FlowControlFilter, ref mask, ref pattern, ref flow, out _);
         if (status != 0)

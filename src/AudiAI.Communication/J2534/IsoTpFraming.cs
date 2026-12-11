@@ -38,10 +38,16 @@ public static class IsoTpFraming
     public const int MaxSingleFramePayload = 7;
 
     /// <summary>
-    /// Wraps a short OBD-II request in a single-frame ISO-TP message with the functional CAN id.
+    /// Wraps a short request in a single-frame ISO-TP message on the engine ECU id (0x7E0).
     /// Padding to 8 bytes is left to the driver via <c>ISO15765_FRAME_PAD</c>.
     /// </summary>
-    public static byte[] BuildRequest(ReadOnlySpan<byte> payload)
+    public static byte[] BuildRequest(ReadOnlySpan<byte> payload) => BuildRequest(payload, ObdRequestId);
+
+    /// <summary>
+    /// Wraps a short request in a single-frame ISO-TP message on <paramref name="canId"/>.
+    /// The response is expected on <c>canId + 8</c> (VAG/OBD physical addressing).
+    /// </summary>
+    public static byte[] BuildRequest(ReadOnlySpan<byte> payload, int canId)
     {
         if (payload.Length == 0)
         {
@@ -51,15 +57,20 @@ public static class IsoTpFraming
         if (payload.Length > MaxSingleFramePayload)
         {
             throw new ArgumentException(
-                $"An OBD-II request may carry at most {MaxSingleFramePayload} bytes; got {payload.Length}.",
+                $"A request may carry at most {MaxSingleFramePayload} bytes in one frame; got {payload.Length}.",
                 nameof(payload));
         }
 
+        if (canId is < 0 or > 0x7FF)
+        {
+            throw new ArgumentOutOfRangeException(nameof(canId), canId, "An 11-bit CAN id is required.");
+        }
+
         var frame = new byte[5 + payload.Length];
-        frame[0] = 0x00;
-        frame[1] = 0x00;
-        frame[2] = (byte)(ObdRequestId >> 8);
-        frame[3] = (byte)(ObdRequestId & 0xFF);
+        frame[0] = (byte)(canId >> 24);
+        frame[1] = (byte)(canId >> 16);
+        frame[2] = (byte)(canId >> 8);
+        frame[3] = (byte)canId;
         frame[4] = (byte)payload.Length;
         payload.CopyTo(frame.AsSpan(5));
         return frame;
@@ -116,6 +127,9 @@ public static class IsoTpFraming
     /// <summary>True when the id belongs to the legislated OBD-II response range.</summary>
     public static bool IsObdResponseId(int canId) =>
         canId is >= FirstObdResponseId and <= LastObdResponseId;
+
+    /// <summary>True when <paramref name="canId"/> is the expected response id (request id + 8).</summary>
+    public static bool IsResponseId(int canId, int expectedResponseId) => canId == expectedResponseId;
 }
 
 /// <summary>

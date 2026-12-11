@@ -27,8 +27,13 @@ public sealed class NativePassThruApi : IPassThruApi
 
     public int WriteMsgs(int channelId, byte[] data) => _inner.WriteMsgs(channelId, data);
 
+    public int WriteMsgs(int channelId, byte[] data, int canId) => _inner.WriteMsgs(channelId, data, canId);
+
     public int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout)
         => _inner.ReadMsgs(channelId, buffer, out numMsgs, timeout);
+
+    public int ReadMsgs(int channelId, byte[] buffer, out int numMsgs, int timeout, int expectedResponseCanId)
+        => _inner.ReadMsgs(channelId, buffer, out numMsgs, timeout, expectedResponseCanId);
 
     public int ReadBatteryMillivolts(int deviceId) => _inner.ReadBatteryMillivolts(deviceId);
 }
