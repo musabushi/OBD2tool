@@ -1,0 +1,193 @@
+<UserControl x:Class="AudiAI.App.Views.ControlUnitsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Status Row -->
+        <Border Grid.Row="0" Style="{StaticResource DiagnosticCardStyle}" Padding="18,14">
+            <StackPanel>
+                <TextBlock Text="CONTROL UNITS" Style="{StaticResource CardTitleStyle}" />
+                <TextBlock Text="{Binding LibraryStatus}" Style="{StaticResource CaptionStyle}"
+                           Margin="0,6,0,0" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding StatusText}" Style="{StaticResource CaptionStyle}"
+                           Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <!-- Search Inputs -->
+        <Border Grid.Row="1" Style="{StaticResource DiagnosticCardStyle}" Padding="18,14">
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Artikelnummer" Style="{StaticResource CaptionStyle}" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding PartNumber, UpdateSourceTrigger=PropertyChanged}"
+                         Width="240" Margin="0,0,8,0" Style="{StaticResource BaseTextBoxStyle}" />
+
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="Motorkod" Style="{StaticResource CaptionStyle}" />
+                <TextBox Grid.Row="0" Grid.Column="3" Text="{Binding EngineCode, UpdateSourceTrigger=PropertyChanged}"
+                         Width="100" Margin="8,0,0,0" Style="{StaticResource BaseTextBoxStyle}" />
+
+                <Button Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Content="Sök"
+                        Command="{Binding SearchByPartNumberCommand}"
+                        Padding="12,6" Margin="0,0,8,0" HorizontalAlignment="Left" Style="{StaticResource PrimaryButtonStyle}" />
+
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="Chassi" Style="{StaticResource CaptionStyle}" Margin="8,0,0,0" />
+                <TextBox Grid.Row="2" Grid.Column="3" Text="{Binding Chassis, UpdateSourceTrigger=PropertyChanged}"
+                         Width="100" Margin="8,0,0,0" Style="{StaticResource BaseTextBoxStyle}" />
+
+                <Button Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" Content="Bläddra per chassi"
+                        Command="{Binding BrowseChassisCommand}" Padding="12,6"
+                        HorizontalAlignment="Left" Style="{StaticResource SecondaryButtonStyle}" />
+            </Grid>
+        </Border>
+
+        <!-- List & Details -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: Favorites & Label Files -->
+            <Border Grid.Column="0" Style="{StaticResource DiagnosticCardStyle}" Padding="10">
+                <StackPanel>
+                    <TextBlock Text="FAVORITER" Style="{StaticResource CardTitleStyle}" />
+                    <ItemsControl ItemsSource="{Binding Favorites}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource CompactCardStyle}" Margin="0,0,0,4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding}" FontWeight="SemiBold" />
+                                        <Button Grid.Column="1" Content="Ladda"
+                                                Command="{Binding DataContext.LoadFavoriteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Padding="8,2" Margin="8,0,0,0" Style="{StaticResource SecondaryButtonStyle}" />
+                                        <Button Grid.Column="1" Content="Ta bort"
+                                                Command="{Binding DataContext.RemoveFromFavoritesCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Padding="8,2" Margin="8,0,0,0"
+                                                Foreground="{StaticResource DangerBrush}" Background="Transparent" BorderBrush="{StaticResource DangerBrush}" Style="{StaticResource GhostButtonStyle}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Lägg till nuvarande artikelnummer"
+                            Command="{Binding AddToFavoritesCommand}"
+                            Padding="10,4" HorizontalAlignment="Left" Margin="0,8,0,8" Style="{StaticResource SecondaryButtonStyle}" />
+                    <TextBlock Text="CHASSI-FILER" Style="{StaticResource CardTitleStyle}" Margin="0,8,0,0" />
+                    <ListBox ItemsSource="{Binding LabelFiles}"
+                             SelectedItem="{Binding SelectedLabel}"
+                             DisplayMemberPath="DisplayName"
+                             Height="320"
+                             Style="{StaticResource BaseListBoxStyle}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Right: Redirects or Groups -->
+            <Grid Grid.Column="1" Margin="16,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="{Binding SelectedLabel.Id, FallbackValue='(ingen fil vald)'}"
+                           Style="{StaticResource SectionHeadingStyle}" />
+
+                <!-- Redirects -->
+                <StackPanel Grid.Row="1" Visibility="{Binding HasRedirects, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="OMDIRIGERINGAR" Style="{StaticResource CaptionStyle}" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding Redirects}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding TargetId}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="1" Text="{Binding PartNumber}"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="12,0,0,0" />
+                                    </Grid>
+                                    <Border.Style>
+                                        <Style TargetType="Border" BasedOn="{StaticResource CompactCardStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding TargetIsReadable}" Value="False">
+                                                    <Setter Property="Opacity" Value="0.6" />
+                                                    <Setter Property="ToolTip" Value="Krypterad .clb-fil — kan inte läsas utan VCDS." />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Lös upp med artikelnummer"
+                            Command="{Binding ResolveSelectedCommand}"
+                            Padding="10,4" HorizontalAlignment="Left" Margin="0,8,0,0" Style="{StaticResource SecondaryButtonStyle}" />
+                    <Button Content="Exportera mätblock"
+                            Command="{Binding ExportCommand}"
+                            Padding="10,4" HorizontalAlignment="Left" Margin="0,8,0,0" Style="{StaticResource SecondaryButtonStyle}" />
+                </StackPanel>
+
+                <!-- Groups -->
+                <ScrollViewer Grid.Row="1" Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}}"
+                              VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Groups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource CompactCardStyle}" Margin="0,0,0,6">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource PrimaryBrush}" />
+                                        <ItemsControl ItemsSource="{Binding Fields}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,2,0,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding DisplayName}"
+                                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding RangeText}"
+                                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                                   Margin="12,0,0,0" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>
