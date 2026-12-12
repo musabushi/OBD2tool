@@ -143,6 +143,9 @@ public partial class App : Application
         // Read-only battery voltage monitoring (Mode 01 PID 0x42) over that same client.
         services.AddSingleton<BatteryVoltageService>();
 
+        // Readiness/Emissions (Mode 01 PID 0x01) — readiness monitors, MIL, DTC count.
+        services.AddSingleton<ReadinessService>();
+
         // Serialized read-only OBD-II service (PIDs, bitmap, VIN, DTCs, freeze frame) over the
         // same client — one gate so live polling never runs parallel with other requests.
         services.AddSingleton<LiveDataService>();
@@ -213,6 +216,9 @@ public partial class App : Application
         services.AddSingleton(sp =>
             new LiveDataViewModel(sp.GetRequiredService<LiveDataService>()));
         services.AddSingleton(sp =>
+            new ReadinessViewModel(sp.GetRequiredService<ReadinessService>(),
+                sp.GetRequiredService<IOBDIIClient>()));
+        services.AddSingleton(sp =>
             new AutoScanViewModel(sp.GetRequiredService<IAutoScanService>(),
                 sp.GetRequiredService<IDiagnosticSessionManager>()));
         services.AddSingleton<VagCatalogExportService>();
@@ -224,7 +230,24 @@ public partial class App : Application
             sp.GetRequiredService<VagLabelLibrary>(),
             sp.GetRequiredService<AppSettingsService>(),
             sp.GetRequiredService<VagCatalogExportService>()));
-        services.AddSingleton<MainViewModel>();
+        services.AddSingleton<MainViewModel>(sp => new MainViewModel(
+            sp.GetRequiredService<VehicleProfileRegistry>(),
+            sp.GetRequiredService<DashboardViewModel>(),
+            sp.GetRequiredService<InterfacesViewModel>(),
+            sp.GetRequiredService<VehicleViewModel>(),
+            sp.GetRequiredService<DiagnosticsViewModel>(),
+            sp.GetRequiredService<AiMechanicViewModel>(),
+            sp.GetRequiredService<HistoryViewModel>(),
+            sp.GetRequiredService<SettingsViewModel>(),
+            sp.GetRequiredService<ObdIIViewModel>(),
+            sp.GetRequiredService<LiveDataViewModel>(),
+            sp.GetRequiredService<VagCatalogViewModel>(),
+            sp.GetRequiredService<ReportsViewModel>(),
+            sp.GetRequiredService<ECUCodingViewModel>(),
+            sp.GetRequiredService<AdaptationsViewModel>(),
+            sp.GetRequiredService<AutoScanViewModel>(),
+            sp.GetRequiredService<ReadinessViewModel>(),
+            sp.GetRequiredService<IDiagnosticSessionManager>()));
 
         services.AddSingleton<MainWindow>();
 

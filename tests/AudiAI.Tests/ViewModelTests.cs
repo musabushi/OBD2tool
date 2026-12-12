@@ -5,6 +5,7 @@ using AudiAI.App.ViewModels;
 using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Uds;
 using AudiAI.Core.Models;
+using AudiAI.Core.ObdII;
 using AudiAI.Tests.ObdII;
 using AudiAI.Vehicle;
 using AudiAI.Vehicle.Vag;
@@ -36,6 +37,10 @@ public sealed class ViewModelTests
         var autoScan = new AutoScanViewModel(
             new AutoScanService(new UdsService(fakeSessions), fakeSessions, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
             fakeSessions);
+        var fakeClient = new StubObdIIClient();
+        var readiness = new ReadinessViewModel(
+            new ReadinessService(fakeClient, new Mock<Microsoft.Extensions.Logging.ILogger<ReadinessService>>().Object),
+            fakeClient);
 
         return new MainViewModel(
             registry,
@@ -49,8 +54,8 @@ public sealed class ViewModelTests
                 registry.SelectedProfile),
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),
-            new ObdIIViewModel(new LiveDataService(new FakeObdIIClient())),
-            new LiveDataViewModel(new LiveDataService(new FakeObdIIClient())),
+            new ObdIIViewModel(new LiveDataService(fakeClient)),
+            new LiveDataViewModel(new LiveDataService(fakeClient)),
             new VagCatalogViewModel(
                 registry.SelectedProfile,
                 new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-viewmodel-tests")),
@@ -60,7 +65,18 @@ public sealed class ViewModelTests
             new ECUCodingViewModel(),
             new AdaptationsViewModel(),
             autoScan,
+            readiness,
             fakeSessions);
+    }
+
+    private sealed class StubObdIIClient : IOBDIIClient
+    {
+        public bool IsOpen => true;
+        public Task OpenAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task CloseAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<ObdIIResult> SendRequestAsync(ObdIIRequest request, TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(ObdIIResult.Failed("not used"));
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     [Fact]
@@ -78,15 +94,16 @@ public sealed class ViewModelTests
     }
 
     [Fact]
-    public void MainViewModel_ExposesTwelvePagesAndStartsOnDashboard()
+    public void MainViewModel_ExposesThirteenPagesAndStartsOnDashboard()
     {
         var interfaces = new InterfacesViewModel(new FakeDiscoveryService());
         var viewModel = CreateMain(interfaces);
 
-        Assert.Equal(12, viewModel.Pages.Count);
+        Assert.Equal(13, viewModel.Pages.Count);
         Assert.Contains(viewModel.Pages, page => page.Key == "controlunits");
         Assert.Contains(viewModel.Pages, page => page.Key == "autoscan");
         Assert.Contains(viewModel.Pages, page => page.Key == "livedata");
+        Assert.Contains(viewModel.Pages, page => page.Key == "readiness");
         Assert.Contains(viewModel.Pages, page => page.Key == "hardware");
         Assert.Contains(viewModel.Pages, page => page.Key == "faultcodes");
         Assert.Contains(viewModel.Pages, page => page.Key == "aimechanic");

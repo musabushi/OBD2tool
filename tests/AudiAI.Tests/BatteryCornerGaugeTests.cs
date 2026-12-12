@@ -43,6 +43,10 @@ public sealed class BatteryCornerGaugeTests
         var autoScan = new AutoScanViewModel(
             new AutoScanService(new UdsService(sessions), sessions, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
             sessions);
+        var fakeClient = new StubObdIIClient();
+        var readiness = new ReadinessViewModel(
+            new ReadinessService(fakeClient, new Mock<Microsoft.Extensions.Logging.ILogger<ReadinessService>>().Object),
+            fakeClient);
 
         return new MainViewModel(
             registry,
@@ -56,8 +60,8 @@ public sealed class BatteryCornerGaugeTests
                 registry.SelectedProfile),
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),
-            new ObdIIViewModel(new LiveDataService(new FakeObdIIClient())),
-            new LiveDataViewModel(new LiveDataService(new FakeObdIIClient())),
+            new ObdIIViewModel(new LiveDataService(fakeClient)),
+            new LiveDataViewModel(new LiveDataService(fakeClient)),
             new VagCatalogViewModel(
                 registry.SelectedProfile,
                 new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-battery-tests")),
@@ -67,6 +71,7 @@ public sealed class BatteryCornerGaugeTests
             new ECUCodingViewModel(),
             new AdaptationsViewModel(),
             autoScan,
+            readiness,
             sessions);
     }
 
@@ -191,6 +196,16 @@ public sealed class BatteryCornerGaugeTests
         public Task<int?> ReadBatteryMillivoltsAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(_millivolts);
 
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class StubObdIIClient : IOBDIIClient
+    {
+        public bool IsOpen => true;
+        public Task OpenAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task CloseAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<ObdIIResult> SendRequestAsync(ObdIIRequest request, TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(ObdIIResult.Failed("not used"));
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

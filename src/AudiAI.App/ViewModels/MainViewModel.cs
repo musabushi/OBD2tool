@@ -33,6 +33,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ECUCodingViewModel _ecuCoding;
     private readonly AdaptationsViewModel _adaptations;
     private readonly AutoScanViewModel _autoScan;
+    private readonly ReadinessViewModel _readiness;
     private readonly DispatcherTimer _batteryTimer;
     private string _previousPageKey = string.Empty;
 
@@ -52,6 +53,7 @@ public sealed partial class MainViewModel : ObservableObject
         ECUCodingViewModel ecuCoding,
         AdaptationsViewModel adaptations,
         AutoScanViewModel autoScan,
+        ReadinessViewModel readiness,
         IDiagnosticSessionManager? sessions = null)
     {
         _vehicleProfileRegistry = vehicleProfileRegistry;
@@ -69,8 +71,9 @@ public sealed partial class MainViewModel : ObservableObject
         _ecuCoding = ecuCoding;
         _adaptations = adaptations;
         _autoScan = autoScan;
+        _readiness = readiness;
 
-        // 12-page navigation matching the Professional OEM Dark UI spec
+        // 13-page navigation matching the Professional OEM Dark UI spec
         Pages =
         [
             new NavigationEntry("dashboard", "Dashboard", "◈", dashboard),
@@ -81,6 +84,7 @@ public sealed partial class MainViewModel : ObservableObject
             new NavigationEntry("reports", "Reports", "◷", reports),
             new NavigationEntry("settings", "Settings", "⚙", settings),
             new NavigationEntry("autoscan", "Auto Scan", "🔍", _autoScan),
+            new NavigationEntry("readiness", "Readiness", "📋", _readiness),
             new NavigationEntry("livedata", "Live Data", "📈", liveData),
             new NavigationEntry("controlunits", "Control Units", "▦", vag),
             new NavigationEntry("ecucoding", "ECU Coding", "⚙", ecuCoding),

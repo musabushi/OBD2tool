@@ -9,11 +9,11 @@ public sealed class ReadinessModelsTests
     [Fact]
     public void ReadinessResult_ParsesPid01Response_Correctly()
     {
-        // PID 0x01 response: 41 01 [byte0] [byte1] [byte2] [byte3]
+        // PID 0x01 response data bytes: [byte0] [byte1] [byte2] [byte3]
         // byte0 bit7 = MIL, bits0-6 = DTC-count
         // byte1-3 = readiness bitmap (32 monitors, 11 standard)
         // byte0 = 0x80 (MIL=1, DTC-count=0), byte1=0x05, byte2=0x00, byte3=0x00
-        var bytes = new byte[] { 0x41, 0x01, 0x80, 0x05, 0x00, 0x00 };
+        var bytes = new byte[] { 0x80, 0x05, 0x00, 0x00 };
         var result = ReadinessParser.Parse(bytes);
 
         Assert.True(result.MilOn);
@@ -25,7 +25,7 @@ public sealed class ReadinessModelsTests
     public void ReadinessResult_ParsesPid01Response_WithDtcCount()
     {
         // byte0 = 0x85 (MIL=1, DTC-count=5)
-        var bytes = new byte[] { 0x41, 0x01, 0x85, 0x05, 0x00, 0x00 };
+        var bytes = new byte[] { 0x85, 0x05, 0x00, 0x00 };
         var result = ReadinessParser.Parse(bytes);
 
         Assert.True(result.MilOn);
@@ -36,7 +36,7 @@ public sealed class ReadinessModelsTests
     public void ReadinessResult_ParsesPid01Response_MilOff()
     {
         // byte0 = 0x00 (MIL=0, DTC-count=0)
-        var bytes = new byte[] { 0x41, 0x01, 0x00, 0x00, 0x00, 0x00 };
+        var bytes = new byte[] { 0x00, 0x00, 0x00, 0x00 };
         var result = ReadinessParser.Parse(bytes);
 
         Assert.False(result.MilOn);

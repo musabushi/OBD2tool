@@ -1,0 +1,103 @@
+<UserControl x:Class="AudiAI.App.Views.ReadinessView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:vm="clr-namespace:AudiAI.App.ViewModels"
+             xmlns:conv="clr-namespace:AudiAI.App.Converters"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:ReadinessViewModel, IsDesignTimeCreatable=False}"
+             d:DesignHeight="600" d:DesignWidth="900">
+
+    <UserControl.Resources>
+        <conv:BoolToSvConverter x:Key="BoolToSv" />
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Text="Readiness / Emissions" Style="{StaticResource HeaderTextStyle}" />
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                <Ellipse Width="12" Height="12" Margin="0,0,6,0"
+                         Fill="{Binding MilOn, Converter={StaticResource MilToBrush}}"
+                         ToolTip="{Binding MilOn, Converter={StaticResource MilToTooltip}}" />
+                <TextBlock Text="{Binding MilOn, Converter={StaticResource MilToText}}"
+                           VerticalAlignment="Center"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="  |  DTC: "
+                           VerticalAlignment="Center"
+                           Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Text="{Binding DtcCount}"
+                           VerticalAlignment="Center"
+                           FontWeight="SemiBold" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Toolbar -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+            <Button Content="Läs Readiness"
+                    Command="{Binding ReadReadinessCommand}"
+                    IsEnabled="{Binding CanRead}"
+                    Width="140"
+                    Height="36"
+                    Style="{StaticResource PrimaryButtonStyle}" />
+
+            <TextBlock Text="{Binding StatusText}"
+                       VerticalAlignment="Center"
+                       Margin="12,0,0,0"
+                       Style="{StaticResource BodyTextStyle}"
+                       Foreground="{StaticResource TextSecondaryBrush}" />
+        </StackPanel>
+
+        <!-- Results Table -->
+        <DataGrid Grid.Row="2"
+                  ItemsSource="{Binding Monitors}"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  CanUserSortColumns="True"
+                  CanUserResizeColumns="True"
+                  HeadersVisibility="Column"
+                  GridLinesVisibility="Horizontal"
+                  AlternatingRowBackground="{StaticResource AlternatingRowBrush}"
+                  RowBackground="{StaticResource RowBackgroundBrush}"
+                  BorderBrush="{StaticResource BorderBrush}"
+                  BorderThickness="1"
+                  Margin="0,8,0,0">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Monitor"
+                                    Binding="{Binding Name}"
+                                    Width="*"
+                                    HeaderStyle="{StaticResource DataGridColumnHeaderStyle}" />
+                <DataGridTextColumn Header="Stöds"
+                                    Binding="{Binding Supported, Converter={StaticResource BoolToSv}}"
+                                    Width="80"
+                                    HeaderStyle="{StaticResource DataGridColumnHeaderStyle}"
+                                    CellStyle="{StaticResource CenterCellStyle}" />
+                <DataGridTextColumn Header="Testad"
+                                    Binding="{Binding Tested, Converter={StaticResource BoolToSv}}"
+                                    Width="80"
+                                    HeaderStyle="{StaticResource DataGridColumnHeaderStyle}"
+                                    CellStyle="{StaticResource CenterCellStyle}" />
+                <DataGridTextColumn Header="Status"
+                                    Binding="{Binding StatusText}"
+                                    Width="150"
+                                    HeaderStyle="{StaticResource DataGridColumnHeaderStyle}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Legend -->
+        <TextBlock Grid.Row="3"
+                   Text="Grönt = Stöds och testad (OK)  |  Gul = Stöds men ej testad  |  Röd = Ej stödd"
+                   Foreground="{StaticResource TextMutedBrush}"
+                   Margin="0,12,0,0"
+                   FontSize="12" />
+    </Grid>
+</UserControl>
