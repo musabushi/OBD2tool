@@ -12,15 +12,15 @@ public sealed partial class AdaptationsViewModel : ObservableObject
         Ecus =
         [
             new EcuInfo("01 - Motor", "Motorstyrning", true),
-            new EcuInfo("02 - Automatväxlare", "Automatväxellåda", false),
+            new EcuInfo("02 - Automatväxellåda", "Automatväxellåda", false),
             new EcuInfo("03 - Bromsar", "ABS/ESP", false),
             new EcuInfo("08 - AC/Climatronic", "Klimatanläggning", false),
             new EcuInfo("09 - Centralenhet", "Central elektrisk enhet", false),
             new EcuInfo("15 - Airbag", "Krockkuddar", false),
             new EcuInfo("17 - Instrument", "Kombiinstrument", false),
             new EcuInfo("19 - CAN-gateway", "CAN-gateway", false),
-            new EcuInfo("42 - Dörrför", "Förardörr", false),
-            new EcuInfo("52 - Dörrpass", "Passagerardörr", false),
+            new EcuInfo("42 - Förardörr", "Förardörr", false),
+            new EcuInfo("52 - Passagerardörr", "Passagerardörr", false),
         ];
     }
 
@@ -45,14 +45,14 @@ public sealed partial class AdaptationsViewModel : ObservableObject
     {
         AvailableChannels.Clear();
 
-        // Placeholder channels for demo purposes
+        // Placeholder channels for demo purposes (read-only)
         if (ecu.Name.StartsWith("01"))
         {
-            AvailableChannels.Add(new AdaptationChannel("001", "Tomgångsdrehzahl", "800 rpm", "750-900 rpm", false));
-            AvailableChannels.Add(new AdaptationChannel("002", "Startdväsning", "Aktiv", "Aktiv/Inaktiv", false));
-            AvailableChannels.Add(new AdaptationChannel("003", "Start/stopp-funktion", "Aktiv", "Aktiv/Inaktiv", true));
+            AvailableChannels.Add(new AdaptationChannel("001", "Tomgångsvarvtal", "800 rpm", "750-900 rpm", false));
+            AvailableChannels.Add(new AdaptationChannel("002", "Startspärr", "Aktiv", "Aktiv/Inaktiv", false));
+            AvailableChannels.Add(new AdaptationChannel("003", "Start/stopp-funktion", "Aktiv", "Aktiv/Inaktiv", false));
             AvailableChannels.Add(new AdaptationChannel("004", "AC-kompressor", "På vid avfrostning", "På/Av", false));
-            AvailableChannels.Add(new AdaptationChannel("005", "Väljning av drivlina", "Framhjulsdrift", "Fram/Allhjulsdrift", false));
+            AvailableChannels.Add(new AdaptationChannel("005", "Val av drivlina", "Framhjulsdrift", "Fram/Allhjulsdrift", false));
         }
         else
         {
@@ -81,7 +81,7 @@ public sealed partial class AdaptationsViewModel : ObservableObject
         {
             return;
         }
-        // TODO: Implement writing channel value to ECU (requires safety confirmation)
+        // Skrivning till ECU är avstängd: denna version är strikt skrivskyddad.
         await Task.CompletedTask;
     }
 }

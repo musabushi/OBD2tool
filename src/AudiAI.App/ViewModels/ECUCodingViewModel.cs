@@ -12,9 +12,9 @@ public sealed partial class ECUCodingViewModel : ObservableObject
         AvailableFeatures =
         [
             new CodingFeature("Ljus", "Kodning av ljusfunktioner (dagljus, fjärrljus, osv.)", false),
-            new CodingFeature("Dörrar", "Centralåsning, komfortöppning, barnläte", false),
+            new CodingFeature("Dörrar", "Centrallåsning, komfortöppning, barnlås", false),
             new CodingFeature("Instrumentpanel", "Visning av bränsleförbrukning, temperaturer, osv.", false),
-            new CodingFeature("Motor", "Start/stopp, tomgång, motorställning", false),
+            new CodingFeature("Motor", "Start/stopp, tomgång, motorinställning", false),
             new CodingFeature("Komfort", "Fönsterhissar, speglar, säten", false),
         ];
     }
@@ -45,7 +45,7 @@ public sealed partial class ECUCodingViewModel : ObservableObject
     [RelayCommand]
     private async Task WriteCodingAsync()
     {
-        // TODO: Implement writing coding to ECU (requires safety confirmation)
+        // Skrivning till ECU är avstängd: denna version är strikt skrivskyddad.
         await Task.CompletedTask;
     }
 }
