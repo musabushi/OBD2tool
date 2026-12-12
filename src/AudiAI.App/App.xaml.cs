@@ -8,6 +8,7 @@ using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Discovery;
 using AudiAI.Communication.J2534;
 using AudiAI.Communication.ObdII;
+using AudiAI.Communication.Pdu;
 using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Uds;
 using AudiAI.Communication.Usb;
@@ -124,7 +125,8 @@ public partial class App : Application
                 j2534ExePath,
                 j2534Factory,
                 vasHost: "192.168.13.69",
-                vasPort: 13400);
+                vasPort: 13400,
+                pduApiFactory: () => PduApiLoader.TryLoadDefault(out _));
         });
 
         // OBD-II client bound to an already-open session. It never opens a new

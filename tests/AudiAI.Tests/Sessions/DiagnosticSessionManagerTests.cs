@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Models;
+using AudiAI.Tests.Pdu;
 using Xunit;
 
 namespace AudiAI.Tests.Sessions;
@@ -174,6 +175,70 @@ public sealed class DiagnosticSessionManagerTests
         Assert.Null(await manager.TryReadBatteryMillivoltsAsync("j2534:MongoosePro JLR"));
 
         await serverTask;
+    }
+
+    [Fact]
+    public async Task Manager_PrefersPduApi_ForVas6154()
+    {
+        var descriptor = new DiagnosticInterfaceDescriptor
+        {
+            Id = "vas6154",
+            DisplayName = "VAS 6154",
+            Technology = "VAS 6154",
+        };
+        var discovery = new FakeDiscoveryService(descriptor);
+        var api = new FakePduApi();
+
+        var manager = new DiagnosticSessionManager(
+            discovery,
+            @"C:\tools\AudiAI.Bridge32.exe",
+            (_, _) => throw new InvalidOperationException("J2534 must not be used for VAS."),
+            pduApiFactory: () => api);
+
+        var session = await manager.OpenSession("vas6154");
+
+        Assert.True(session.IsOpen);
+        Assert.Equal("VAS 6154", session.InterfaceName);
+        Assert.Contains("Connect", api.Calls);
+
+        await manager.CloseSession("vas6154");
+        Assert.False(session.IsOpen);
+        Assert.Contains("Destruct", api.Calls);
+        Assert.True(api.IsDisposed);
+    }
+
+    [Fact]
+    public async Task Manager_FallsBackToTcp_WhenPduApiCannotOpen()
+    {
+        var descriptor = new DiagnosticInterfaceDescriptor
+        {
+            Id = "vas6154",
+            DisplayName = "VAS 6154",
+            Technology = "VAS 6154",
+        };
+        var discovery = new FakeDiscoveryService(descriptor);
+        var api = new FakePduApi();
+        api.Modules.Clear();
+
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var vasPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        var manager = new DiagnosticSessionManager(
+            discovery,
+            @"C:\tools\AudiAI.Bridge32.exe",
+            (_, _) => throw new InvalidOperationException("J2534 must not be used for VAS."),
+            vasHost: "127.0.0.1",
+            vasPort: vasPort,
+            pduApiFactory: () => api);
+
+        var session = await manager.OpenSession("vas6154");
+
+        Assert.True(session.IsOpen);
+        Assert.IsType<Vas6154DiagnosticSession>(session);
+        Assert.DoesNotContain("Connect", api.Calls);
+
+        await manager.CloseSession("vas6154");
     }
 
     private static (BridgeClient Client, Task ServerTask) CreateBridgeChain()

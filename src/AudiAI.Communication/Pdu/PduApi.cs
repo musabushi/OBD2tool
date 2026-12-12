@@ -1,0 +1,592 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using AudiAI.Core.Abstractions;
+
+namespace AudiAI.Communication.Pdu;
+
+/// <summary>
+/// Locates the installed VW D-PDU API DLL. The environment variable
+/// <c>AUDI_PDUAPI_DLL</c> wins, then the documented install locations.
+/// </summary>
+public static class PduApiLocator
+{
+    public const string EnvironmentVariable = "AUDI_PDUAPI_DLL";
+
+    private static readonly string[] CandidatePaths =
+    [
+        @"C:\Program Files\VW_PDUAPI_OS\PDUAPI_VW.dll",
+        @"C:\Program Files (x86)\VCTool\PDU-APIs\VW_D_PDU_API_VCTOOL_34_0_0_X64\PDUAPI_VW.dll",
+    ];
+
+    /// <summary>Returns an existing DLL path, or null when the D-PDU API is not installed.</summary>
+    public static string? Resolve()
+    {
+        var fromEnvironment = Environment.GetEnvironmentVariable(EnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(fromEnvironment) && File.Exists(fromEnvironment))
+        {
+            return fromEnvironment;
+        }
+
+        foreach (var candidate in CandidatePaths)
+        {
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>Loads <c>PDUAPI_VW.dll</c> and binds the ISO 22900-2 exports.</summary>
+public static class PduApiLoader
+{
+    /// <summary>Loads the first installed D-PDU API DLL, or returns null when none is usable.</summary>
+    public static IPduApi? TryLoadDefault(out string? error)
+    {
+        var dllPath = PduApiLocator.Resolve();
+        if (dllPath is null)
+        {
+            error = "Ingen D-PDU API-dll hittades (PDUAPI_VW.dll).";
+            return null;
+        }
+
+        return TryLoad(dllPath, out var api, out error) ? api : null;
+    }
+
+    public static bool TryLoad(string dllPath, out IPduApi? api, out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(dllPath);
+        api = null;
+
+        IntPtr handle;
+        try
+        {
+            handle = NativeLibrary.Load(dllPath);
+        }
+        catch (Exception ex)
+        {
+            error = $"D-PDU API-dll:en kunde inte laddas: {ex.Message}";
+            return false;
+        }
+
+        var construct = GetDelegate<PduApi.ConstructDelegate>(handle, "PDUConstruct", out error);
+        var destruct = GetDelegate<PduApi.DestructDelegate>(handle, "PDUDestruct", out var destructError);
+        error ??= destructError;
+        var getModuleIds = GetDelegate<PduApi.GetModuleIdsDelegate>(handle, "PDUGetModuleIds", out var getModulesError);
+        error ??= getModulesError;
+        var destroyItem = GetDelegate<PduApi.DestroyItemDelegate>(handle, "PDUDestroyItem", out var destroyItemError);
+        error ??= destroyItemError;
+        var moduleConnect = GetDelegate<PduApi.ModuleConnectDelegate>(handle, "PDUModuleConnect", out var moduleConnectError);
+        error ??= moduleConnectError;
+        var moduleDisconnect = GetDelegate<PduApi.ModuleDisconnectDelegate>(handle, "PDUModuleDisconnect", out var moduleDisconnectError);
+        error ??= moduleDisconnectError;
+        var getObjectId = GetDelegate<PduApi.GetObjectIdDelegate>(handle, "PDUGetObjectId", out var getObjectIdError);
+        error ??= getObjectIdError;
+        var createCll = GetDelegate<PduApi.CreateComLogicalLinkDelegate>(handle, "PDUCreateComLogicalLink", out var createCllError);
+        error ??= createCllError;
+        var setComParam = GetDelegate<PduApi.SetComParamDelegate>(handle, "PDUSetComParam", out var setComParamError);
+        error ??= setComParamError;
+        var connect = GetDelegate<PduApi.ConnectDelegate>(handle, "PDUConnect", out var connectError);
+        error ??= connectError;
+        var disconnect = GetDelegate<PduApi.DisconnectDelegate>(handle, "PDUDisconnect", out var disconnectError);
+        error ??= disconnectError;
+        var destroyCll = GetDelegate<PduApi.DestroyComLogicalLinkDelegate>(handle, "PDUDestroyComLogicalLink", out var destroyCllError);
+        error ??= destroyCllError;
+        var startComPrimitive = GetDelegate<PduApi.StartComPrimitiveDelegate>(handle, "PDUStartComPrimitive", out var startComPrimitiveError);
+        error ??= startComPrimitiveError;
+        var getEventItem = GetDelegate<PduApi.GetEventItemDelegate>(handle, "PDUGetEventItem", out var getEventItemError);
+        error ??= getEventItemError;
+        var cancelComPrimitive = GetDelegate<PduApi.CancelComPrimitiveDelegate>(handle, "PDUCancelComPrimitive", out var cancelComPrimitiveError);
+        error ??= cancelComPrimitiveError;
+
+        if (error is not null)
+        {
+            NativeLibrary.Free(handle);
+            return false;
+        }
+
+        api = new PduApi(
+            handle,
+            construct!,
+            destruct!,
+            getModuleIds!,
+            destroyItem!,
+            moduleConnect!,
+            moduleDisconnect!,
+            getObjectId!,
+            createCll!,
+            setComParam!,
+            connect!,
+            disconnect!,
+            destroyCll!,
+            startComPrimitive!,
+            getEventItem!,
+            cancelComPrimitive!);
+        return true;
+    }
+
+    private static TDelegate? GetDelegate<TDelegate>(IntPtr handle, string name, out string? error)
+        where TDelegate : Delegate
+    {
+        error = null;
+        if (!NativeLibrary.TryGetExport(handle, name, out var address))
+        {
+            error = $"Exporten '{name}' saknas i D-PDU API-dll:en.";
+            return null;
+        }
+
+        return Marshal.GetDelegateForFunctionPointer<TDelegate>(address);
+    }
+}
+
+/// <summary>Native ISO 22900-2 implementation of <see cref="IPduApi"/>.</summary>
+internal sealed class PduApi : IPduApi
+{
+    private const uint MaxModuleEntries = 64;
+    private const uint MaxResultBytes = 65535;
+
+    private readonly IntPtr _library;
+    private readonly ConstructDelegate _construct;
+    private readonly DestructDelegate _destruct;
+    private readonly GetModuleIdsDelegate _getModuleIds;
+    private readonly DestroyItemDelegate _destroyItem;
+    private readonly ModuleConnectDelegate _moduleConnect;
+    private readonly ModuleDisconnectDelegate _moduleDisconnect;
+    private readonly GetObjectIdDelegate _getObjectId;
+    private readonly CreateComLogicalLinkDelegate _createComLogicalLink;
+    private readonly SetComParamDelegate _setComParam;
+    private readonly ConnectDelegate _connect;
+    private readonly DisconnectDelegate _disconnect;
+    private readonly DestroyComLogicalLinkDelegate _destroyComLogicalLink;
+    private readonly StartComPrimitiveDelegate _startComPrimitive;
+    private readonly GetEventItemDelegate _getEventItem;
+    private readonly CancelComPrimitiveDelegate _cancelComPrimitive;
+
+    private bool _disposed;
+
+    internal PduApi(
+        IntPtr library,
+        ConstructDelegate construct,
+        DestructDelegate destruct,
+        GetModuleIdsDelegate getModuleIds,
+        DestroyItemDelegate destroyItem,
+        ModuleConnectDelegate moduleConnect,
+        ModuleDisconnectDelegate moduleDisconnect,
+        GetObjectIdDelegate getObjectId,
+        CreateComLogicalLinkDelegate createComLogicalLink,
+        SetComParamDelegate setComParam,
+        ConnectDelegate connect,
+        DisconnectDelegate disconnect,
+        DestroyComLogicalLinkDelegate destroyComLogicalLink,
+        StartComPrimitiveDelegate startComPrimitive,
+        GetEventItemDelegate getEventItem,
+        CancelComPrimitiveDelegate cancelComPrimitive)
+    {
+        _library = library;
+        _construct = construct;
+        _destruct = destruct;
+        _getModuleIds = getModuleIds;
+        _destroyItem = destroyItem;
+        _moduleConnect = moduleConnect;
+        _moduleDisconnect = moduleDisconnect;
+        _getObjectId = getObjectId;
+        _createComLogicalLink = createComLogicalLink;
+        _setComParam = setComParam;
+        _connect = connect;
+        _disconnect = disconnect;
+        _destroyComLogicalLink = destroyComLogicalLink;
+        _startComPrimitive = startComPrimitive;
+        _getEventItem = getEventItem;
+        _cancelComPrimitive = cancelComPrimitive;
+    }
+
+    public uint Construct() => _construct(IntPtr.Zero, IntPtr.Zero);
+
+    public uint Destruct() => _destruct();
+
+    public OperationResult<IReadOnlyList<PduModuleInfo>> GetModules()
+    {
+        var result = _getModuleIds(out var itemPointer);
+        if (result != PduConstants.StatusNoError)
+        {
+            return OperationResult<IReadOnlyList<PduModuleInfo>>.Failed(
+                $"PDUGetModuleIds misslyckades (0x{result:X8}).");
+        }
+
+        if (itemPointer == IntPtr.Zero)
+        {
+            return OperationResult<IReadOnlyList<PduModuleInfo>>.Ok(Array.Empty<PduModuleInfo>());
+        }
+
+        try
+        {
+            var item = Marshal.PtrToStructure<PduStructs.ModuleItem>(itemPointer);
+            if (item.ItemType != PduConstants.ItemTypeModuleId
+                || item.NumEntries > MaxModuleEntries
+                || (item.NumEntries > 0 && item.ModuleData == IntPtr.Zero))
+            {
+                return OperationResult<IReadOnlyList<PduModuleInfo>>.Failed(
+                    "PDUGetModuleIds returnerade en oväntad modullista.");
+            }
+
+            var modules = new List<PduModuleInfo>((int)item.NumEntries);
+            var entrySize = Marshal.SizeOf<PduStructs.ModuleData>();
+            for (var index = 0u; index < item.NumEntries; index++)
+            {
+                var entry = Marshal.PtrToStructure<PduStructs.ModuleData>(
+                    IntPtr.Add(item.ModuleData, checked((int)index) * entrySize));
+                modules.Add(new PduModuleInfo(
+                    entry.ModuleTypeId,
+                    entry.HMod,
+                    Marshal.PtrToStringAnsi(entry.VendorModuleName) ?? string.Empty,
+                    Marshal.PtrToStringAnsi(entry.VendorAdditionalInfo) ?? string.Empty,
+                    entry.ModuleStatus));
+            }
+
+            return OperationResult<IReadOnlyList<PduModuleInfo>>.Ok(modules);
+        }
+        finally
+        {
+            _destroyItem(itemPointer);
+        }
+    }
+
+    public uint ModuleConnect(uint hMod) => _moduleConnect(hMod);
+
+    public uint ModuleDisconnect(uint hMod) => _moduleDisconnect(hMod);
+
+    public uint GetObjectId(uint objectType, string shortName, out uint objectId) =>
+        _getObjectId(objectType, shortName, out objectId);
+
+    public uint CreateComLogicalLink(
+        uint hMod,
+        uint busTypeId,
+        uint protocolId,
+        IReadOnlyList<PduPin> pins,
+        uint resourceId,
+        out uint cllHandle)
+    {
+        ArgumentNullException.ThrowIfNull(pins);
+
+        var pinSize = Marshal.SizeOf<PduStructs.PinData>();
+        var pinPointer = Marshal.AllocHGlobal(pinSize * pins.Count);
+        try
+        {
+            for (var index = 0; index < pins.Count; index++)
+            {
+                Marshal.StructureToPtr(
+                    new PduStructs.PinData
+                    {
+                        DlCPinNumber = pins[index].Number,
+                        DlCPinTypeId = pins[index].PinTypeId,
+                    },
+                    IntPtr.Add(pinPointer, index * pinSize),
+                    fDeleteOld: false);
+            }
+
+            var resource = new PduStructs.ResourceData
+            {
+                BusTypeId = busTypeId,
+                ProtocolId = protocolId,
+                NumPinData = (uint)pins.Count,
+                DlCPinData = pinPointer,
+            };
+
+            return _createComLogicalLink(
+                hMod,
+                ref resource,
+                resourceId,
+                IntPtr.Zero,
+                out cllHandle,
+                IntPtr.Zero);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(pinPointer);
+        }
+    }
+
+    public uint SetComParam(
+        uint hMod,
+        uint cllHandle,
+        uint comParamId,
+        uint comParamDataType,
+        uint comParamClass,
+        uint value)
+    {
+        var valuePointer = Marshal.AllocHGlobal(sizeof(uint));
+        try
+        {
+            Marshal.WriteInt32(valuePointer, unchecked((int)value));
+            var item = new PduStructs.ParamItem
+            {
+                ItemType = PduConstants.ItemTypeParam,
+                ComParamId = comParamId,
+                ComParamDataType = comParamDataType,
+                ComParamClass = comParamClass,
+                ComParamData = valuePointer,
+            };
+
+            return _setComParam(hMod, cllHandle, ref item);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(valuePointer);
+        }
+    }
+
+    public uint Connect(uint hMod, uint cllHandle) => _connect(hMod, cllHandle);
+
+    public uint Disconnect(uint hMod, uint cllHandle) => _disconnect(hMod, cllHandle);
+
+    public uint DestroyComLogicalLink(uint hMod, uint cllHandle) =>
+        _destroyComLogicalLink(hMod, cllHandle);
+
+    public uint StartSendReceive(
+        uint hMod,
+        uint cllHandle,
+        byte[] data,
+        bool useWorkingBuffer,
+        out uint copHandle)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (data.Length == 0)
+        {
+            throw new ArgumentException("Request data is empty.", nameof(data));
+        }
+
+        var dataPointer = Marshal.AllocHGlobal(data.Length);
+        var expectedPointer = Marshal.AllocHGlobal(Marshal.SizeOf<PduStructs.ExpectedResponseData>() * 2);
+        var maskPointer = Marshal.AllocHGlobal(2);
+        var positivePatternPointer = Marshal.AllocHGlobal(2);
+        var negativePatternPointer = Marshal.AllocHGlobal(2);
+        try
+        {
+            Marshal.Copy(data, 0, dataPointer, data.Length);
+
+            // Acceptance filtering as in the vendor demonstrator: one positive (service + 0x40)
+            // and one negative (0x7F) expected response.
+            Marshal.WriteByte(maskPointer, 0xFF);
+            Marshal.WriteByte(positivePatternPointer, (byte)(data[0] + 0x40));
+            Marshal.WriteByte(negativePatternPointer, 0x7F);
+
+            var expectedSize = Marshal.SizeOf<PduStructs.ExpectedResponseData>();
+            Marshal.StructureToPtr(
+                new PduStructs.ExpectedResponseData
+                {
+                    ResponseType = 0,
+                    AcceptanceId = 1,
+                    NumMaskPatternBytes = 1,
+                    MaskData = maskPointer,
+                    PatternData = positivePatternPointer,
+                },
+                expectedPointer,
+                fDeleteOld: false);
+            Marshal.StructureToPtr(
+                new PduStructs.ExpectedResponseData
+                {
+                    ResponseType = 1,
+                    AcceptanceId = 2,
+                    NumMaskPatternBytes = 1,
+                    MaskData = maskPointer,
+                    PatternData = negativePatternPointer,
+                },
+                IntPtr.Add(expectedPointer, expectedSize),
+                fDeleteOld: false);
+
+            var control = new PduStructs.ComPrimitiveControlData
+            {
+                Time = 0,
+                NumSendCycles = 1,
+                NumReceiveCycles = 1,
+                TempParamUpdate = useWorkingBuffer ? 1u : 0u,
+                TxFlag = default,
+                NumPossibleExpectedResponses = 2,
+                ExpectedResponseArray = expectedPointer,
+            };
+
+            return _startComPrimitive(
+                hMod,
+                cllHandle,
+                PduConstants.CoPSendRecv,
+                (uint)data.Length,
+                dataPointer,
+                ref control,
+                IntPtr.Zero,
+                out copHandle);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(dataPointer);
+            Marshal.FreeHGlobal(expectedPointer);
+            Marshal.FreeHGlobal(maskPointer);
+            Marshal.FreeHGlobal(positivePatternPointer);
+            Marshal.FreeHGlobal(negativePatternPointer);
+        }
+    }
+
+    public uint GetEventItem(uint hMod, uint cllHandle, out PduEvent item)
+    {
+        var result = _getEventItem(hMod, cllHandle, out var itemPointer);
+        if (result != PduConstants.StatusNoError || itemPointer == IntPtr.Zero)
+        {
+            item = default;
+            return result == PduConstants.StatusNoError ? 1u : result;
+        }
+
+        try
+        {
+            item = Decode(Marshal.PtrToStructure<PduStructs.EventItem>(itemPointer));
+            return PduConstants.StatusNoError;
+        }
+        finally
+        {
+            _destroyItem(itemPointer);
+        }
+    }
+
+    public uint CancelComPrimitive(uint hMod, uint cllHandle, uint copHandle) =>
+        _cancelComPrimitive(hMod, cllHandle, copHandle);
+
+    private static PduEvent Decode(PduStructs.EventItem item)
+    {
+        switch (item.ItemType)
+        {
+            case PduConstants.ItemTypeResult:
+            {
+                if (item.Data == IntPtr.Zero)
+                {
+                    return new PduEvent(item.ItemType, item.HCop, 0, 0, 0, Array.Empty<byte>());
+                }
+
+                var result = Marshal.PtrToStructure<PduStructs.ResultData>(item.Data);
+                var data = Array.Empty<byte>();
+                if (result.NumDataBytes is > 0 and <= MaxResultBytes && result.DataBytes != IntPtr.Zero)
+                {
+                    data = new byte[result.NumDataBytes];
+                    Marshal.Copy(result.DataBytes, data, 0, data.Length);
+                }
+
+                return new PduEvent(item.ItemType, item.HCop, 0, 0, 0, data);
+            }
+
+            case PduConstants.ItemTypeError:
+            {
+                if (item.Data == IntPtr.Zero)
+                {
+                    return new PduEvent(item.ItemType, item.HCop, 0, 0, 0, Array.Empty<byte>());
+                }
+
+                var error = Marshal.PtrToStructure<PduStructs.ErrorData>(item.Data);
+                return new PduEvent(
+                    item.ItemType,
+                    item.HCop,
+                    0,
+                    error.ErrorCodeId,
+                    error.ExtraErrorInfoId,
+                    Array.Empty<byte>());
+            }
+
+            case PduConstants.ItemTypeStatus:
+                return new PduEvent(
+                    item.ItemType,
+                    item.HCop,
+                    item.Data == IntPtr.Zero ? 0 : unchecked((uint)Marshal.ReadInt32(item.Data)),
+                    0,
+                    0,
+                    Array.Empty<byte>());
+
+            case PduConstants.ItemTypeInfo:
+                return new PduEvent(
+                    item.ItemType,
+                    item.HCop,
+                    item.Data == IntPtr.Zero ? 0 : unchecked((uint)Marshal.ReadInt32(item.Data)),
+                    0,
+                    0,
+                    Array.Empty<byte>());
+
+            default:
+                return new PduEvent(item.ItemType, item.HCop, 0, 0, 0, Array.Empty<byte>());
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        NativeLibrary.Free(_library);
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint ConstructDelegate(IntPtr optionStr, IntPtr apiTag);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint DestructDelegate();
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint GetModuleIdsDelegate(out IntPtr moduleItemList);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint DestroyItemDelegate(IntPtr item);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint ModuleConnectDelegate(uint hMod);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint ModuleDisconnectDelegate(uint hMod);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint GetObjectIdDelegate(
+        uint objectType,
+        [MarshalAs(UnmanagedType.LPStr)] string shortName,
+        out uint objectId);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint CreateComLogicalLinkDelegate(
+        uint hMod,
+        ref PduStructs.ResourceData resourceData,
+        uint resourceId,
+        IntPtr cllTag,
+        out uint cllHandle,
+        IntPtr cllCreateFlag);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint SetComParamDelegate(
+        uint hMod,
+        uint cllHandle,
+        ref PduStructs.ParamItem paramItem);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint ConnectDelegate(uint hMod, uint cllHandle);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint DisconnectDelegate(uint hMod, uint cllHandle);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint DestroyComLogicalLinkDelegate(uint hMod, uint cllHandle);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint StartComPrimitiveDelegate(
+        uint hMod,
+        uint cllHandle,
+        uint copType,
+        uint copDataSize,
+        IntPtr copData,
+        ref PduStructs.ComPrimitiveControlData controlData,
+        IntPtr copTag,
+        out uint copHandle);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint GetEventItemDelegate(uint hMod, uint cllHandle, out IntPtr eventItem);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint CancelComPrimitiveDelegate(uint hMod, uint cllHandle, uint copHandle);
+}

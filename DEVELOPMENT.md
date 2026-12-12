@@ -102,9 +102,10 @@ selects the implementation from `descriptor.Technology`:
 - `J2534` → `J2534DiagnosticSession` over a `BridgeClient` that starts
   `AudiAI.J2534Host --j2534` as a 32-bit process. The session opens the device
   (`PassThruOpen`) and closes it; no channel is connected and no message is sent.
-- `VAS 6154` → `Vas6154DiagnosticSession` over a direct TCP/IP DoIP connection to
-  `192.168.13.69:13400`. The USB path is an explicit `OpenUsbAsync` stub that throws
-  `NotSupportedException`; it is not silently tried through TCP.
+- `VAS 6154` → `Vas6154PduSession` over VW's ISO 22900-2 D-PDU API
+  (`PDUAPI_VW.dll`), which drives the cable over USB. If the PDU API cannot open, the
+  manager falls back to the experimental `Vas6154DiagnosticSession` USB path and finally to
+  a direct TCP/IP DoIP connection to `192.168.13.69:13400`.
 
 The manager caches one open session per interface id and refuses unknown technologies. There is
 no shared transport and no fallback from one cable to the other: mixing them would make it
@@ -138,7 +139,7 @@ Verification status:
 | J2534 host finds the driver and answers `PassThruOpen` | Verified earlier, `STATUS_NOERROR` |
 | `PassThruConnect` against an A3 8P | **Not run** |
 | VAS DoIP connect | **Not verified** (port 13400 not listening when checked) |
-| VAS USB path | **Not implemented** (explicit stub) |
+| VAS USB path | Now via VW's D-PDU API (`PDUAPI_VW.dll`); unit-tested with a fake API, module discovery verified against the installed DLL, read on the car still pending |
 | Any vehicle message | Never sent |
 
 Remaining hardware gates are unchanged: do not claim A3 8P communication, protocol support or
@@ -332,6 +333,22 @@ Volkswagens egna PDU API finns installerat (`C:\Program Files\VW_PDUAPI_OE`, `C:
 
 `Vas6154Detector` matchar nu också på hårdvaru-id `VID_103A&PID_6154` utöver visningsnamnet, så kabeln rapporteras som `DevicePresent` även om den visas som en generisk "USB-enhet". Kommunikation är inte påstådd — bara att enheten finns.
 
+### VAS 6154 via VW D-PDU API (2026-12-12)
+
+Kabeln kan nås via Volkswagens ISO 22900-2 D-PDU API (`PDUAPI_VW.dll`). Det är nu appens första väg
+för VAS 6154:
+
+- `PduApi` binder de dokumenterade exporterna (`PDUConstruct` … `PDUCancelComPrimitive`) med
+  `NativeLibrary` och `__stdcall`-delegater; `PduApiLocator` letar i `AUDI_PDUAPI_DLL`,
+  `C:\Program Files\VW_PDUAPI_OS` och VCTool-installationen.
+- `Vas6154PduSession` väljer VAS6154-modulen, skapar en ISO-TP-ComLogicalLink på pinnarna 6/14
+  (500 kbit/s enligt MDF-standarden), sätter `CP_CanPhysReqId`/`CP_CanRespUSDTId` och skickar
+  endast läsande tjänster: OBD 01/02/09 samt UDS `0x22` och `0x19 0x02`. Allt annat avvisas lokalt
+  utan trafik. En tidsgräns avbryter ComPrimitive och rapporteras som fel.
+- Moduluppräkningen är verifierad mot den installerade DLL:en (endast `PDUConstruct`/
+  `PDUGetModuleIds`/`PDUDestruct`, ingen anslutning till bilen). Själva läsningen i bilen återstår;
+  testerna använder en fake-API.
+
 ## Bridge protocol (Phase 3, step 2; v3 for Phase 5)
 The 64-bit application and the 32-bit J2534 host talk over the child process's stdin/stdout:
 
@@ -437,7 +454,7 @@ The full suite, no hardware required. They cover:
 - view model behaviour, including "never report Connected";
 - read-only UDS: ISO-TP addressing per ECU, bridge `udsRequest`, VIN/DTC parsing, negative
   responses (NRC), timeout, the rule that write services never leave the app, one-request-at-a-time
-  serialisation, and the explicit "UDS över VAS 6154 stöds ännu inte" answer;
+  serialisation, and the local refusal of write services on both transports;
 - live charts: history only from live readings, ring buffer capped at 120 points, chart rebuilt
   when the selected sensor changes;
 - placeholder services refusing to fabricate output;

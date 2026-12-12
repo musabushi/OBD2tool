@@ -7,7 +7,8 @@ manual transmission**.
 > **Status: Phase 7 complete; AI-mekaniker med offline regelbaserad analys och valfri AI-formulering (moln eller lokal).**  
 > The application starts, discovers installed diagnostic interfaces, stores its data and can open a
 > diagnostic session on exactly one discovered interface at a time: J2534 through the 32-bit host,
-> VAS 6154 through a TCP/IP DoIP connection. Over an open J2534 session it can read Mode 01 PIDs,
+> VAS 6154 through VW's D-PDU API over USB (with TCP/DoIP as a fallback). Over an open session it can
+> read Mode 01 PIDs,
 > confirmed DTCs and the VIN, show live values in an OBD-II measurement table and on the **Livedata**
 > page with a live chart, and read VIN and DTCs over read-only UDS on the **Diagnostik** page.
 > The **AI-mekaniker** page captures a fresh snapshot and shows ranked hypotheses with evidence and
@@ -25,17 +26,18 @@ manual transmission**.
 | VAS 6154 detection through USB / Plug and Play | Working |
 | 32-bit bridge probe: loads a J2534 driver, checks exports, calls `PassThruOpen`/`Close` | Working — the attached adapter answers `STATUS_NOERROR` (no channel, no vehicle traffic) |
 | 32-bit bridge protocol v3: `ping`/`open`/`connect`/`disconnect`/`obdRequest`/`udsRequest`/`batteryVoltage` over JSON lines, with timeout and error mapping | Working against the simulator and the J2534 host |
-| Dual-interface diagnostic sessions, one interface per session (never mixed) | Implemented; J2534 device open verified, VAS TCP/DoIP not yet reachable on the test bench |
+| Dual-interface diagnostic sessions, one interface per session (never mixed) | Implemented; J2534 device open verified, VAS 6154 runs over the D-PDU API (awaiting on-car verification) |
+| VAS 6154 over VW's D-PDU API (`PDUAPI_VW.dll`, ISO 22900-2): module select, ISO-TP ComLogicalLink, read-only 0x22 / 0x19 0x02 / OBD 01/02/09 | Implemented and unit-tested with a fake API; module discovery verified against the installed DLL (no vehicle traffic) |
 | Per-interface **Anslut** / **Koppla från** in the interface table, with honest success/error text | Working |
 | Read-only OBD-II: Mode 01 live data, Mode 03 DTCs, Mode 09 VIN | Implemented; awaiting verification on the car |
 | **OBD-II** page: per-sensor buttons, supported-PID scan, measurement table, save to JSON | Working |
 | **Livedata** page: 2 s polling of every catalogue PID, one tile per sensor, ring buffer per sensor | Working (simulator); awaiting the car |
 | Live chart on the Livedata page (LiveCharts2, max 120 points = ~4 min at 2 s) | Working; history only from live readings |
 | Read-only UDS over J2534: `0x22` ReadDataByIdentifier (VIN `0xF190`) and `0x19 0x02` ReadDtcByStatusMask | Implemented and tested against the simulator; ECU addresses/DIDs awaiting on-car verification |
-| **Diagnostik** page: ECU picker (engine/gearbox/ABS), VIN and DTC read buttons, DTC list | Working (simulator); VAS 6154 reports "UDS stöds ännu inte" explicitly |
+| **Diagnostik** page: ECU picker (engine/gearbox/ABS), VIN and DTC read buttons, DTC list | Working (simulator); the same read-only UDS path runs over J2534 and the VAS 6154 D-PDU API |
 | SQLite database created by EF Core migration | Working |
 | File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
-| Automated tests | 373 passing (371 + 2 host tests) |
+| Automated tests | 404 passing (402 + 2 host tests) |
 | VAG-specific diagnostics | VCDS label-läsare i `AudiAI.Vehicle`; sidan **VAG-katalog** i appen (artikelnummer + chassibläddring, skrivskyddat, ingen hårdvara) |
 | AI analysis | **Implemented** (Phase 7) — offline rules (misfire, lean, catalyst, thermostat, EVAP, idle, generic codes), optional AI rephrasing (OpenAI-compatible endpoint, cloud or local), opt-in, VIN never sent |
 | PDF reports, history, localization | **Implemented** (Phase 8) — QuestPDF-rapporter, databas-historik med paginering och `.resx`-lokalisering (`sv`/`en`) |
@@ -88,7 +90,7 @@ Discovery is read-only and reports what it actually found. On this machine the 6
 | Drew Technologies - MongoosePro JLR | `monpj432.dll` 1.1.16.0 | x86 | Incompatible with this 64-bit process |
 | SPX Corporation - SPX-MVCI | `C:\SPX\spxvci32.dll` | x86 | Incompatible with this 64-bit process |
 | DENSO - TIS Techstream VIM | `ComTol32.dll` 13.0.12.0 | x86 | Incompatible with this 64-bit process |
-| VAS 6154 | usbrndis6 (ACTIA I+ME) | USB/RNDIS | Connected: `USB\VID_103A&PID_6154\111111`, `192.168.13.240`, enhet på `192.168.13.69`. Inte en J2534-enhet — DoIP-sessionen är implementerad men port 13400 svarade inte vid kontroll. |
+| VAS 6154 | usbrndis6 (ACTIA I+ME) | USB/RNDIS | Connected: `USB\VID_103A&PID_6154\111111`. Not a J2534 device — opened through VW's D-PDU API (`PDUAPI_VW.dll`) over USB; TCP/DoIP on `192.168.13.69:13400` is only a fallback (port 13400 did not answer on the bench). |
 
 "0 of 4 ready" is therefore the honest result: every installed J2534 driver is 32-bit and cannot
 be loaded into the 64-bit UI process. `AudiAI.Bridge32` is the x86 host for them.
@@ -192,7 +194,7 @@ binds each session to exactly one transport:
 | Interface | Transport | Open step |
 | --- | --- | --- |
 | J2534 | `BridgeClient` → 32-bit `AudiAI.J2534Host --j2534` → vendor DLL | `PassThruOpen`, then `PassThruClose` on disconnect |
-| VAS 6154 | TCP/IP DoIP to `192.168.13.69:13400` | TCP connect, then close on disconnect |
+| VAS 6154 | VW D-PDU API (`PDUAPI_VW.dll`, ISO 22900-2) → USB; TCP/DoIP to `192.168.13.69:13400` as fallback | `PDUConstruct` → `PDUModuleConnect` → `PDUCreateComLogicalLink` → `PDUConnect`, then `Disconnect`/`DestroyComLogicalLink`/`PDUModuleDisconnect`/`PDUDestruct` on close |
 
 Rules enforced by the code and tests:
 
@@ -201,14 +203,18 @@ Rules enforced by the code and tests:
 - Nothing connects automatically at startup. The user clicks **Anslut**.
 - A failed open keeps the row disconnected and shows the real exception text; it never reports a
   false connection.
-- The USB path for the VAS cable (`OpenUsbAsync` / `WinUsbDevice` / `Vas6154UsbProtocol`) is implemented
-  and compiles cleanly, but remains unverified against physical VAS 6154 hardware.
+- The USB path for the VAS cable (`OpenUsbAsync` / `WinUsbDevice` / `Vas6154UsbProtocol`) is kept as
+  an experimental fallback when the D-PDU API is unavailable; it remains unverified against physical
+  hardware.
 - Only device/TCP open-close and read-only requests happen. There is no clear-DTC, no write, no
-  security access and no actuator activation. UDS is implemented for J2534 only; a VAS session
-  answers "UDS över VAS 6154 stöds ännu inte" instead of silently using another transport.
+  security access and no actuator activation. UDS is limited to `0x22` and `0x19 0x02` on both
+  transports; anything else is refused locally before any traffic.
 
 The VAS DoIP port `13400` was not listening when checked on the test bench, so the VAS TCP path
-is implemented and unit-tested against a fake listener but unverified against the cable. The
+is implemented and unit-tested against a fake listener but unverified against the cable. The VAS
+6154 is opened through VW's D-PDU API over USB; that path is unit-tested with a fake API and its
+module discovery has been verified against the installed `PDUAPI_VW.dll`, but a read on the car is
+still pending. The
 MongoosePro JLR adapter answers `PassThruOpen` (`STATUS_NOERROR`), but `PassThruConnect` against
 the car has not been run.
 
@@ -222,8 +228,8 @@ against the simulator. Still unverified on the car:
 2. verify OBD-II reads (VIN, DTCs, supported PIDs, live data) on a real A3 8P;
 3. verify the UDS addresses `0x7E0`/`0x7E1`/`0x7E2` and DID `0xF190` on the car — the catalogue
    entries are deliberately marked "verifieras mot bilen";
-4. verify the VAS 6154 DoIP path once port `13400` answers, and verify/implement the USB path;
-   UDS over VAS is explicitly not implemented yet;
+4. verify the VAS 6154 D-PDU API path with the cable in the car (module connect and a read-only
+   `0x22`/`0x19 0x02` exchange); TCP/DoIP and the experimental USB fallback stay unverified;
 5. package the published `AudiAI.J2534Host` folder with the app (the locator finds it during
    development, but a clean deployed build still needs the publish step above).
 

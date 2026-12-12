@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
+using AudiAI.Communication.Pdu;
 using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Usb;
 using AudiAI.Core.Abstractions;
@@ -24,6 +25,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
     private readonly Func<string, string?, BridgeClient> _j2534ClientFactory;
     private readonly string _vasHost;
     private readonly int _vasPort;
+    private readonly Func<IPduApi?>? _pduApiFactory;
     private readonly Dictionary<string, IDiagnosticSession> _sessions = new();
 
     public DiagnosticSessionManager(
@@ -31,13 +33,15 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         string j2534HostExePath,
         Func<string, string?, BridgeClient> j2534ClientFactory,
         string vasHost = "192.168.13.69",
-        int vasPort = 13400)
+        int vasPort = 13400,
+        Func<IPduApi?>? pduApiFactory = null)
     {
         _discovery = discovery ?? throw new ArgumentNullException(nameof(discovery));
         _j2534HostExePath = j2534HostExePath ?? throw new ArgumentNullException(nameof(j2534HostExePath));
         _j2534ClientFactory = j2534ClientFactory ?? throw new ArgumentNullException(nameof(j2534ClientFactory));
         _vasHost = vasHost ?? throw new ArgumentNullException(nameof(vasHost));
         _vasPort = vasPort;
+        _pduApiFactory = pduApiFactory;
     }
 
     public Task<IReadOnlyList<DiagnosticInterfaceDescriptor>> GetAvailableInterfaces(
@@ -73,16 +77,46 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         var descriptor = interfaces.FirstOrDefault(d => d.Id == interfaceId)
             ?? throw new KeyNotFoundException($"No interface with id '{interfaceId}' was discovered.");
 
-        IDiagnosticSession session = descriptor.Technology switch
+        IDiagnosticSession session;
+        if (descriptor.Technology == "J2534")
         {
-            "J2534" => new J2534DiagnosticSession(
-                _j2534ClientFactory(_j2534HostExePath, descriptor.LibraryPath)),
-            "VAS 6154" => !string.IsNullOrEmpty(descriptor.UsbDevicePath)
+            session = new J2534DiagnosticSession(
+                _j2534ClientFactory(_j2534HostExePath, descriptor.LibraryPath));
+        }
+        else if (descriptor.Technology == "VAS 6154")
+        {
+            // Preferred transport: VW's ISO 22900-2 D-PDU API. If it cannot open (DLL missing,
+            // cable absent or module busy) fall back to the USB path, then to TCP/DoIP.
+            var pduSession = TryCreatePduSession();
+            string? pduError = null;
+            if (pduSession is not null)
+            {
+                var pduResult = await pduSession.OpenAsync(ct).ConfigureAwait(false);
+                if (pduResult.Success)
+                {
+                    _sessions[interfaceId] = pduSession;
+                    return pduSession;
+                }
+
+                pduError = pduResult.Message;
+                await pduSession.DisposeAsync().ConfigureAwait(false);
+            }
+
+            session = !string.IsNullOrEmpty(descriptor.UsbDevicePath)
                 ? new Vas6154DiagnosticSession(descriptor.UsbDevicePath)
-                : new Vas6154DiagnosticSession(_vasHost, _vasPort),
-            _ => throw new NotSupportedException(
-                $"Technology '{descriptor.Technology}' is not supported for interface '{interfaceId}'.")
-        };
+                : new Vas6154DiagnosticSession(_vasHost, _vasPort);
+
+            return await OpenAndTrackAsync(
+                interfaceId,
+                session,
+                pduError is null ? null : $"D-PDU API: {pduError}",
+                ct).ConfigureAwait(false);
+        }
+        else
+        {
+            throw new NotSupportedException(
+                $"Technology '{descriptor.Technology}' is not supported for interface '{interfaceId}'.");
+        }
 
         OperationResult openResult;
         try
@@ -100,6 +134,56 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
             await session.DisposeAsync().ConfigureAwait(false);
             throw new InvalidOperationException(
                 $"Failed to open session for interface '{interfaceId}': {openResult.Message}");
+        }
+
+        _sessions[interfaceId] = session;
+        return session;
+    }
+
+    private IDiagnosticSession? TryCreatePduSession()
+    {
+        if (_pduApiFactory is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var api = _pduApiFactory();
+            return api is null ? null : new Vas6154PduSession(api);
+        }
+        catch
+        {
+            // A broken D-PDU API installation must not prevent the USB/TCP fallback.
+            return null;
+        }
+    }
+
+    private async Task<IDiagnosticSession> OpenAndTrackAsync(
+        string interfaceId,
+        IDiagnosticSession session,
+        string? context,
+        CancellationToken ct)
+    {
+        OperationResult openResult;
+        try
+        {
+            openResult = await session.OpenAsync(ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        if (!openResult.Success)
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+            var message = context is null
+                ? openResult.Message
+                : $"{openResult.Message} ({context})";
+            throw new InvalidOperationException(
+                $"Failed to open session for interface '{interfaceId}': {message}");
         }
 
         _sessions[interfaceId] = session;

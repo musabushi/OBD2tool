@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Usb;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
@@ -80,7 +81,7 @@ internal sealed class Vas6154UsbProtocol : IDisposable
             return ObdIIResult.Failed(message.Message);
         }
 
-        return ParseObdResponse(message.Value!, request.Mode);
+        return ObdResponseParser.Parse(message.Value!, request.Mode);
     }
 
     /// <summary>Sends a read-only UDS request (0x22 / 0x19 0x02) and returns the raw response.</summary>
@@ -359,39 +360,6 @@ internal sealed class Vas6154UsbProtocol : IDisposable
         {
             throw new InvalidOperationException(write.Message);
         }
-    }
-
-    private static ObdIIResult ParseObdResponse(IReadOnlyList<byte> payload, byte requestMode)
-    {
-        if (payload.Count < 2)
-        {
-            return ObdIIResult.Failed("Response too short.");
-        }
-
-        if (payload[0] == 0x7F)
-        {
-            if (payload.Count >= 3)
-            {
-                return ObdIIResult.NotSupported($"NRC 0x{payload[2]:X2} for service 0x{payload[1]:X2}.");
-            }
-
-            return ObdIIResult.NotSupported("Negative response without NRC.");
-        }
-
-        var expectedMode = (byte)(requestMode | 0x40);
-        if (payload[0] != expectedMode)
-        {
-            return ObdIIResult.Failed(
-                $"Unexpected response mode 0x{payload[0]:X2} (expected 0x{expectedMode:X2}).");
-        }
-
-        var data = new byte[payload.Count - 2];
-        for (var i = 0; i < data.Length; i++)
-        {
-            data[i] = payload[2 + i];
-        }
-
-        return ObdIIResult.Ok(new ObdIIResponse(payload[0], payload[1], data));
     }
 
     public void Dispose()
