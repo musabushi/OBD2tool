@@ -94,7 +94,9 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         {
             foreach (var dtc in result.Value ?? [])
             {
-                Dtcs.Add(dtc);
+                // Populate Swedish description from DTC catalogue
+                var desc = DtcCatalogue.Lookup(dtc.Code);
+                Dtcs.Add(dtc with { Description = desc });
             }
 
             StatusText = Dtcs.Count == 0

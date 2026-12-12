@@ -223,7 +223,9 @@ public sealed partial class ObdIIViewModel : ObservableObject
                 Dtcs.Clear();
                 foreach (var dtc in result.Value)
                 {
-                    Dtcs.Add(dtc);
+                    // Populate Swedish description from DTC catalogue
+                    var desc = DtcCatalogue.Lookup(dtc.Code);
+                    Dtcs.Add(dtc with { Description = desc });
                 }
 
                 ObdIIResponseText = isPending
