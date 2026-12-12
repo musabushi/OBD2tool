@@ -32,6 +32,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ReportsViewModel _reports;
     private readonly ECUCodingViewModel _ecuCoding;
     private readonly AdaptationsViewModel _adaptations;
+    private readonly AutoScanViewModel _autoScan;
     private readonly DispatcherTimer _batteryTimer;
     private string _previousPageKey = string.Empty;
 
@@ -50,6 +51,7 @@ public sealed partial class MainViewModel : ObservableObject
         ReportsViewModel reports,
         ECUCodingViewModel ecuCoding,
         AdaptationsViewModel adaptations,
+        AutoScanViewModel autoScan,
         IDiagnosticSessionManager? sessions = null)
     {
         _vehicleProfileRegistry = vehicleProfileRegistry;
@@ -66,6 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
         _reports = reports;
         _ecuCoding = ecuCoding;
         _adaptations = adaptations;
+        _autoScan = autoScan;
 
         // 12-page navigation matching the Professional OEM Dark UI spec
         Pages =
@@ -77,7 +80,7 @@ public sealed partial class MainViewModel : ObservableObject
             new NavigationEntry("aimechanic", "AI Mechanic", "✦", aiMechanic),
             new NavigationEntry("reports", "Reports", "◷", reports),
             new NavigationEntry("settings", "Settings", "⚙", settings),
-            new NavigationEntry("autoscan", "Auto Scan", "🔍", obdII),
+            new NavigationEntry("autoscan", "Auto Scan", "🔍", _autoScan),
             new NavigationEntry("livedata", "Live Data", "📈", liveData),
             new NavigationEntry("controlunits", "Control Units", "▦", vag),
             new NavigationEntry("ecucoding", "ECU Coding", "⚙", ecuCoding),
@@ -175,11 +178,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedPageChanged(NavigationEntry? value)
     {
-        // Auto Scan (was OBD-II)
+        // Auto Scan (new dedicated page)
         if (value?.Key == "autoscan")
         {
             // Ansluter bara till en redan öppnad session; startar aldrig en anslutning själv.
-            _ = _obdII.RefreshStateAsync();
+            _ = _autoScan.RefreshStateAsync();
         }
 
         // Live Data

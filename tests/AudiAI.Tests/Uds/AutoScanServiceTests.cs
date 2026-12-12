@@ -1,7 +1,9 @@
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Uds;
+using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
 using AudiAI.Core.Uds;
@@ -37,34 +39,35 @@ public sealed class AutoScanServiceTests
         return [.. bytes];
     }
 
-    private sealed class FakeUdsService : UdsService
+    private sealed class FakeUdsService : IAutoScanUdsService
     {
         private readonly Dictionary<int, (ReadResult<string> Vin, ReadResult<IReadOnlyList<DtcRecord>> Dtcs)> _stubs = new();
 
         public Dictionary<int, (ReadResult<string>, ReadResult<IReadOnlyList<DtcRecord>>)> Stubs => _stubs;
 
-        public FakeUdsService() : base(new Mock<IDiagnosticSessionManager>().Object) { }
-
         public void Stub(int canId, ReadResult<string> vin, ReadResult<IReadOnlyList<DtcRecord>> dtcs)
             => _stubs[canId] = (vin, dtcs);
 
-        public override async Task<ReadResult<string>> ReadVinUdsAsync(int canId = EngineCanId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+        public Task<ReadResult<string>> ReadVinUdsAsync(int canId = UdsService.EngineCanId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
         {
             if (_stubs.TryGetValue(canId, out var stub))
             {
-                return stub.Vin;
+                return Task.FromResult(stub.Vin);
             }
-            return ReadResult<string>.Error("not configured");
+            return Task.FromResult(ReadResult<string>.Error("not configured"));
         }
 
-        public override async Task<ReadResult<IReadOnlyList<DtcRecord>>> ReadDtcsUdsAsync(byte mask = 0xFF, int canId = EngineCanId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+        public Task<ReadResult<IReadOnlyList<DtcRecord>>> ReadDtcsUdsAsync(byte mask = 0xFF, int canId = UdsService.EngineCanId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
         {
             if (_stubs.TryGetValue(canId, out var stub))
             {
-                return stub.Dtcs;
+                return Task.FromResult(stub.Dtcs);
             }
-            return ReadResult<IReadOnlyList<DtcRecord>>.Error("not configured");
+            return Task.FromResult(ReadResult<IReadOnlyList<DtcRecord>>.Error("not configured"));
         }
+
+        public Task AttachAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public bool IsOpen => true;
     }
 
     private sealed class FakeSessionManager : IDiagnosticSessionManager
@@ -76,14 +79,14 @@ public sealed class AutoScanServiceTests
             Task.FromResult<IReadOnlyList<DiagnosticInterfaceDescriptor>>(
                 SessionOpen ? [new DiagnosticInterfaceDescriptor { Id = "vas6154", DisplayName = "VAS 6154", Technology = "VAS 6154" }] : []);
 
-        public Task<IDiagnosticSession> OpenSession(string interfaceId, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<IDiagnosticSession> OpenUsbSessionAsync(string interfaceId, string usbDevicePath, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IDiagnosticSession> OpenSession(string interfaceId, CancellationToken ct = default) => Task.FromResult<IDiagnosticSession>(null!);
+        public Task<IDiagnosticSession> OpenUsbSessionAsync(string interfaceId, string usbDevicePath, CancellationToken ct = default) => Task.FromResult<IDiagnosticSession>(null!);
         public Task CloseSession(string interfaceId, CancellationToken ct = default) => Task.CompletedTask;
         public Task<bool> TryGetSessionIsOpen(string interfaceId, CancellationToken ct = default) =>
             SessionOpenProvider is not null ? SessionOpenProvider() : Task.FromResult(SessionOpen);
-        public Task<ObdIIResult> SendObdRequestAsync(string interfaceId, ObdIIRequest request, TimeSpan? timeout = null, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ObdIIResult> SendObdRequestAsync(string interfaceId, AudiAI.Core.ObdII.ObdIIRequest request, TimeSpan? timeout = null, CancellationToken ct = default) => Task.FromResult<ObdIIResult>(null!);
         public Task<int?> TryReadBatteryMillivoltsAsync(string interfaceId, CancellationToken ct = default) => Task.FromResult<int?>(null);
-        public Task<UdsResult> SendUdsRequestAsync(string interfaceId, int canId, byte[] payload, TimeSpan? timeout = null, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<UdsResult> SendUdsRequestAsync(string interfaceId, int canId, byte[] payload, TimeSpan? timeout = null, CancellationToken ct = default) => Task.FromResult<UdsResult>(null!);
     }
 
     [Fact]
@@ -92,7 +95,7 @@ public sealed class AutoScanServiceTests
         // Arrange
         var uds = new FakeUdsService();
         var sessionManager = new FakeSessionManager();
-        var logger = new Mock<Microsoft.Extensions.Logging.ILogger>();
+        var logger = new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>();
 
         // Configure stubs for first two ECUs (0x7E0, 0x7E1)
         uds.Stub(0x7E0,
@@ -133,7 +136,7 @@ public sealed class AutoScanServiceTests
     {
         var uds = new FakeUdsService();
         var sessionManager = new FakeSessionManager();
-        var logger = new Mock<Microsoft.Extensions.Logging.ILogger>();
+        var logger = new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>();
 
         // Only first ECU responds, then session closes
         uds.Stub(0x7E0, ReadResult<string>.Live(TestVin), ReadResult<IReadOnlyList<DtcRecord>>.Live(Array.Empty<DtcRecord>()));
@@ -158,7 +161,7 @@ public sealed class AutoScanServiceTests
     {
         var uds = new FakeUdsService();
         var sessionManager = new FakeSessionManager();
-        var logger = new Mock<Microsoft.Extensions.Logging.ILogger>();
+        var logger = new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>();
 
         var dtcs = new List<DtcRecord> { new() { Code = "P0171", Status = DtcStatus.Stored, Ecu = "0x7E0" } };
         uds.Stub(0x7E0, ReadResult<string>.Live(TestVin), ReadResult<IReadOnlyList<DtcRecord>>.Live(dtcs));

@@ -20,12 +20,12 @@ public sealed class AutoScanService : IAutoScanService
     private const int EcuTimeoutSeconds = 3;
     private static readonly TimeSpan EcuTimeout = TimeSpan.FromSeconds(EcuTimeoutSeconds);
 
-    private readonly UdsService _uds;
+    private readonly IAutoScanUdsService _uds;
     private readonly IDiagnosticSessionManager _sessionManager;
     private readonly ILogger<AutoScanService> _logger;
 
     public AutoScanService(
-        UdsService uds,
+        IAutoScanUdsService uds,
         IDiagnosticSessionManager sessionManager,
         ILogger<AutoScanService> logger)
     {
@@ -62,7 +62,8 @@ public sealed class AutoScanService : IAutoScanService
             }
 
             var ecu = ecus[index];
-            var (canId, name) = (ecu.CanId, ecu.Name);
+            var canId = (uint)ecu.CanId;
+            var name = ecu.Name;
 
             _logger.LogDebug("Auto-Scan: skannar {Name} (0x{CanId:X3})", name, canId);
 
@@ -155,7 +156,7 @@ public sealed class AutoScanService : IAutoScanService
         for (var i = startIndex; i < ecus.Count; i++)
         {
             yield return new AutoScanEcuResult(
-                ecus[i].CanId,
+                (uint)ecus[i].CanId,
                 ecus[i].Name,
                 "",
                 0,

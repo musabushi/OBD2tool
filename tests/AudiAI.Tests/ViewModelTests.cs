@@ -8,6 +8,7 @@ using AudiAI.Core.Models;
 using AudiAI.Tests.ObdII;
 using AudiAI.Vehicle;
 using AudiAI.Vehicle.Vag;
+using Moq;
 using Xunit;
 
 namespace AudiAI.Tests;
@@ -30,12 +31,18 @@ public sealed class ViewModelTests
     private static MainViewModel CreateMain(InterfacesViewModel interfaces)
     {
         var registry = VehicleProfileRegistry.CreateDefault();
+        var fakeSessions = new FakeDiagnosticSessionManager();
+        var fakeUds = new UdsService(fakeSessions);
+        var autoScan = new AutoScanViewModel(
+            new AutoScanService(new UdsService(fakeSessions), fakeSessions, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
+            fakeSessions);
+
         return new MainViewModel(
             registry,
             new DashboardViewModel(registry.SelectedProfile),
             interfaces,
             new VehicleViewModel(registry),
-            new DiagnosticsViewModel(new UdsService(new FakeDiagnosticSessionManager())),
+            new DiagnosticsViewModel(new UdsService(fakeSessions)),
             new AiMechanicViewModel(
                 new FakeSnapshotService(),
                 new FakeMechanicService(),
@@ -51,7 +58,9 @@ public sealed class ViewModelTests
                 new VagCatalogExportService()),
             new ReportsViewModel(new FakeDbContextFactory(), new LocalizationService()),
             new ECUCodingViewModel(),
-            new AdaptationsViewModel());
+            new AdaptationsViewModel(),
+            autoScan,
+            fakeSessions);
     }
 
     [Fact]

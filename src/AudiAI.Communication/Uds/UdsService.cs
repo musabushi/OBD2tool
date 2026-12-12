@@ -14,7 +14,7 @@ namespace AudiAI.Communication.Uds;
 /// <c>0x22 ReadDataByIdentifier</c> and <c>0x19 0x02 ReadDtcByStatusMask</c>. Any other
 /// service is refused locally and nothing is sent to the vehicle.
 /// </summary>
-public sealed class UdsService
+public sealed class UdsService : IAutoScanUdsService
 {
     /// <summary>VAG/OBD engine ECU request id; the response arrives on 0x7E8.</summary>
     public const int EngineCanId = 0x7E0;

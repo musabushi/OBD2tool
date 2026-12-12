@@ -10,6 +10,7 @@ using AudiAI.Core.ObdII;
 using AudiAI.Tests.ObdII;
 using AudiAI.Vehicle;
 using AudiAI.Vehicle.Vag;
+using Moq;
 using Xunit;
 
 namespace AudiAI.Tests;
@@ -38,12 +39,17 @@ public sealed class BatteryCornerGaugeTests
         IDiagnosticSessionManager sessions)
     {
         var registry = VehicleProfileRegistry.CreateDefault();
+        var fakeUds = new UdsService(sessions);
+        var autoScan = new AutoScanViewModel(
+            new AutoScanService(new UdsService(sessions), sessions, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
+            sessions);
+
         return new MainViewModel(
             registry,
             new DashboardViewModel(registry.SelectedProfile),
             interfaces,
             new VehicleViewModel(registry),
-            new DiagnosticsViewModel(new UdsService(sessions)),
+            new DiagnosticsViewModel(fakeUds),
             new AiMechanicViewModel(
                 new FakeSnapshotService(),
                 new FakeMechanicService(),
@@ -60,6 +66,7 @@ public sealed class BatteryCornerGaugeTests
             new ReportsViewModel(new FakeDbContextFactory(), new LocalizationService()),
             new ECUCodingViewModel(),
             new AdaptationsViewModel(),
+            autoScan,
             sessions);
     }
 

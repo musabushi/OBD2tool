@@ -92,6 +92,11 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
 
+        services.AddLogging(builder =>
+        {
+            builder.AddSerilog(dispose: true);
+        });
+
         services.AddSingleton(settings);
         services.AddSingleton(VehicleProfileRegistry.CreateDefault());
 
@@ -144,6 +149,8 @@ public partial class App : Application
 
         // Read-only UDS (0x22 / 0x19 0x02) over the already open session, with its own gate.
         services.AddSingleton<UdsService>();
+        services.AddSingleton<IAutoScanUdsService>(sp => sp.GetRequiredService<UdsService>());
+        services.AddSingleton<IAutoScanService, AutoScanService>();
 
         // Snapshot service for AI mechanic (read-only, uses LiveDataService gate).
         services.AddSingleton<IDiagnosticSnapshotService>(sp =>
@@ -205,6 +212,9 @@ public partial class App : Application
             new ObdIIViewModel(sp.GetRequiredService<LiveDataService>()));
         services.AddSingleton(sp =>
             new LiveDataViewModel(sp.GetRequiredService<LiveDataService>()));
+        services.AddSingleton(sp =>
+            new AutoScanViewModel(sp.GetRequiredService<IAutoScanService>(),
+                sp.GetRequiredService<IDiagnosticSessionManager>()));
         services.AddSingleton<VagCatalogExportService>();
 
         services.AddSingleton(sp => new VagLabelLibrary(
