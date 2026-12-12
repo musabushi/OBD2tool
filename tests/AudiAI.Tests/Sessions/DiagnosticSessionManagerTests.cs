@@ -241,6 +241,36 @@ public sealed class DiagnosticSessionManagerTests
         await manager.CloseSession("vas6154");
     }
 
+    [Fact]
+    public async Task Manager_DoesNotFallBack_WhenPduModuleConnectedButCllFails()
+    {
+        var descriptor = new DiagnosticInterfaceDescriptor
+        {
+            Id = "vas6154",
+            DisplayName = "VAS 6154",
+            Technology = "VAS 6154",
+        };
+        var discovery = new FakeDiscoveryService(descriptor);
+        var api = new FakePduApi
+        {
+            CreateCllResult = 0x00000050,
+            LastErrorCode = 0x0000000A,
+        };
+
+        var manager = new DiagnosticSessionManager(
+            discovery,
+            @"C:\tools\AudiAI.Bridge32.exe",
+            (_, _) => throw new InvalidOperationException("J2534 must not be used for VAS."),
+            pduApiFactory: () => api);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => manager.OpenSession("vas6154"));
+
+        Assert.Contains("0x00000050", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("PDUGetLastError", exception.Message, StringComparison.Ordinal);
+        Assert.True(api.IsDisposed);
+    }
+
     private static (BridgeClient Client, Task ServerTask) CreateBridgeChain()
     {
         var toServer = new Pipe();

@@ -22,6 +22,7 @@ internal static class PduConstants
     internal const uint CoPStatusCancelled = 0x8013;
 
     internal const uint ModuleStatusReady = 0x8060;
+    internal const uint ModuleStatusNotReady = 0x8061;
     internal const uint ModuleStatusNotAvailable = 0x8062;
     internal const uint ModuleStatusAvailable = 0x8063;
 

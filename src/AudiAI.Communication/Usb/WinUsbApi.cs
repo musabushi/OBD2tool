@@ -22,7 +22,7 @@ internal static partial class WinUsbApi
     internal const uint FILE_FLAG_OVERLAPPED = 0x40000000;
 
     /// <summary>Opens the USB device node (e.g. \\?\usb#vid_103a&amp;pid_6154#...).</summary>
-    [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     internal static partial SafeFileHandle CreateFile(
         string lpFileName,
         uint dwDesiredAccess,

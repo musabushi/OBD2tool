@@ -84,6 +84,10 @@ public static class PduApiLoader
         error ??= moduleConnectError;
         var moduleDisconnect = GetDelegate<PduApi.ModuleDisconnectDelegate>(handle, "PDUModuleDisconnect", out var moduleDisconnectError);
         error ??= moduleDisconnectError;
+        var getLastError = GetDelegate<PduApi.GetLastErrorDelegate>(handle, "PDUGetLastError", out var getLastErrorError);
+        error ??= getLastErrorError;
+        var getStatus = GetDelegate<PduApi.GetStatusDelegate>(handle, "PDUGetStatus", out var getStatusError);
+        error ??= getStatusError;
         var getObjectId = GetDelegate<PduApi.GetObjectIdDelegate>(handle, "PDUGetObjectId", out var getObjectIdError);
         error ??= getObjectIdError;
         var createCll = GetDelegate<PduApi.CreateComLogicalLinkDelegate>(handle, "PDUCreateComLogicalLink", out var createCllError);
@@ -117,6 +121,8 @@ public static class PduApiLoader
             destroyItem!,
             moduleConnect!,
             moduleDisconnect!,
+            getLastError!,
+            getStatus!,
             getObjectId!,
             createCll!,
             setComParam!,
@@ -156,6 +162,8 @@ internal sealed class PduApi : IPduApi
     private readonly DestroyItemDelegate _destroyItem;
     private readonly ModuleConnectDelegate _moduleConnect;
     private readonly ModuleDisconnectDelegate _moduleDisconnect;
+    private readonly GetLastErrorDelegate _getLastError;
+    private readonly GetStatusDelegate _getStatus;
     private readonly GetObjectIdDelegate _getObjectId;
     private readonly CreateComLogicalLinkDelegate _createComLogicalLink;
     private readonly SetComParamDelegate _setComParam;
@@ -176,6 +184,8 @@ internal sealed class PduApi : IPduApi
         DestroyItemDelegate destroyItem,
         ModuleConnectDelegate moduleConnect,
         ModuleDisconnectDelegate moduleDisconnect,
+        GetLastErrorDelegate getLastError,
+        GetStatusDelegate getStatus,
         GetObjectIdDelegate getObjectId,
         CreateComLogicalLinkDelegate createComLogicalLink,
         SetComParamDelegate setComParam,
@@ -193,6 +203,8 @@ internal sealed class PduApi : IPduApi
         _destroyItem = destroyItem;
         _moduleConnect = moduleConnect;
         _moduleDisconnect = moduleDisconnect;
+        _getLastError = getLastError;
+        _getStatus = getStatus;
         _getObjectId = getObjectId;
         _createComLogicalLink = createComLogicalLink;
         _setComParam = setComParam;
@@ -259,6 +271,17 @@ internal sealed class PduApi : IPduApi
 
     public uint ModuleDisconnect(uint hMod) => _moduleDisconnect(hMod);
 
+    public uint GetLastError(uint hMod, uint cllHandle, out uint errorCode, out uint extraErrorInfo) =>
+        _getLastError(hMod, cllHandle, out errorCode, out _, out _, out extraErrorInfo);
+
+    public uint GetStatus(
+        uint hMod,
+        uint cllHandle,
+        uint copHandle,
+        out uint status,
+        out uint extraInfo) =>
+        _getStatus(hMod, cllHandle, copHandle, out status, out _, out extraInfo);
+
     public uint GetObjectId(uint objectType, string shortName, out uint objectId) =>
         _getObjectId(objectType, shortName, out objectId);
 
@@ -274,6 +297,8 @@ internal sealed class PduApi : IPduApi
 
         var pinSize = Marshal.SizeOf<PduStructs.PinData>();
         var pinPointer = Marshal.AllocHGlobal(pinSize * pins.Count);
+        var flagBytesPointer = Marshal.AllocHGlobal(4);
+        var flagDataPointer = Marshal.AllocHGlobal(Marshal.SizeOf<PduStructs.PduFlagData>());
         try
         {
             for (var index = 0; index < pins.Count; index++)
@@ -287,6 +312,17 @@ internal sealed class PduApi : IPduApi
                     IntPtr.Add(pinPointer, index * pinSize),
                     fDeleteOld: false);
             }
+
+            // ISO 22900-2 says a NULL pCllCreateFlag is PDU_ERR_INVALID_PARAMETERS (0x50).
+            // Four zero bytes mirror the vendor demonstrator; no checksum or raw mode is set,
+            // which is correct for UDS over ISO 15765-2.
+            Marshal.Copy(new byte[4], 0, flagBytesPointer, 4);
+            var createFlags = new PduStructs.PduFlagData
+            {
+                NumFlagBytes = 4,
+                FlagData = flagBytesPointer,
+            };
+            Marshal.StructureToPtr(createFlags, flagDataPointer, fDeleteOld: false);
 
             var resource = new PduStructs.ResourceData
             {
@@ -302,11 +338,13 @@ internal sealed class PduApi : IPduApi
                 resourceId,
                 IntPtr.Zero,
                 out cllHandle,
-                IntPtr.Zero);
+                flagDataPointer);
         }
         finally
         {
             Marshal.FreeHGlobal(pinPointer);
+            Marshal.FreeHGlobal(flagBytesPointer);
+            Marshal.FreeHGlobal(flagDataPointer);
         }
     }
 
@@ -542,6 +580,24 @@ internal sealed class PduApi : IPduApi
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     internal delegate uint ModuleDisconnectDelegate(uint hMod);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint GetLastErrorDelegate(
+        uint hMod,
+        uint cllHandle,
+        out uint errorCode,
+        out uint copHandle,
+        out uint timestamp,
+        out uint extraErrorInfo);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint GetStatusDelegate(
+        uint hMod,
+        uint cllHandle,
+        uint copHandle,
+        out uint status,
+        out uint timestamp,
+        out uint extraInfo);
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     internal delegate uint GetObjectIdDelegate(

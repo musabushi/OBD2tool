@@ -46,6 +46,22 @@ internal sealed class FakePduApi : IPduApi
 
     public bool StartSendReceiveFails { get; set; }
 
+    /// <summary>Return code for <see cref="CreateComLogicalLink"/> (0x50 reproduces INVALID_PARAMETERS).</summary>
+    public uint CreateCllResult { get; set; } = PduConstants.StatusNoError;
+
+    /// <summary>Module status reported by <see cref="GetStatus"/> after connect.</summary>
+    public uint StatusAfterConnect { get; set; } = PduConstants.ModuleStatusReady;
+
+    public uint GetStatusResult { get; set; } = PduConstants.StatusNoError;
+
+    public uint GetStatusExtraInfo { get; set; }
+
+    public uint LastErrorResult { get; set; } = PduConstants.StatusNoError;
+
+    public uint LastErrorCode { get; set; }
+
+    public uint LastErrorExtraInfo { get; set; }
+
     public List<byte[]> Sent { get; } = [];
 
     public List<bool> UsedWorkingBuffers { get; } = [];
@@ -113,7 +129,7 @@ internal sealed class FakePduApi : IPduApi
         CreatedPins.Clear();
         CreatedPins.AddRange(pins);
         cllHandle = 0x3001;
-        return PduConstants.StatusNoError;
+        return CreateCllResult;
     }
 
     public uint SetComParam(
@@ -143,6 +159,31 @@ internal sealed class FakePduApi : IPduApi
     {
         Calls.Add("Connect");
         return PduConstants.StatusNoError;
+    }
+
+    public uint GetStatus(
+        uint hMod,
+        uint cllHandle,
+        uint copHandle,
+        out uint status,
+        out uint extraInfo)
+    {
+        Calls.Add("GetStatus");
+        status = StatusAfterConnect;
+        extraInfo = GetStatusExtraInfo;
+        return GetStatusResult;
+    }
+
+    public uint GetLastError(
+        uint hMod,
+        uint cllHandle,
+        out uint errorCode,
+        out uint extraErrorInfo)
+    {
+        Calls.Add("GetLastError");
+        errorCode = LastErrorCode;
+        extraErrorInfo = LastErrorExtraInfo;
+        return LastErrorResult;
     }
 
     public uint Disconnect(uint hMod, uint cllHandle)

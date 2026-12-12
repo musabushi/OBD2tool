@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
@@ -32,6 +33,7 @@ public sealed class Vas6154PduSessionTests
                 "Construct",
                 "GetModules",
                 $"ModuleConnect:0x{FakePduApi.HMod:X8}",
+                "GetStatus",
                 "GetObjectId:ISO_11898_2_DWCAN",
                 "GetObjectId:ISO_15765_3_on_ISO_15765_2",
                 "GetObjectId:HI",
@@ -95,6 +97,68 @@ public sealed class Vas6154PduSessionTests
 
         Assert.False(result.Success);
         Assert.Contains("inte tillgänglig", result.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Connect", api.Calls);
+    }
+
+    [Fact]
+    public async Task OpenAsync_LogsEveryPduCallInHex()
+    {
+        var api = new FakePduApi();
+        var trace = new List<string>();
+        await using var session = new Vas6154PduSession(api, trace.Add);
+
+        var result = await session.OpenAsync();
+
+        Assert.True(result.Success);
+        Assert.Contains("PDUConstruct=0x00000000", trace);
+        Assert.Contains("PDUGetModuleIds=0x00000000 moduler=1", trace);
+        Assert.Contains("PDUModuleConnect=0x00000000", trace);
+        Assert.Contains("PDUGetStatus=0x00000000 status=0x00008060", string.Join('\n', trace));
+        Assert.Contains("PDUGetObjectId('CP_CanPhysReqId')=0x00000000 id=0x00000105", trace);
+        Assert.Contains("PDUCreateComLogicalLink=0x00000000", trace);
+        Assert.Contains("PDUConnect=0x00000000", trace);
+        Assert.DoesNotContain("PDUGetLastError", string.Join('\n', trace));
+    }
+
+    [Fact]
+    public async Task OpenAsync_WhenCllFails_ReportsPduAndLastErrorCodes()
+    {
+        var api = new FakePduApi
+        {
+            CreateCllResult = 0x00000050,
+            LastErrorCode = 0x0000000A,
+            LastErrorExtraInfo = 0x0000001F,
+        };
+        var trace = new List<string>();
+        await using var session = new Vas6154PduSession(api, trace.Add);
+
+        var result = await session.OpenAsync();
+
+        Assert.False(result.Success);
+        Assert.False(session.IsOpen);
+        Assert.Contains("0x00000050", result.Message, StringComparison.Ordinal);
+        Assert.Contains("PDUGetLastError", result.Message, StringComparison.Ordinal);
+        Assert.Contains("0x0000000A", result.Message, StringComparison.Ordinal);
+        Assert.Contains("0x0000001F", result.Message, StringComparison.Ordinal);
+        Assert.Contains("PDUCreateComLogicalLink=0x00000050", trace);
+        Assert.Contains("PDUGetLastError=0x00000000 fel=0x0000000A extra=0x0000001F", trace);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+        Assert.DoesNotContain("Connect", api.Calls);
+    }
+
+    [Fact]
+    public async Task OpenAsync_WhenModuleIsNotReady_FailsBeforeCreatingCll()
+    {
+        var api = new FakePduApi { StatusAfterConnect = PduConstants.ModuleStatusNotReady };
+        await using var session = new Vas6154PduSession(api);
+
+        var result = await session.OpenAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains("inte redo", result.Message, StringComparison.Ordinal);
+        Assert.Contains("0x00008061", result.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("CreateComLogicalLink", api.Calls);
         Assert.DoesNotContain("Connect", api.Calls);
     }
 

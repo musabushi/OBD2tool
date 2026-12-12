@@ -26,6 +26,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(5);
 
     private readonly IPduApi _api;
+    private readonly Action<string>? _trace;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private uint _hMod;
@@ -38,9 +39,10 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
     private bool _connected;
     private bool _disposed;
 
-    internal Vas6154PduSession(IPduApi api)
+    internal Vas6154PduSession(IPduApi api, Action<string>? trace = null)
     {
         _api = api ?? throw new ArgumentNullException(nameof(api));
+        _trace = trace;
     }
 
     public Guid Id { get; } = Guid.NewGuid();
@@ -48,6 +50,12 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
     public string InterfaceName => "VAS 6154";
 
     public bool IsOpen => !_disposed && _connected;
+
+    /// <summary>
+    /// True once <c>PDUModuleConnect</c> has succeeded. The session manager uses this to avoid
+    /// masking a real D-PDU failure with a fallback to another transport.
+    /// </summary>
+    public bool ModuleConnected { get; private set; }
 
     public async Task<OperationResult> OpenAsync(CancellationToken cancellationToken = default)
     {
@@ -83,7 +91,12 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
 
     private OperationResult OpenCore()
     {
+        // Tracks whether this attempt reached PDUModuleConnect; the manager uses it after a
+        // failure to decide whether a different transport could possibly help.
+        ModuleConnected = false;
+
         var result = _api.Construct();
+        Trace("PDUConstruct", result);
         if (result != PduConstants.StatusNoError)
         {
             return OperationResult.Failed($"PDUConstruct misslyckades (0x{result:X8}).");
@@ -94,8 +107,12 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         var modules = _api.GetModules();
         if (!modules.Success)
         {
+            _trace?.Invoke($"PDUGetModuleIds=misslyckades ({modules.Message})");
             return OperationResult.Failed(modules.Message);
         }
+
+        _trace?.Invoke(
+            $"PDUGetModuleIds=0x{PduConstants.StatusNoError:X8} moduler={modules.Value!.Count}");
 
         var module = ChooseVasModule(modules.Value!);
         if (module is null)
@@ -103,6 +120,10 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
             return OperationResult.Failed(
                 "Ingen VAS 6154 hittades via D-PDU API. Anslut kabeln och försök igen.");
         }
+
+        _trace?.Invoke(
+            $"VAS-modul: '{module.Value.Name}' hMod=0x{module.Value.HMod:X8} " +
+            $"status=0x{module.Value.Status:X8}");
 
         if (module.Value.Status != PduConstants.ModuleStatusAvailable)
         {
@@ -113,9 +134,39 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         _hMod = module.Value.HMod;
 
         result = _api.ModuleConnect(_hMod);
+        Trace("PDUModuleConnect", result);
         if (result != PduConstants.StatusNoError)
         {
-            return OperationResult.Failed($"PDUModuleConnect misslyckades (0x{result:X8}).");
+            return OperationResult.Failed(
+                $"PDUModuleConnect misslyckades (0x{result:X8}). {DescribeLastError()}");
+        }
+
+        _moduleConnected = true;
+        ModuleConnected = true;
+
+        // A ComLogicalLink is only valid when the module is in PDU_MODST_READY (0x8060).
+        var statusResult = _api.GetStatus(
+            _hMod,
+            PduConstants.HandleUndefined,
+            PduConstants.HandleUndefined,
+            out var moduleState,
+            out var statusExtraInfo);
+        if (statusResult != PduConstants.StatusNoError)
+        {
+            Trace("PDUGetStatus", statusResult);
+            return OperationResult.Failed(
+                $"PDUGetStatus misslyckades (0x{statusResult:X8}). {DescribeLastError()}");
+        }
+
+        _trace?.Invoke(
+            $"PDUGetStatus=0x{statusResult:X8} status=0x{moduleState:X8} " +
+            $"extra=0x{statusExtraInfo:X8}");
+
+        if (moduleState != PduConstants.ModuleStatusReady)
+        {
+            return OperationResult.Failed(
+                "VAS 6154 är ansluten men inte redo för kommunikation " +
+                $"(status 0x{moduleState:X8}, extra 0x{statusExtraInfo:X8}).");
         }
 
         _moduleConnected = true;
@@ -143,9 +194,11 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
             pins,
             PduConstants.IdUndefined,
             out _hCll);
+        Trace("PDUCreateComLogicalLink", result);
         if (result != PduConstants.StatusNoError)
         {
-            return OperationResult.Failed($"PDUCreateComLogicalLink misslyckades (0x{result:X8}).");
+            return OperationResult.Failed(
+                $"PDUCreateComLogicalLink misslyckades (0x{result:X8}). {DescribeLastError()}");
         }
 
         _cllCreated = true;
@@ -156,13 +209,16 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         result = SetCanIds((int)PduConstants.ObdRequestCanId);
         if (result != PduConstants.StatusNoError)
         {
-            return OperationResult.Failed($"PDUSetComParam (CAN-id) misslyckades (0x{result:X8}).");
+            return OperationResult.Failed(
+                $"PDUSetComParam (CAN-id) misslyckades (0x{result:X8}). {DescribeLastError()}");
         }
 
         result = _api.Connect(_hMod, _hCll);
+        Trace("PDUConnect", result);
         if (result != PduConstants.StatusNoError)
         {
-            return OperationResult.Failed($"PDUConnect misslyckades (0x{result:X8}).");
+            return OperationResult.Failed(
+                $"PDUConnect misslyckades (0x{result:X8}). {DescribeLastError()}");
         }
 
         _connected = true;
@@ -197,10 +253,12 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         var result = _api.GetObjectId(objectType, shortName, out objectId);
         if (result == PduConstants.StatusNoError)
         {
+            _trace?.Invoke($"PDUGetObjectId('{shortName}')=0x{result:X8} id=0x{objectId:X8}");
             error = null;
             return true;
         }
 
+        _trace?.Invoke($"PDUGetObjectId('{shortName}')=0x{result:X8}");
         error = $"PDUGetObjectId('{shortName}') misslyckades (0x{result:X8}).";
         return false;
     }
@@ -214,18 +272,41 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
             PduConstants.ComParamTypeUnum32,
             PduConstants.ComParamClassUniqueId,
             (uint)canId);
+        _trace?.Invoke(
+            $"PDUSetComParam(CP_CanPhysReqId)=0x{result:X8} value=0x{canId:X3}");
         if (result != PduConstants.StatusNoError)
         {
             return result;
         }
 
-        return _api.SetComParam(
+        result = _api.SetComParam(
             _hMod,
             _hCll,
             _responseComParamId,
             PduConstants.ComParamTypeUnum32,
             PduConstants.ComParamClassUniqueId,
             (uint)(canId + ResponseCanIdOffset));
+        _trace?.Invoke(
+            $"PDUSetComParam(CP_CanRespUSDTId)=0x{result:X8} " +
+            $"value=0x{canId + ResponseCanIdOffset:X3}");
+        return result;
+    }
+
+    private void Trace(string step, uint result) =>
+        _trace?.Invoke($"{step}=0x{result:X8}");
+
+    private string DescribeLastError()
+    {
+        var result = _api.GetLastError(
+            _hMod,
+            PduConstants.HandleUndefined,
+            out var errorCode,
+            out var extraErrorInfo);
+        _trace?.Invoke(
+            $"PDUGetLastError=0x{result:X8} fel=0x{errorCode:X8} extra=0x{extraErrorInfo:X8}");
+        return result == PduConstants.StatusNoError
+            ? $"PDUGetLastError: 0x{errorCode:X8} (extra 0x{extraErrorInfo:X8})."
+            : $"PDUGetLastError misslyckades (0x{result:X8}).";
     }
 
     public async Task<OperationResult> CloseAsync(CancellationToken cancellationToken = default)

@@ -126,7 +126,8 @@ public partial class App : Application
                 j2534Factory,
                 vasHost: "192.168.13.69",
                 vasPort: 13400,
-                pduApiFactory: () => PduApiLoader.TryLoadDefault(out _));
+                pduApiFactory: () => PduApiLoader.TryLoadDefault(out _),
+                pduLog: message => Log.Information("PDU: {Step}", message));
         });
 
         // OBD-II client bound to an already-open session. It never opens a new

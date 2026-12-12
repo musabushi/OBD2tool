@@ -41,6 +41,12 @@ public interface IPduApi : IDisposable
 
     uint ModuleDisconnect(uint hMod);
 
+    /// <summary>Reads the last error stored for a module or ComLogicalLink.</summary>
+    uint GetLastError(uint hMod, uint cllHandle, out uint errorCode, out uint extraErrorInfo);
+
+    /// <summary>Reads the status of a module, ComLogicalLink or ComPrimitive.</summary>
+    uint GetStatus(uint hMod, uint cllHandle, uint copHandle, out uint status, out uint extraInfo);
+
     uint GetObjectId(uint objectType, string shortName, out uint objectId);
 
     uint CreateComLogicalLink(

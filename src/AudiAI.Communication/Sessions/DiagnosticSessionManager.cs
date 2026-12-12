@@ -26,6 +26,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
     private readonly string _vasHost;
     private readonly int _vasPort;
     private readonly Func<IPduApi?>? _pduApiFactory;
+    private readonly Action<string>? _pduLog;
     private readonly Dictionary<string, IDiagnosticSession> _sessions = new();
 
     public DiagnosticSessionManager(
@@ -34,7 +35,8 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         Func<string, string?, BridgeClient> j2534ClientFactory,
         string vasHost = "192.168.13.69",
         int vasPort = 13400,
-        Func<IPduApi?>? pduApiFactory = null)
+        Func<IPduApi?>? pduApiFactory = null,
+        Action<string>? pduLog = null)
     {
         _discovery = discovery ?? throw new ArgumentNullException(nameof(discovery));
         _j2534HostExePath = j2534HostExePath ?? throw new ArgumentNullException(nameof(j2534HostExePath));
@@ -42,6 +44,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         _vasHost = vasHost ?? throw new ArgumentNullException(nameof(vasHost));
         _vasPort = vasPort;
         _pduApiFactory = pduApiFactory;
+        _pduLog = pduLog;
     }
 
     public Task<IReadOnlyList<DiagnosticInterfaceDescriptor>> GetAvailableInterfaces(
@@ -99,7 +102,17 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
                 }
 
                 pduError = pduResult.Message;
+                var moduleWasConnected = pduSession.ModuleConnected;
                 await pduSession.DisposeAsync().ConfigureAwait(false);
+
+                // Once the module was connected, the cable is present and a failure is a real
+                // D-PDU error (for example a refused ComLogicalLink). Falling back to another
+                // transport would hide it and cannot fix the API call.
+                if (moduleWasConnected)
+                {
+                    throw new InvalidOperationException(
+                        $"Failed to open session for interface '{interfaceId}': {pduError}");
+                }
             }
 
             session = !string.IsNullOrEmpty(descriptor.UsbDevicePath)
@@ -140,7 +153,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         return session;
     }
 
-    private IDiagnosticSession? TryCreatePduSession()
+    private Vas6154PduSession? TryCreatePduSession()
     {
         if (_pduApiFactory is null)
         {
@@ -150,7 +163,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         try
         {
             var api = _pduApiFactory();
-            return api is null ? null : new Vas6154PduSession(api);
+            return api is null ? null : new Vas6154PduSession(api, _pduLog);
         }
         catch
         {
