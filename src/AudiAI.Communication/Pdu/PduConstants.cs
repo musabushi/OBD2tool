@@ -42,6 +42,9 @@ internal static class PduConstants
     // STATUS_NOERROR is the success value for every PDU API call (T_PDU_ERROR).
     internal const uint StatusNoError = 0x00000000;
 
+    // Error codes (T_PDU_ERROR) from pdu_api.h
+    internal const uint ErrComParamNotSupported = 0x00000063;
+
     // Reserved handle/id values
     internal const uint IdUndefined = 0xFFFFFFFE;
     internal const uint HandleUndefined = 0xFFFFFFFF;

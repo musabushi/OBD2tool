@@ -274,7 +274,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
             (uint)canId);
         _trace?.Invoke(
             $"PDUSetComParam(CP_CanPhysReqId)=0x{result:X8} value=0x{canId:X3}");
-        if (result != PduConstants.StatusNoError)
+        if (result != PduConstants.StatusNoError && result != PduConstants.ErrComParamNotSupported)
         {
             return result;
         }
@@ -289,6 +289,10 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         _trace?.Invoke(
             $"PDUSetComParam(CP_CanRespUSDTId)=0x{result:X8} " +
             $"value=0x{canId + ResponseCanIdOffset:X3}");
+        if (result == PduConstants.ErrComParamNotSupported)
+        {
+            return PduConstants.StatusNoError;
+        }
         return result;
     }
 

@@ -62,6 +62,9 @@ internal sealed class FakePduApi : IPduApi
 
     public uint LastErrorExtraInfo { get; set; }
 
+    /// <summary>If true, <see cref="SetComParam"/> returns <see cref="PduConstants.ErrComParamNotSupported"/> for unique ID params.</summary>
+    public bool SetComParamReturnsNotSupported { get; set; }
+
     public List<byte[]> Sent { get; } = [];
 
     public List<bool> UsedWorkingBuffers { get; } = [];
@@ -150,6 +153,13 @@ internal sealed class FakePduApi : IPduApi
         {
             var last = RequestedCanIds[^1];
             RequestedCanIds[^1] = (last.CanId, unchecked((int)value));
+        }
+
+        if (SetComParamReturnsNotSupported &&
+            (comParamId == ObjectIds[PduConstants.ComParamCanPhysReqId] ||
+             comParamId == ObjectIds[PduConstants.ComParamCanRespUsdtId]))
+        {
+            return PduConstants.ErrComParamNotSupported;
         }
 
         return PduConstants.StatusNoError;

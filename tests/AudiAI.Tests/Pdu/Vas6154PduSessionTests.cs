@@ -163,6 +163,22 @@ public sealed class Vas6154PduSessionTests
     }
 
     [Fact]
+    public async Task OpenAsync_WhenSetComParamReturnsNotSupported_ContinuesSuccessfully()
+    {
+        var api = new FakePduApi { SetComParamReturnsNotSupported = true };
+        var trace = new List<string>();
+        await using var session = new Vas6154PduSession(api, trace.Add);
+
+        var result = await session.OpenAsync();
+
+        Assert.True(result.Success);
+        Assert.True(session.IsOpen);
+        Assert.Contains("PDUSetComParam(CP_CanPhysReqId)=0x00000063 value=0x7E0", trace);
+        Assert.Contains("PDUSetComParam(CP_CanRespUSDTId)=0x00000063 value=0x7E8", trace);
+        Assert.Contains("PDUConnect=0x00000000", trace);
+    }
+
+    [Fact]
     public async Task SendObdRequestAsync_SendsModeAndPid_AndParsesPositiveResponse()
     {
         var api = new FakePduApi();
