@@ -216,6 +216,9 @@ public sealed class UdsServiceTests
         public Task<IDiagnosticSession> OpenSession(string interfaceId, CancellationToken ct = default) =>
             throw new NotSupportedException();
 
+        public Task<IDiagnosticSession> OpenUsbSessionAsync(string interfaceId, string usbDevicePath, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
         public Task CloseSession(string interfaceId, CancellationToken ct = default) =>
             Task.CompletedTask;
 

@@ -125,6 +125,9 @@ public sealed class BatteryCornerGaugeTests
             return Task.FromResult<IDiagnosticSession>(new StubSession(BatteryMillivolts));
         }
 
+        public Task<IDiagnosticSession> OpenUsbSessionAsync(string interfaceId, string usbDevicePath, CancellationToken ct = default) =>
+            OpenSession(interfaceId, ct);
+
         public Task CloseSession(string interfaceId, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task<bool> TryGetSessionIsOpen(string interfaceId, CancellationToken ct = default) =>

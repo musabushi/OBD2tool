@@ -2,6 +2,8 @@ using System;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using AudiAI.Communication.Usb;
+using AudiAI.Communication.Vas;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
@@ -9,40 +11,57 @@ using AudiAI.Core.ObdII;
 namespace AudiAI.Communication.Sessions;
 
 /// <summary>
-/// A VAS 6154 diagnostic session that talks to the vehicle interface directly over TCP/IP
-/// (DoIP on port 13400) in the 64-bit app — no 32-bit process involved.
-/// A USB fallback is not yet implemented; <see cref="OpenUsbAsync"/> throws
-/// <see cref="NotSupportedException"/> until the USB path is measured.
+/// A VAS 6154 diagnostic session supporting both TCP/IP (DoIP) and USB paths.
 /// </summary>
 public sealed class Vas6154DiagnosticSession : IDiagnosticSession
 {
-    private TcpClient? _client;
+    private TcpClient? _tcpClient;
+    private Vas6154UsbProtocol? _usbProtocol;
+    private readonly string? _host;
+    private readonly int _port;
+    private readonly string? _usbDevicePath;
 
+    /// <summary>Creates a TCP/IP (DoIP) session.</summary>
     public Vas6154DiagnosticSession(string host, int port)
     {
-        Host = host;
-        Port = port;
+        _host = host ?? throw new ArgumentNullException(nameof(host));
+        _port = port;
+    }
+
+    /// <summary>Creates a USB session.</summary>
+    public Vas6154DiagnosticSession(string usbDevicePath)
+    {
+        _usbDevicePath = usbDevicePath ?? throw new ArgumentNullException(nameof(usbDevicePath));
     }
 
     public Guid Id { get; } = Guid.NewGuid();
 
     public string InterfaceName => "VAS 6154";
 
-    public bool IsOpen => _client?.Connected ?? false;
+    public bool IsOpen => _tcpClient?.Connected ?? _usbProtocol?.IsOpen ?? false;
 
-    public string Host { get; }
+    public string Host => _host ?? "USB";
+    public int Port => _port;
 
-    public int Port { get; }
-
-    public async Task<OperationResult> OpenAsync(CancellationToken ct = default)
+    /// <summary>Opens the session (USB if configured with a USB device path, otherwise TCP/IP DoIP).</summary>
+    public Task<OperationResult> OpenAsync(CancellationToken ct = default)
     {
-        if (_client is not null)
+        if (_usbDevicePath is not null && _host is null)
         {
-            // If the TCP peer dropped, clear the dead client so the user can reconnect.
-            if (!_client.Connected)
+            return OpenUsbAsync(ct);
+        }
+
+        return OpenTcpAsync(ct);
+    }
+
+    private async Task<OperationResult> OpenTcpAsync(CancellationToken ct)
+    {
+        if (_tcpClient is not null)
+        {
+            if (!_tcpClient.Connected)
             {
-                _client.Dispose();
-                _client = null;
+                _tcpClient.Dispose();
+                _tcpClient = null;
             }
             else
             {
@@ -53,7 +72,7 @@ public sealed class Vas6154DiagnosticSession : IDiagnosticSession
         var client = new TcpClient();
         try
         {
-            await client.ConnectAsync(Host, Port, ct).ConfigureAwait(false);
+            await client.ConnectAsync(_host!, _port, ct).ConfigureAwait(false);
         }
         catch
         {
@@ -61,62 +80,129 @@ public sealed class Vas6154DiagnosticSession : IDiagnosticSession
             throw;
         }
 
-        _client = client;
+        _tcpClient = client;
         return OperationResult.Ok();
+    }
+
+    /// <summary>Opens a USB session using the stored device path.</summary>
+    public Task<OperationResult> OpenUsbAsync(CancellationToken ct = default) =>
+        OpenUsbInternalAsync(_usbDevicePath, ct);
+
+    /// <summary>Opens a USB session with a specific device path.</summary>
+    public Task<OperationResult> OpenUsbAsync(string devicePath, CancellationToken ct = default) =>
+        OpenUsbInternalAsync(devicePath, ct);
+
+    private async Task<OperationResult> OpenUsbInternalAsync(string? devicePath, CancellationToken ct)
+    {
+        if (_usbProtocol is not null)
+        {
+            return OperationResult.Ok("USB session is already open.");
+        }
+
+        var path = !string.IsNullOrEmpty(devicePath) ? devicePath : _usbDevicePath;
+        if (string.IsNullOrEmpty(path))
+        {
+            return OperationResult.Failed("USB device path not set.");
+        }
+
+        try
+        {
+            var protocol = new Vas6154UsbProtocol(new WinUsbDevice());
+            var openResult = await protocol.OpenAsync(path, ct).ConfigureAwait(false);
+            if (!openResult.Success)
+            {
+                protocol.Dispose();
+                return openResult;
+            }
+
+            _usbProtocol = protocol;
+            return OperationResult.Ok();
+        }
+        catch (Exception ex)
+        {
+            return OperationResult.Failed($"USB open failed: {ex.Message}");
+        }
     }
 
     public Task<OperationResult> CloseAsync(CancellationToken ct = default)
     {
-        if (_client is null || !_client.Connected)
+        if (_tcpClient is not null)
         {
-            _client?.Dispose();
-            _client = null;
-            return Task.FromResult(OperationResult.Ok("VAS 6154 session is not open."));
+            if (_tcpClient.Connected)
+            {
+                _tcpClient.Close();
+            }
+            _tcpClient?.Dispose();
+            _tcpClient = null;
+            return Task.FromResult(OperationResult.Ok());
         }
 
-        _client.Close();
-        _client = null;
-        return Task.FromResult(OperationResult.Ok());
+        if (_usbProtocol is not null)
+        {
+            _usbProtocol.Dispose();
+            _usbProtocol = null;
+            return Task.FromResult(OperationResult.Ok());
+        }
+
+        return Task.FromResult(OperationResult.Ok("No session to close."));
     }
 
-    /// <summary>
-    /// USB fallback stub. Not yet implemented — throws until the USB path is measured.
-    /// DoIP over TCP/IP (<see cref="OpenAsync"/>) is the implemented path.
-    /// </summary>
-    public Task<OperationResult> OpenUsbAsync(CancellationToken ct = default) =>
-        throw new NotSupportedException("USB path not yet implemented");
-
-    /// <summary>Sends an OBD-II request over the open VAS session.</summary>
-    /// <remarks>
-    /// Not yet implemented for VAS USB/DoIP. The D-PDU API (PDUAPI_VW.dll) used by VCTool
-    /// is a separate integration path that requires further investigation.
-    /// </remarks>
-    public Task<ObdIIResult> SendObdRequestAsync(
+    public async Task<ObdIIResult> SendObdRequestAsync(
         ObdIIRequest request,
         TimeSpan? timeout = null,
-        CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("OBD-II over VAS 6154 is not yet implemented.");
+        CancellationToken cancellationToken = default)
+    {
+        if (_tcpClient is not null)
+        {
+            if (!_tcpClient.Connected)
+            {
+                return ObdIIResult.Failed("TCP session not connected.");
+            }
+            return ObdIIResult.Failed("OBD-II over TCP not implemented.");
+        }
 
-    /// <summary>
-    /// UDS is not implemented for VAS 6154 yet. Reports explicitly instead of silently
-    /// falling back to the J2534 chain, so the user knows to switch cable.
-    /// </summary>
-    public Task<UdsResult> SendUdsRequestAsync(
+        if (_usbProtocol is not null)
+        {
+            return await _usbProtocol.SendObdRequestAsync(request, timeout, cancellationToken);
+        }
+
+        return ObdIIResult.Failed("No transport open.");
+    }
+
+    public async Task<UdsResult> SendUdsRequestAsync(
         int canId,
         byte[] payload,
         TimeSpan? timeout = null,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(UdsResult.Failed(
-            "UDS över VAS 6154 stöds ännu inte – använd J2534-kabeln."));
+        CancellationToken cancellationToken = default)
+    {
+        if (_tcpClient is not null)
+        {
+            if (!_tcpClient.Connected)
+            {
+                return UdsResult.Failed("TCP session not connected.");
+            }
+            return UdsResult.Failed("UDS over VAS 6154 DoIP not implemented.");
+        }
 
-    /// <summary>VAS 6154 has no READ_VBATT equivalent in this integration; reports null.</summary>
+        if (_usbProtocol is not null)
+        {
+            return await _usbProtocol.SendUdsRequestAsync(canId, payload, timeout, cancellationToken);
+        }
+
+        return UdsResult.Failed("No transport open.");
+    }
+
     public Task<int?> ReadBatteryMillivoltsAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<int?>(null);
+        _usbProtocol is not null
+            ? _usbProtocol.ReadBatteryMillivoltsAsync(cancellationToken)
+            : Task.FromResult<int?>(null);
 
     public ValueTask DisposeAsync()
     {
-        _client?.Dispose();
-        _client = null;
+        _tcpClient?.Dispose();
+        _tcpClient = null;
+        _usbProtocol?.Dispose();
+        _usbProtocol = null;
         return ValueTask.CompletedTask;
     }
 }

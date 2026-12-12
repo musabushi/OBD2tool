@@ -22,6 +22,12 @@ public interface IDiagnosticSessionManager
         string interfaceId,
         CancellationToken ct = default);
 
+    /// <summary>Opens a USB session for VAS 6154 using a specific device path.</summary>
+    Task<IDiagnosticSession> OpenUsbSessionAsync(
+        string interfaceId,
+        string usbDevicePath,
+        CancellationToken ct = default);
+
     /// <summary>Closes and disposes the session bound to <paramref name="interfaceId"/>.</summary>
     Task CloseSession(
         string interfaceId,

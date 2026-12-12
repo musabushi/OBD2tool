@@ -19,6 +19,9 @@ public sealed record DiagnosticInterfaceDescriptor
     /// <summary>Absolute path to the vendor driver, when known.</summary>
     public string? LibraryPath { get; init; }
 
+    /// <summary>WinUSB device path for USB-connected interfaces (e.g., VAS 6154), when known.</summary>
+    public string? UsbDevicePath { get; init; }
+
     public TransportBitness Bitness { get; init; } = TransportBitness.Unknown;
 
     public InterfaceAvailability Availability { get; init; } = InterfaceAvailability.NotInstalled;

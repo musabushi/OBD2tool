@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Sessions;
+using AudiAI.Communication.Usb;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
@@ -76,7 +77,9 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         {
             "J2534" => new J2534DiagnosticSession(
                 _j2534ClientFactory(_j2534HostExePath, descriptor.LibraryPath)),
-            "VAS 6154" => new Vas6154DiagnosticSession(_vasHost, _vasPort),
+            "VAS 6154" => !string.IsNullOrEmpty(descriptor.UsbDevicePath)
+                ? new Vas6154DiagnosticSession(descriptor.UsbDevicePath)
+                : new Vas6154DiagnosticSession(_vasHost, _vasPort),
             _ => throw new NotSupportedException(
                 $"Technology '{descriptor.Technology}' is not supported for interface '{interfaceId}'.")
         };
@@ -97,6 +100,61 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
             await session.DisposeAsync().ConfigureAwait(false);
             throw new InvalidOperationException(
                 $"Failed to open session for interface '{interfaceId}': {openResult.Message}");
+        }
+
+        _sessions[interfaceId] = session;
+        return session;
+    }
+
+    public async Task<IDiagnosticSession> OpenUsbSessionAsync(
+        string interfaceId,
+        string usbDevicePath,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(interfaceId))
+        {
+            throw new ArgumentException("Interface id is required.", nameof(interfaceId));
+        }
+
+        if (string.IsNullOrWhiteSpace(usbDevicePath))
+        {
+            throw new ArgumentException("USB device path is required.", nameof(usbDevicePath));
+        }
+
+        // Return the existing session for this interface; never open twice.
+        if (_sessions.TryGetValue(interfaceId, out var existing))
+        {
+            return existing;
+        }
+
+        // One interface at a time: the cables must never be mixed, and the UI presents a single
+        // conscious choice. Opening a second interface is rejected instead of silently stacking.
+        if (_sessions.Count > 0)
+        {
+            var activeInterfaceId = _sessions.Keys.First();
+            throw new InvalidOperationException(
+                $"A session is already open for interface '{activeInterfaceId}'. " +
+                $"Close it before opening '{interfaceId}'.");
+        }
+
+        var interfaces = await GetAvailableInterfaces(ct);
+        var descriptor = interfaces.FirstOrDefault(d => d.Id == interfaceId)
+            ?? throw new KeyNotFoundException($"No interface with id '{interfaceId}' was discovered.");
+
+        if (descriptor.Technology != "VAS 6154")
+        {
+            throw new NotSupportedException(
+                $"USB sessions are only supported for VAS 6154, not '{descriptor.Technology}'.");
+        }
+
+        var session = new Vas6154DiagnosticSession(usbDevicePath);
+        var openResult = await session.OpenUsbAsync(ct).ConfigureAwait(false);
+
+        if (!openResult.Success)
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+            throw new InvalidOperationException(
+                $"Failed to open USB session for interface '{interfaceId}': {openResult.Message}");
         }
 
         _sessions[interfaceId] = session;

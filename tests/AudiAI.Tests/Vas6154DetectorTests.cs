@@ -1,3 +1,4 @@
+using AudiAI.Communication.Usb;
 using AudiAI.Communication.Vas;
 using AudiAI.Core.Models;
 using Xunit;
@@ -21,7 +22,7 @@ public sealed class Vas6154DetectorTests
         var devices = new FakePnpEnumerator(
             new PnpDevice("VAS 6154 USB Diagnostic Interface", @"USB\VID_1234&PID_0001", "OK"));
 
-        var descriptor = new Vas6154Detector(devices).Detect();
+        var descriptor = new Vas6154Detector(devices, new FakeUsbPathResolver(null)).Detect();
 
         Assert.Equal(InterfaceAvailability.DevicePresent, descriptor.Availability);
         Assert.Contains("inte verifierad", descriptor.StatusReason, StringComparison.OrdinalIgnoreCase);
@@ -34,7 +35,7 @@ public sealed class Vas6154DetectorTests
         var devices = new FakePnpEnumerator(
             new PnpDevice("USB-enhet", @"USB\VID_103A&PID_6154\111111", "OK"));
 
-        var descriptor = new Vas6154Detector(devices).Detect();
+        var descriptor = new Vas6154Detector(devices, new FakeUsbPathResolver(null)).Detect();
 
         Assert.Equal(InterfaceAvailability.DevicePresent, descriptor.Availability);
     }
@@ -48,5 +49,33 @@ public sealed class Vas6154DetectorTests
         var descriptor = new Vas6154Detector(devices).Detect();
 
         Assert.Equal(InterfaceAvailability.NotConnected, descriptor.Availability);
+    }
+
+    [Fact]
+    public void Vas6154Device_PopulatesUsbDevicePath_WhenResolverFindsOne()
+    {
+        const string expectedPath = @"\\?\usb#vid_103a&pid_6154#111111#{a5dcbf10-6530-11d2-901f-00c04fb951ed}";
+        var devices = new FakePnpEnumerator(
+            new PnpDevice("USB-enhet", @"USB\VID_103A&PID_6154\111111", "OK"));
+
+        var descriptor = new Vas6154Detector(devices, new FakeUsbPathResolver(expectedPath)).Detect();
+
+        Assert.Equal(InterfaceAvailability.DevicePresent, descriptor.Availability);
+        Assert.Equal(expectedPath, descriptor.UsbDevicePath);
+    }
+
+    [Theory]
+    [InlineData(@"USB\VID_103A&PID_6154\111111", "VID_103A&PID_6154")]
+    [InlineData(@"USB\VID_103A&PID_6154", "VID_103A&PID_6154")]
+    [InlineData(@"HDAUDIO\FUNC_01", null)]
+    public void ExtractVidPidToken_ExtractsVidAndPidFromPnpDeviceId(string deviceId, string? expected)
+    {
+        var token = SetupApiUsbDevicePathResolver.ExtractVidPidToken(deviceId);
+        Assert.Equal(expected, token);
+    }
+
+    private sealed class FakeUsbPathResolver(string? path) : IUsbDevicePathResolver
+    {
+        public string? ResolveDevicePath(string pnpDeviceId) => path;
     }
 }

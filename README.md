@@ -35,10 +35,10 @@ manual transmission**.
 | **Diagnostik** page: ECU picker (engine/gearbox/ABS), VIN and DTC read buttons, DTC list | Working (simulator); VAS 6154 reports "UDS stöds ännu inte" explicitly |
 | SQLite database created by EF Core migration | Working |
 | File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
-| Automated tests | 366 passing (364 + 2 host tests) |
+| Automated tests | 373 passing (371 + 2 host tests) |
 | VAG-specific diagnostics | VCDS label-läsare i `AudiAI.Vehicle`; sidan **VAG-katalog** i appen (artikelnummer + chassibläddring, skrivskyddat, ingen hårdvara) |
 | AI analysis | **Implemented** (Phase 7) — offline rules (misfire, lean, catalyst, thermostat, EVAP, idle, generic codes), optional AI rephrasing (OpenAI-compatible endpoint, cloud or local), opt-in, VIN never sent |
-| PDF reports, history | **Not implemented** (Phase 8) |
+| PDF reports, history, localization | **Implemented** (Phase 8) — QuestPDF-rapporter, databas-historik med paginering och `.resx`-lokalisering (`sv`/`en`) |
 
 ## Safety
 
@@ -126,9 +126,9 @@ src/
   AudiAI.Core/           domain models and all transport interfaces (no dependencies)
   AudiAI.Communication/  read-only J2534/VAS discovery, bridge protocol/client, sessions and UDS
   AudiAI.Vehicle/        vehicle profiles, sensor catalogue, UDS catalogue, profile validation
-  AudiAI.AI/             AI provider settings and the not-configured placeholder
+  AudiAI.AI/             AI provider settings, rule-based engine and optional OpenAI-compatible refiner
   AudiAI.Storage/        EF Core DbContext, entities, migrations
-  AudiAI.Reporting/      report contract placeholder
+  AudiAI.Reporting/      QuestPDF diagnostic report generator
   AudiAI.Bridge32/       x86 helper host: driver probe and bridge protocol server
   AudiAI.J2534Host/      x86 host for the native J2534 backend used by diagnostic sessions
 tests/
@@ -201,8 +201,8 @@ Rules enforced by the code and tests:
 - Nothing connects automatically at startup. The user clicks **Anslut**.
 - A failed open keeps the row disconnected and shows the real exception text; it never reports a
   false connection.
-- The USB path for the VAS cable is not implemented yet (`OpenUsbAsync` throws
-  `NotSupportedException`); only the DoIP/TCP path is wired.
+- The USB path for the VAS cable (`OpenUsbAsync` / `WinUsbDevice` / `Vas6154UsbProtocol`) is implemented
+  and compiles cleanly, but remains unverified against physical VAS 6154 hardware.
 - Only device/TCP open-close and read-only requests happen. There is no clear-DTC, no write, no
   security access and no actuator activation. UDS is implemented for J2534 only; a VAS session
   answers "UDS över VAS 6154 stöds ännu inte" instead of silently using another transport.

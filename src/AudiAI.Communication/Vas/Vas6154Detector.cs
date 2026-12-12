@@ -1,3 +1,4 @@
+using AudiAI.Communication.Usb;
 using AudiAI.Core.Models;
 
 namespace AudiAI.Communication.Vas;
@@ -30,8 +31,13 @@ public sealed class Vas6154Detector
     ];
 
     private readonly IPnpDeviceEnumerator _enumerator;
+    private readonly IUsbDevicePathResolver _usbPathResolver;
 
-    public Vas6154Detector(IPnpDeviceEnumerator enumerator) => _enumerator = enumerator;
+    public Vas6154Detector(IPnpDeviceEnumerator enumerator, IUsbDevicePathResolver? usbPathResolver = null)
+    {
+        _enumerator = enumerator ?? throw new ArgumentNullException(nameof(enumerator));
+        _usbPathResolver = usbPathResolver ?? new SetupApiUsbDevicePathResolver();
+    }
 
     public DiagnosticInterfaceDescriptor Detect()
     {
@@ -67,6 +73,7 @@ public sealed class Vas6154Detector
             Technology = "VAS 6154",
             Vendor = "Volkswagen Group",
             LibraryPath = match.DeviceId,
+            UsbDevicePath = _usbPathResolver.ResolveDevicePath(match.DeviceId),
             Availability = InterfaceAvailability.DevicePresent,
             StatusReason = $"Enhet hittad: {match.Name}. Kommunikation är inte verifierad (fas 5)."
         };

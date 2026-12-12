@@ -45,20 +45,20 @@ if (constructStatus != 0)
 
 if (!options.IncludeModules)
 {
-    var destructStatus = api.Destruct(apiTag);
+    var destructStatus = api.Destruct();
     Console.WriteLine($"PDUDestruct:   0x{destructStatus:X8} ({destructStatus})");
     Console.WriteLine("Ingen anslutning till bil har gjorts. Inga ComLogicalLinks skapades.");
     return 0;
 }
 
 // Fas 2: PDUGetModuleIds — enbart uppräkning, ingen biltrafik.
-var moduleIdsStatus = api.GetModuleIds(apiTag, out var moduleItemPtr);
+var moduleIdsStatus = api.GetModuleIds(out var moduleItemPtr);
 Console.WriteLine($"PDUGetModuleIds: 0x{moduleIdsStatus:X8} ({moduleIdsStatus})");
 
 if (moduleIdsStatus != 0)
 {
     api.DestroyItem(moduleItemPtr);
-    api.Destruct(apiTag);
+    api.Destruct();
     Console.WriteLine("Ingen anslutning till bil har gjorts. Inga ComLogicalLinks skapades.");
     return 2;
 }
@@ -70,7 +70,7 @@ if (item.ItemType != PduNative.ModuleItemType || item.NumEntries > PduNative.Max
     Console.WriteLine(
         $"Strukturkontroll misslyckades (ItemType=0x{item.ItemType:X4}, NumEntries={item.NumEntries}). Ingen pekare lästes.");
     api.DestroyItem(moduleItemPtr);
-    api.Destruct(apiTag);
+    api.Destruct();
     Console.WriteLine("Ingen anslutning till bil har gjorts. Inga ComLogicalLinks skapades.");
     return 3;
 }
@@ -79,7 +79,7 @@ var moduleSize = Marshal.SizeOf<PduNative.PduModuleData>();
 Console.WriteLine($"Moduler: {item.NumEntries}");
 for (var i = 0u; i < item.NumEntries; i++)
 {
-    var dataPtr = new IntPtr(moduleItemPtr.ToInt64() + IntPtr.Size + i * moduleSize);
+    var dataPtr = new IntPtr(item.ModuleData.ToInt64() + i * moduleSize);
     var data = Marshal.PtrToStructure<PduNative.PduModuleData>(dataPtr);
     var name = data.VendorModuleName != IntPtr.Zero
         ? Marshal.PtrToStringAnsi(data.VendorModuleName) ?? "(namnlös)"
@@ -89,6 +89,6 @@ for (var i = 0u; i < item.NumEntries; i++)
 }
 
 api.DestroyItem(moduleItemPtr);
-api.Destruct(apiTag);
+api.Destruct();
 Console.WriteLine("Ingen anslutning till bil har gjorts. Inga ComLogicalLinks skapades.");
 return 0;

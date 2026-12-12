@@ -9,3 +9,13 @@ public readonly record struct OperationResult(bool Success, string Message)
 
     public static OperationResult Failed(string message) => new(false, message);
 }
+
+/// <summary>Outcome of an operation returning a value that is allowed to fail without throwing.</summary>
+public readonly record struct OperationResult<T>(bool Success, T? Value, string Message)
+{
+    public static OperationResult<T> Ok(T value, string message = "") => new(true, value, message);
+
+    public static OperationResult<T> NotSupported(string message) => new(false, default, message);
+
+    public static OperationResult<T> Failed(string message) => new(false, default, message);
+}

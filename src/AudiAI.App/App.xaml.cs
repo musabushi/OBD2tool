@@ -10,6 +10,7 @@ using AudiAI.Communication.J2534;
 using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Uds;
+using AudiAI.Communication.Usb;
 using AudiAI.Communication.Vas;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
@@ -99,6 +100,7 @@ public partial class App : Application
         services.AddSingleton<J2534RegistrationScanner>();
 
         services.AddSingleton<IPnpDeviceEnumerator, WindowsPnpDeviceEnumerator>();
+        services.AddSingleton<IUsbDevicePathResolver, SetupApiUsbDevicePathResolver>();
         services.AddSingleton<Vas6154Detector>();
 
         services.AddSingleton<IInterfaceDiscoveryService, InterfaceDiscoveryService>();

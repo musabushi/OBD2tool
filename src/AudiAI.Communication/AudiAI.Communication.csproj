@@ -2,7 +2,11 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>AudiAI.Communication</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AudiAI.Tests" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AudiAI.Core\AudiAI.Core.csproj" />
   </ItemGroup>

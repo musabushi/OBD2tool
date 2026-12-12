@@ -41,10 +41,10 @@ public static class PduNative
     public delegate uint ConstructDelegate(IntPtr optionStr, out IntPtr apiTag);
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-    public delegate uint DestructDelegate(IntPtr apiTag);
+    public delegate uint DestructDelegate();
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-    public delegate uint GetModuleIdsDelegate(IntPtr apiTag, out IntPtr moduleItem);
+    public delegate uint GetModuleIdsDelegate(out IntPtr moduleItem);
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     public delegate uint DestroyItemDelegate(IntPtr item);
@@ -113,10 +113,10 @@ public static class PduNative
 
         public uint Construct(out IntPtr apiTag) => _construct(IntPtr.Zero, out apiTag);
 
-        public uint Destruct(IntPtr apiTag) => _destruct(apiTag);
+        public uint Destruct() => _destruct();
 
-        public uint GetModuleIds(IntPtr apiTag, out IntPtr moduleItem) =>
-            _getModuleIds(apiTag, out moduleItem);
+        public uint GetModuleIds(out IntPtr moduleItem) =>
+            _getModuleIds(out moduleItem);
 
         public uint DestroyItem(IntPtr item) => _destroyItem(item);
 

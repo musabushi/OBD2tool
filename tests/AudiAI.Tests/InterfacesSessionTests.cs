@@ -207,6 +207,12 @@ public sealed class InterfacesSessionTests
             return Task.FromResult<IDiagnosticSession>(new StubSession());
         }
 
+        public Task<IDiagnosticSession> OpenUsbSessionAsync(
+            string interfaceId,
+            string usbDevicePath,
+            CancellationToken cancellationToken = default) =>
+            OpenSession(interfaceId, cancellationToken);
+
         public Task CloseSession(string interfaceId, CancellationToken cancellationToken = default)
         {
             Closed.Add(interfaceId);
