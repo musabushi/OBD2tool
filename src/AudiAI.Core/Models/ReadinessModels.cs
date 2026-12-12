@@ -49,26 +49,21 @@ public static class ReadinessParser
     ];
 
     /// <summary>
-    /// Parses a Mode 01 PID 0x01 response (bytes starting at 0x41 0x01).
+    /// Parses the raw Mode 01 PID 0x01 response data bytes into a <see cref="ReadinessResult"/>.
     /// </summary>
-    /// <param name="response">Raw response bytes including mode and PID (e.g., [0x41, 0x01, ...]).</param>
+    /// <param name="dataBytes">Raw data bytes from PID 0x01 response (4 bytes: byte0, byte1, byte2, byte3).</param>
     /// <returns>Parsed readiness result.</returns>
-    public static ReadinessResult Parse(byte[] response)
+    public static ReadinessResult Parse(byte[] dataBytes)
     {
-        if (response is null || response.Length < 6)
+        if (dataBytes is null || dataBytes.Length < 4)
         {
-            throw new ArgumentException("PID 0x01 response too short (expected at least 6 bytes: 41 01 + 4 data bytes).", nameof(response));
+            throw new ArgumentException("PID 0x01 data too short (expected 4 data bytes).", nameof(dataBytes));
         }
 
-        if (response[0] != 0x41 || response[1] != 0x01)
-        {
-            throw new ArgumentException($"Not a valid PID 0x01 response (mode 0x{response[0]:X2}, PID 0x{response[1]:X2}).", nameof(response));
-        }
-
-        var byte0 = response[2];
-        var byte1 = response[3];
-        var byte2 = response[4];
-        var byte3 = response[5];
+        var byte0 = dataBytes[0];
+        var byte1 = dataBytes[1];
+        var byte2 = dataBytes[2];
+        var byte3 = dataBytes[3];
 
         var milOn = (byte0 & 0x80) != 0;
         var dtcCount = byte0 & 0x7F;
