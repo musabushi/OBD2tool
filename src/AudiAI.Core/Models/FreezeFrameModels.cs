@@ -20,6 +20,6 @@ public readonly record struct FreezeFramePid(
 /// </summary>
 /// <param name="DtcCode">The DTC that triggered this freeze frame (e.g., "P0301").</param>
 /// <param name="PidValues">List of captured PID values at the moment the DTC was set.</param>
-public readonly record struct FreezeFrameData(
+public sealed record class FreezeFrameData(
     string DtcCode,
     IReadOnlyList<FreezeFramePid> PidValues);

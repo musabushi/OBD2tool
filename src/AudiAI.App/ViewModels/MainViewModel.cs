@@ -34,6 +34,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly AdaptationsViewModel _adaptations;
     private readonly AutoScanViewModel _autoScan;
     private readonly ReadinessViewModel _readiness;
+    private readonly FreezeFrameViewModel _freezeFrame;
+    private readonly EcuIdentificationViewModel _ecuIdentification;
     private readonly DispatcherTimer _batteryTimer;
     private string _previousPageKey = string.Empty;
 
@@ -54,6 +56,8 @@ public sealed partial class MainViewModel : ObservableObject
         AdaptationsViewModel adaptations,
         AutoScanViewModel autoScan,
         ReadinessViewModel readiness,
+        FreezeFrameViewModel freezeFrame,
+        EcuIdentificationViewModel ecuIdentification,
         IDiagnosticSessionManager? sessions = null)
     {
         _vehicleProfileRegistry = vehicleProfileRegistry;
@@ -72,8 +76,10 @@ public sealed partial class MainViewModel : ObservableObject
         _adaptations = adaptations;
         _autoScan = autoScan;
         _readiness = readiness;
+        _freezeFrame = freezeFrame;
+        _ecuIdentification = ecuIdentification;
 
-        // 13-page navigation matching the Professional OEM Dark UI spec
+        // 15-page navigation matching the Professional OEM Dark UI spec
         Pages =
         [
             new NavigationEntry("dashboard", "Dashboard", "◈", dashboard),
@@ -85,6 +91,9 @@ public sealed partial class MainViewModel : ObservableObject
             new NavigationEntry("settings", "Settings", "⚙", settings),
             new NavigationEntry("autoscan", "Auto Scan", "🔍", _autoScan),
             new NavigationEntry("readiness", "Readiness", "📋", _readiness),
+            new NavigationEntry("freezeframe", "Freeze Frame", "❄", _freezeFrame),
+            new NavigationEntry("ecuid", "ECU ID", "🆔", _ecuIdentification),
+            new NavigationEntry("obdii", "OBD-II", "🔧", _obdII),
             new NavigationEntry("livedata", "Live Data", "📈", liveData),
             new NavigationEntry("controlunits", "Control Units", "▦", vag),
             new NavigationEntry("ecucoding", "ECU Coding", "⚙", ecuCoding),
@@ -220,6 +229,24 @@ public sealed partial class MainViewModel : ObservableObject
         if (value?.Key == "controlunits")
         {
             // VAG-katalog initialiseras vid visning om det behövs
+        }
+
+        // Freeze Frame (Mode 02)
+        if (value?.Key == "freezeframe")
+        {
+            _ = _freezeFrame.RefreshStateAsync();
+        }
+
+        // ECU Identification (UDS 0x22 F190-F199)
+        if (value?.Key == "ecuid")
+        {
+            _ = _ecuIdentification.RefreshStateAsync();
+        }
+
+        // OBD-II (Mode 01/02/03/07/09)
+        if (value?.Key == "obdii")
+        {
+            _ = _obdII.RefreshStateAsync();
         }
 
         // Ingen bakgrundstrafik på andra sidor: stoppa pollningen när man lämnar Livedata.

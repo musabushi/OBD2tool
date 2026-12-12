@@ -41,6 +41,12 @@ public sealed class ViewModelTests
         var readiness = new ReadinessViewModel(
             new ReadinessService(fakeClient, new Mock<Microsoft.Extensions.Logging.ILogger<ReadinessService>>().Object),
             fakeClient);
+        var freezeFrame = new FreezeFrameViewModel(
+            new FreezeFrameService(fakeClient, new Mock<Microsoft.Extensions.Logging.ILogger<FreezeFrameService>>().Object),
+            fakeClient);
+        var ecuIdentification = new EcuIdentificationViewModel(
+            new EcuIdentificationService(new UdsService(fakeSessions), new Mock<Microsoft.Extensions.Logging.ILogger<EcuIdentificationService>>().Object),
+            fakeUds);
 
         return new MainViewModel(
             registry,
@@ -66,6 +72,8 @@ public sealed class ViewModelTests
             new AdaptationsViewModel(),
             autoScan,
             readiness,
+            freezeFrame,
+            ecuIdentification,
             fakeSessions);
     }
 
@@ -94,16 +102,19 @@ public sealed class ViewModelTests
     }
 
     [Fact]
-    public void MainViewModel_ExposesThirteenPagesAndStartsOnDashboard()
+    public void MainViewModel_ExposesSixteenPagesAndStartsOnDashboard()
     {
         var interfaces = new InterfacesViewModel(new FakeDiscoveryService());
         var viewModel = CreateMain(interfaces);
 
-        Assert.Equal(13, viewModel.Pages.Count);
+        Assert.Equal(16, viewModel.Pages.Count);
         Assert.Contains(viewModel.Pages, page => page.Key == "controlunits");
         Assert.Contains(viewModel.Pages, page => page.Key == "autoscan");
         Assert.Contains(viewModel.Pages, page => page.Key == "livedata");
         Assert.Contains(viewModel.Pages, page => page.Key == "readiness");
+        Assert.Contains(viewModel.Pages, page => page.Key == "freezeframe");
+        Assert.Contains(viewModel.Pages, page => page.Key == "ecuid");
+        Assert.Contains(viewModel.Pages, page => page.Key == "obdii");
         Assert.Contains(viewModel.Pages, page => page.Key == "hardware");
         Assert.Contains(viewModel.Pages, page => page.Key == "faultcodes");
         Assert.Contains(viewModel.Pages, page => page.Key == "aimechanic");

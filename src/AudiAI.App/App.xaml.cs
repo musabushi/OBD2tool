@@ -4,6 +4,7 @@ using System.Windows;
 using AudiAI.AI;
 using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
+using AudiAI.App.Views;
 using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Discovery;
 using AudiAI.Communication.J2534;
@@ -146,6 +147,12 @@ public partial class App : Application
         // Readiness/Emissions (Mode 01 PID 0x01) — readiness monitors, MIL, DTC count.
         services.AddSingleton<ReadinessService>();
 
+        // Freeze Frame (Mode 02) — PID data captured when DTC was set.
+        services.AddSingleton<FreezeFrameService>();
+
+        // ECU Identification (UDS 0x22 F190-F199) — VIN, manufacturer, SW/HW versions, etc.
+        services.AddSingleton<EcuIdentificationService>();
+
         // Serialized read-only OBD-II service (PIDs, bitmap, VIN, DTCs, freeze frame) over the
         // same client — one gate so live polling never runs parallel with other requests.
         services.AddSingleton<LiveDataService>();
@@ -219,6 +226,12 @@ public partial class App : Application
             new ReadinessViewModel(sp.GetRequiredService<ReadinessService>(),
                 sp.GetRequiredService<IOBDIIClient>()));
         services.AddSingleton(sp =>
+            new FreezeFrameViewModel(sp.GetRequiredService<FreezeFrameService>(),
+                sp.GetRequiredService<IOBDIIClient>()));
+        services.AddSingleton(sp =>
+            new EcuIdentificationViewModel(sp.GetRequiredService<EcuIdentificationService>(),
+                sp.GetRequiredService<UdsService>()));
+        services.AddSingleton(sp =>
             new AutoScanViewModel(sp.GetRequiredService<IAutoScanService>(),
                 sp.GetRequiredService<IDiagnosticSessionManager>()));
         services.AddSingleton<VagCatalogExportService>();
@@ -247,9 +260,14 @@ public partial class App : Application
             sp.GetRequiredService<AdaptationsViewModel>(),
             sp.GetRequiredService<AutoScanViewModel>(),
             sp.GetRequiredService<ReadinessViewModel>(),
+            sp.GetRequiredService<FreezeFrameViewModel>(),
+            sp.GetRequiredService<EcuIdentificationViewModel>(),
             sp.GetRequiredService<IDiagnosticSessionManager>()));
 
         services.AddSingleton<MainWindow>();
+        services.AddSingleton<FreezeFrameView>();
+        services.AddSingleton<EcuIdentificationView>();
+        services.AddSingleton<ObdIIView>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions
         {

@@ -5,7 +5,7 @@ using AudiAI.Core.Models;
 namespace AudiAI.Communication.Uds;
 
 /// <summary>
-/// Minimal interface for UDS operations needed by <see cref="AutoScanService"/>.
+/// Minimal interface for UDS operations needed by <see cref="AutoScanService"/> and <see cref="EcuIdentificationService"/>.
 /// Allows test fakes without depending on the sealed <see cref="UdsService"/>.
 /// </summary>
 public interface IAutoScanUdsService
@@ -25,6 +25,13 @@ public interface IAutoScanUdsService
     /// <summary>Reads DTCs via UDS 0x19 0x02.</summary>
     Task<ReadResult<IReadOnlyList<DtcRecord>>> ReadDtcsUdsAsync(
         byte mask = 0xFF,
+        int canId = UdsService.EngineCanId,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Reads a single Data Identifier (DID) via UDS 0x22.</summary>
+    Task<ReadResult<string>> ReadDidAsync(
+        ushort did,
         int canId = UdsService.EngineCanId,
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default);

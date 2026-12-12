@@ -197,6 +197,40 @@ public sealed class UdsService : IAutoScanUdsService
         return ReadResult<IReadOnlyList<DtcRecord>>.Live(records);
     }
 
+    /// <summary>Reads a single Data Identifier (DID) via UDS 0x22.</summary>
+    public async Task<ReadResult<string>> ReadDidAsync(
+        ushort did,
+        int canId = EngineCanId,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await SendReadOnlyAsync(
+            canId,
+            UdsProtocol.EncodeReadDataByIdentifier(did),
+            timeout,
+            cancellationToken).ConfigureAwait(false);
+
+        var failure = MapFailure<string>(result);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        var data = result.Data;
+        if (data.Count < 3 || data[0] != 0x62 || ((data[1] << 8) | data[2]) != did)
+        {
+            return ReadResult<string>.Error($"Oväntat svar på DID 0x{did:X4}-förfrågan (fel service eller DID).");
+        }
+
+        var value = Encoding.ASCII
+            .GetString(data.Skip(3).ToArray())
+            .Trim('\0', ' ');
+
+        return value.Length == 0
+            ? ReadResult<string>.Error($"ECU svarade utan data för DID 0x{did:X4}.")
+            : ReadResult<string>.Live(value);
+    }
+
     private static DtcStatus DecodeDtcStatus(byte status)
     {
         // ISO 14229 status byte: 0x08 confirmedDTC, 0x10 testNotCompletedSinceLastClear.

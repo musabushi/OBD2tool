@@ -47,6 +47,12 @@ public sealed class BatteryCornerGaugeTests
         var readiness = new ReadinessViewModel(
             new ReadinessService(fakeClient, new Mock<Microsoft.Extensions.Logging.ILogger<ReadinessService>>().Object),
             fakeClient);
+        var freezeFrame = new FreezeFrameViewModel(
+            new FreezeFrameService(fakeClient, new Mock<Microsoft.Extensions.Logging.ILogger<FreezeFrameService>>().Object),
+            fakeClient);
+        var ecuIdentification = new EcuIdentificationViewModel(
+            new EcuIdentificationService(new UdsService(sessions), new Mock<Microsoft.Extensions.Logging.ILogger<EcuIdentificationService>>().Object),
+            fakeUds);
 
         return new MainViewModel(
             registry,
@@ -72,6 +78,8 @@ public sealed class BatteryCornerGaugeTests
             new AdaptationsViewModel(),
             autoScan,
             readiness,
+            freezeFrame,
+            ecuIdentification,
             sessions);
     }
 

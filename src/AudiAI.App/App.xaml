@@ -44,7 +44,7 @@
                 <views:HardwareView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:ObdIIViewModel}">
-                <views:AutoScanView />
+                <views:ObdIIView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
                 <views:FaultCodesView />

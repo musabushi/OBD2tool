@@ -68,6 +68,11 @@ public sealed class AutoScanServiceTests
 
         public Task AttachAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public bool IsOpen => true;
+
+        public Task<ReadResult<string>> ReadDidAsync(ushort did, int canId = UdsService.EngineCanId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(ReadResult<string>.Error("not configured"));
+        }
     }
 
     private sealed class FakeSessionManager : IDiagnosticSessionManager
