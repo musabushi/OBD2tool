@@ -124,6 +124,24 @@ public sealed class LiveDataViewModelTests
     }
 
     [Fact]
+    public async Task Refresh_AttachFailure_IsDisconnected_NotSensorError()
+    {
+        // No interface/bridge available: looking for a session throws. That must read as
+        // "disconnected", not as though every sensor had failed.
+        var client = new FakeObdClient { IsOpen = false, OpenThrows = true };
+        var vm = new LiveDataViewModel(new LiveDataService(client), [Rpm]);
+
+        await vm.RefreshAsync();
+
+        var tile = Assert.Single(vm.Tiles);
+        Assert.Equal(ReadingStatus.Disconnected, tile.Status);
+        Assert.Equal("Frånkopplad", tile.StatusText);
+        Assert.Equal("–", tile.ValueText);
+        Assert.Contains("Frånkopplad", vm.StatusText, StringComparison.Ordinal);
+        Assert.Equal(0, client.SendCalls);
+    }
+
+    [Fact]
     public void Ctor_ExcludesSensorsWithoutPid_FromTiles()
     {
         var noPid = Sensor(0x00) with { ObdPid = null };
@@ -230,10 +248,16 @@ public sealed class LiveDataViewModelTests
         public Dictionary<ObdIIRequest, ObdIIResult> Failures { get; } = new();
         public bool IsOpen { get; set; }
         public bool OpenKeepsClosed { get; set; }
+        public bool OpenThrows { get; set; }
         public int SendCalls { get; private set; }
 
         public Task OpenAsync(CancellationToken cancellationToken = default)
         {
+            if (OpenThrows)
+            {
+                throw new InvalidOperationException("Ingen brygga tillgänglig.");
+            }
+
             if (!OpenKeepsClosed)
             {
                 IsOpen = true;

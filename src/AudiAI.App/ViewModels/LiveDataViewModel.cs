@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Threading;
+using AudiAI.App.Services;
 using AudiAI.Communication.ObdII;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
@@ -29,31 +30,68 @@ public sealed partial class LiveDataViewModel : ObservableObject
     private readonly DispatcherTimer _timer;
     private int _refreshing;
     private DateTimeOffset? _chartOrigin;
+    private bool _lastReadDisconnected;
 
-    public LiveDataViewModel(LiveDataService service, IReadOnlyList<SensorDefinition>? sensors = null)
+    public LiveDataViewModel(
+        LiveDataService service,
+        IReadOnlyList<SensorDefinition>? sensors = null,
+        LocalizationService? localization = null)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _sensors = (sensors ?? ObdSensorCatalogue.Create()).Where(s => s.ObdPid is not null).ToList();
+        Text = localization ?? new LocalizationService();
 
-        Tiles = new ObservableCollection<LiveSensorTile>(_sensors.Select(s => new LiveSensorTile(s)));
+        Tiles = new ObservableCollection<LiveSensorTile>(_sensors.Select(s => new LiveSensorTile(s, Text)));
 
         ChartXAxes =
         [
             new Axis
             {
                 Labeler = value => _chartOrigin is { } origin
-                    ? origin.AddSeconds(value).ToLocalTime()
-                        .ToString("HH:mm:ss", CultureInfo.GetCultureInfo("sv-SE"))
+                    ? origin.AddSeconds(value).ToLocalTime().ToString("HH:mm:ss", Text.CurrentCulture)
                     : string.Empty,
                 MinStep = 1
             }
         ];
 
+        ChartYAxes = [new Axis { Name = AxisName() }];
+
         SelectedTile = Tiles.FirstOrDefault();
+
+        Text.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != "Item[]")
+            {
+                return;
+            }
+
+            foreach (var tile in Tiles)
+            {
+                tile.RefreshText();
+            }
+
+            StatusText = _lastReadAt is { } updated && !_lastReadDisconnected
+                ? Text.GetString("LiveData_Updated", updated.ToString("HH:mm:ss", Text.CurrentCulture))
+                : Text["FaultCodes_Disconnected"];
+            OnPropertyChanged(nameof(ChartPauseLabel));
+            OnPropertyChanged(nameof(ChartValueAxisLabel));
+            OnPropertyChanged(nameof(IntervalText));
+            OnPropertyChanged(nameof(LiveCount));
+            OnPropertyChanged(nameof(UnsupportedCount));
+            OnPropertyChanged(nameof(NoValueCount));
+            OnPropertyChanged(nameof(ShowChartEmpty));
+            UpdateAxisName();
+        };
 
         _timer = new DispatcherTimer { Interval = PollInterval };
         _timer.Tick += async (_, _) => await OnTimerTickAsync();
+        StatusText = Text["FaultCodes_Disconnected"];
     }
+
+    /// <summary>Shared localization instance for this page.</summary>
+    public LocalizationService Text { get; }
+
+    private DateTimeOffset? _lastReadAt;
 
     /// <summary>One tile per polled sensor.</summary>
     public ObservableCollection<LiveSensorTile> Tiles { get; }
@@ -67,11 +105,36 @@ public sealed partial class LiveDataViewModel : ObservableObject
     /// <summary>Time axis: X is seconds since the first point, labelled as local wall-clock time.</summary>
     public Axis[] ChartXAxes { get; }
 
+    /// <summary>Value axis: named after the selected sensor's unit.</summary>
+    public Axis[] ChartYAxes { get; }
+
     [ObservableProperty]
     private bool isPolling;
 
     [ObservableProperty]
-    private string statusText = "Frånkopplad – anslut via Gränssnitt.";
+    [NotifyPropertyChangedFor(nameof(ChartPauseLabel))]
+    private bool isChartPaused;
+
+    [ObservableProperty]
+    private string statusText = string.Empty;
+
+    public string ChartPauseLabel => IsChartPaused ? Text["LiveData_ResumeChart"] : Text["LiveData_PauseChart"];
+
+    public string ChartValueAxisLabel => Text.GetString("LiveData_ChartValueAxis", SelectedTile?.Unit ?? string.Empty);
+
+    public string IntervalText => Text.GetString("LiveData_Interval", PollInterval.TotalSeconds);
+
+    public int LiveCount => Tiles.Count(tile => tile.Status == ReadingStatus.Live);
+
+    public int UnsupportedCount => Tiles.Count(tile => tile.Status == ReadingStatus.Unsupported);
+
+    public int NoValueCount => Tiles.Count(tile => tile.Status is ReadingStatus.Disconnected or ReadingStatus.Error);
+
+    /// <summary>Number of polled sensors; the catalogue excludes sensors without a PID.</summary>
+    public int SensorCount => Tiles.Count;
+
+    /// <summary>True while the selected sensor has no live history to draw.</summary>
+    public bool ShowChartEmpty => SelectedTile is not { } tile || tile.History.Count == 0;
 
     public bool CanPoll => true;
 
@@ -96,6 +159,16 @@ public sealed partial class LiveDataViewModel : ObservableObject
     [RelayCommand]
     public async Task ReadNowAsync() => await RefreshAsync();
 
+    [RelayCommand]
+    private void ToggleChartPause()
+    {
+        IsChartPaused = !IsChartPaused;
+        if (!IsChartPaused)
+        {
+            RebuildChart();
+        }
+    }
+
     /// <summary>Stops the timer. Called when the user navigates away from the page.</summary>
     public void StopPolling()
     {
@@ -103,20 +176,52 @@ public sealed partial class LiveDataViewModel : ObservableObject
         _timer.Stop();
     }
 
+    internal DiagnosticWorkspace? Workspace { private get; set; }
+
+    internal void ResetWorkspace()
+    {
+        StopPolling();
+        _chartOrigin = null;
+        _lastReadAt = null;
+        _lastReadDisconnected = true;
+        foreach (var tile in Tiles)
+        {
+            tile.History.Clear();
+            tile.Apply(LiveSensorReading.FromSensor(tile.Sensor, ReadingStatus.Disconnected, null, string.Empty), "–");
+        }
+
+        StatusText = Text["FaultCodes_Disconnected"];
+        RebuildChart();
+        OnPropertyChanged(nameof(LiveCount));
+        OnPropertyChanged(nameof(UnsupportedCount));
+        OnPropertyChanged(nameof(NoValueCount));
+        OnPropertyChanged(nameof(ShowChartEmpty));
+    }
+
     /// <summary>Reads all sensors once and repaints the tiles. Safe to call any time.</summary>
     public async Task RefreshAsync()
     {
+        var work = Workspace?.Capture() ?? default;
+        if (Workspace is not null && work.Session is null)
+        {
+            ResetWorkspace();
+            return;
+        }
+
         IReadOnlyList<LiveSensorReading> readings;
         try
         {
-            readings = await _service.ReadSensorsAsync(_sensors, ReadTimeout);
+            readings = await _service.ReadSensorsAsync(_sensors, ReadTimeout, work.Token);
         }
         catch (Exception ex)
         {
+            // Per-sensor failures come back as Error readings; an exception here means the
+            // service could not attach to an open session, so the page is disconnected.
             readings = _sensors.Select(s => LiveSensorReading.FromSensor(
-                s, ReadingStatus.Error, null, ex.Message)).ToList();
+                s, ReadingStatus.Disconnected, null, ex.Message)).ToList();
         }
 
+        if (!work.IsCurrent) return;
         var byKey = readings.ToDictionary(r => r.Key);
         var selectedUpdated = false;
         foreach (var tile in Tiles)
@@ -128,7 +233,7 @@ public sealed partial class LiveDataViewModel : ObservableObject
 
             var valueText = reading.Status switch
             {
-                ReadingStatus.Live when reading.Value is { } value => FormatValue(tile.Sensor, value),
+                ReadingStatus.Live when reading.Value is { } value => FormatDisplayValue(tile.Sensor, value),
                 ReadingStatus.Unsupported => "N/A",
                 _ => "–"
             };
@@ -151,16 +256,44 @@ public sealed partial class LiveDataViewModel : ObservableObject
             RebuildChart();
         }
 
-        StatusText = readings.Count > 0 && readings.All(r => r.Status == ReadingStatus.Disconnected)
-            ? "Frånkopplad – anslut via Gränssnitt."
-            : $"Senaste läsning {DateTime.Now:HH:mm:ss}";
+        _lastReadAt = DateTimeOffset.Now;
+        _lastReadDisconnected = readings.Count > 0
+            && readings.All(r => r.Status == ReadingStatus.Disconnected);
+        StatusText = _lastReadDisconnected
+            ? Text["FaultCodes_Disconnected"]
+            : Text.GetString("LiveData_Updated", _lastReadAt.Value.ToLocalTime().ToString("HH:mm:ss", Text.CurrentCulture));
+        OnPropertyChanged(nameof(LiveCount));
+        OnPropertyChanged(nameof(UnsupportedCount));
+        OnPropertyChanged(nameof(NoValueCount));
+        OnPropertyChanged(nameof(ShowChartEmpty));
     }
 
-    partial void OnSelectedTileChanged(LiveSensorTile? value) => RebuildChart();
+    partial void OnSelectedTileChanged(LiveSensorTile? value)
+    {
+        UpdateAxisName();
+        OnPropertyChanged(nameof(ChartValueAxisLabel));
+        OnPropertyChanged(nameof(ShowChartEmpty));
+        RebuildChart();
+    }
+
+    private string AxisName() => Text.GetString("LiveData_ChartValueAxis", SelectedTile?.Unit ?? string.Empty);
+
+    private void UpdateAxisName()
+    {
+        if (ChartYAxes.Length > 0)
+        {
+            ChartYAxes[0].Name = AxisName();
+        }
+    }
 
     /// <summary>Rebuilds the chart series from the selected tile's live history only.</summary>
     private void RebuildChart()
     {
+        if (IsChartPaused)
+        {
+            return;
+        }
+
         ChartSeries.Clear();
 
         var tile = SelectedTile;
@@ -213,6 +346,18 @@ public sealed partial class LiveDataViewModel : ObservableObject
             0x1C => DescribeObdStandard((int)value),
             0x51 => DescribeFuelType((int)value),
             _ => value.ToString("0.00", CultureInfo.GetCultureInfo("sv-SE"))
+        };
+    }
+
+    /// <summary>Formats a value with the active UI culture. Lookup labels remain Swedish catalogue text.</summary>
+    private string FormatDisplayValue(SensorDefinition sensor, double value)
+    {
+        return sensor.ObdPid switch
+        {
+            0x03 => DescribeFuelSystemStatus((int)value),
+            0x1C => DescribeObdStandard((int)value),
+            0x51 => DescribeFuelType((int)value),
+            _ => value.ToString("0.00", Text.CurrentCulture)
         };
     }
 

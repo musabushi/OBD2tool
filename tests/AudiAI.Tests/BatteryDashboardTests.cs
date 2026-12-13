@@ -20,7 +20,7 @@ public sealed class BatteryDashboardTests
 
     private static DashboardViewModel CreateDashboard(FakeClient client) =>
         new(
-            VehicleProfileRegistry.CreateDefault().SelectedProfile,
+            VehicleProfileRegistry.CreateDefault(),
             new BatteryVoltageService(client));
 
     [Fact]

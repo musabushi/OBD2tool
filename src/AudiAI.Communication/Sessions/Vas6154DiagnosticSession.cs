@@ -40,6 +40,9 @@ public sealed class Vas6154DiagnosticSession : IDiagnosticSession
 
     public bool IsOpen => _tcpClient?.Connected ?? _usbProtocol?.IsOpen ?? false;
 
+    /// <summary>VAS 6154 sessions are always physical hardware.</summary>
+    public bool IsSimulated => false;
+
     public string Host => _host ?? "USB";
     public int Port => _port;
 

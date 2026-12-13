@@ -4,104 +4,327 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:vm="clr-namespace:AudiAI.App.ViewModels"
+             xmlns:core="clr-namespace:AudiAI.Core.Models;assembly=AudiAI.Core"
              xmlns:conv="clr-namespace:AudiAI.App.Converters"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:AutoScanViewModel, IsDesignTimeCreatable=False}"
-             d:DesignHeight="600" d:DesignWidth="900">
+             d:DesignHeight="700" d:DesignWidth="1000">
 
     <UserControl.Resources>
         <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
         <conv:NullToVisibilityConverter x:Key="NullToVis" />
+        <conv:BindingProxy x:Key="Proxy" Data="{Binding}" />
+
+        <Style x:Key="FilterChipButton" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSM}" />
+            <Setter Property="MinWidth" Value="0" />
+        </Style>
+
+        <Style x:Key="ActiveFilterChip" TargetType="Button" BasedOn="{StaticResource FilterChipButton}">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+        </Style>
+
+        <DataTemplate x:Key="RowStatusTemplate">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                <Ellipse x:Name="StateDot" Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,7,0"
+                         Fill="{DynamicResource TextMutedBrush}" />
+                <TextBlock x:Name="StateLabel" Text="{Binding StatusText}" FontSize="12"
+                           Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static core:AutoScanEcuStatus.Ok}">
+                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static core:AutoScanEcuStatus.Responded}">
+                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static core:AutoScanEcuStatus.Fault}">
+                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource DangerBrush}" />
+                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static core:AutoScanEcuStatus.NoResponse}">
+                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource WarningBrush}" />
+                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static core:AutoScanEcuStatus.CommunicationError}">
+                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource DangerBrush}" />
+                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Margin="16">
+    <Grid Margin="22,16,16,16">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <TextBlock Text="Auto-Scan – A3 8P"
-                   Style="{StaticResource Heading2Style}" />
+        <!-- === Scan header: state, route and read-only scope === -->
+        <Border Grid.Row="0" Style="{StaticResource PanelCardStyle}" Background="{DynamicResource DashboardHeroBrush}"
+                BorderBrush="{DynamicResource HairlineBrush}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-        <!-- Toolbar -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,12">
-            <Button Content="Starta Auto-Scan"
-                    Command="{Binding StartScanCommand}"
-                    IsEnabled="{Binding CanScan}"
-                    Width="160"
-                    Height="36"
-                    Style="{StaticResource PrimaryButtonStyle}" />
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="3" Height="13" CornerRadius="2" Background="{DynamicResource AccentRuleBrush}"
+                                Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Text[AutoScan_Title]}" Style="{StaticResource OverlineStyle}"
+                                   Foreground="{DynamicResource AccentTextBrush}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Ellipse x:Name="ScanStateDot" Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,9,0">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AutoScanState.Ready}">
+                                            <Setter Property="Fill" Value="{DynamicResource PrimaryBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AutoScanState.Scanning}">
+                                            <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AutoScanState.Completed}">
+                                            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AutoScanState.Failed}">
+                                            <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AutoScanState.Cancelled}">
+                                            <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding StateText}" FontSize="20" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource CaptionStyle}" Margin="18,3,0,0"
+                               TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Border Style="{StaticResource ShellBadge}" Margin="0,0,6,0">
+                            <TextBlock Text="{Binding ContextText}" FontSize="11" />
+                        </Border>
+                        <Border Style="{StaticResource ShellBadge}" ToolTip="{Binding EvidenceText}">
+                            <TextBlock Text="{Binding EvidenceText}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                       MaxWidth="360" />
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
 
-            <ProgressBar Value="{Binding Progress}"
-                         Width="300"
-                         Height="22"
-                         Margin="12,0,0,0"
-                         Minimum="0"
-                         Maximum="1"
-                         Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"
-                         IsIndeterminate="False" />
+                <StackPanel Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center">
+                    <Button Content="{Binding Text[AutoScan_Start]}"
+                            Command="{Binding StartScanCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Padding="18,10" MinWidth="180" HorizontalAlignment="Right" />
+                    <TextBlock Text="{Binding Text[AutoScan_ScanScope]}" Style="{StaticResource CaptionStyle}"
+                               Margin="0,8,0,0" MaxWidth="240" TextWrapping="Wrap" TextAlignment="Right" />
+                </StackPanel>
+            </Grid>
+        </Border>
 
-            <TextBlock Text="{Binding StatusText}"
-                       VerticalAlignment="Center"
-                       Margin="12,0,0,0"
-                       Style="{StaticResource BodyTextStyle}"
-                       Foreground="{DynamicResource TextSecondaryBrush}" />
+        <!-- === Toolbar: filters and search (only once a scan exists) === -->
+        <Border Grid.Row="1" Style="{StaticResource ToolbarCardStyle}"
+                Visibility="{Binding ShowToolbar, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="220" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="{Binding FilterAllLabel}" Command="{Binding SetFilterCommand}" CommandParameter="All">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource FilterChipButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFilterAll}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="{Binding FilterAnsweredLabel}" Command="{Binding SetFilterCommand}" CommandParameter="Answered">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource FilterChipButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFilterAnswered}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="{Binding FilterFaultLabel}" Command="{Binding SetFilterCommand}" CommandParameter="Fault">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource FilterChipButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFilterFault}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource DangerAltBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="{Binding FilterNoResponseLabel}" Command="{Binding SetFilterCommand}" CommandParameter="NoResponse">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource FilterChipButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFilterNoResponse}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource WarningAltBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+
+                <ProgressBar Grid.Column="1" Height="3" Margin="16,0,16,0" IsIndeterminate="True"
+                             Style="{StaticResource ModernProgressBarStyle}"
+                             Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"
+                             VerticalAlignment="Center" />
+
+                <Grid Grid.Column="2">
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             Padding="9,5" VerticalContentAlignment="Center" />
+                    <TextBlock Text="{Binding Text[AutoScan_SearchHint]}" Margin="11,0,0,0" FontSize="12"
+                               VerticalAlignment="Center" IsHitTestVisible="False"
+                               Foreground="{DynamicResource TextMutedBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SearchText}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- === Summary metrics (only after a scan) === -->
+        <UniformGrid Grid.Row="2" Columns="4" Margin="0,0,0,2"
+                     Visibility="{Binding HasScanRun, Converter={StaticResource BoolToVis}}">
+            <Border Style="{StaticResource MetricCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Text[AutoScan_SummaryAnswered]}" Style="{StaticResource OverlineStyle}" />
+                    <TextBlock Text="{Binding AnsweredCount}" Style="{StaticResource MetricValueStyle}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource MetricCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Text[AutoScan_SummaryFault]}" Style="{StaticResource OverlineStyle}" />
+                    <TextBlock Text="{Binding FaultCount}" Style="{StaticResource MetricValueStyle}"
+                               Foreground="{DynamicResource DangerBrush}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource MetricCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Text[AutoScan_SummaryNoResponse]}" Style="{StaticResource OverlineStyle}" />
+                    <TextBlock Text="{Binding NoResponseCount}" Style="{StaticResource MetricValueStyle}"
+                               Foreground="{DynamicResource WarningBrush}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource MetricCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Text[AutoScan_SummaryDtcs]}" Style="{StaticResource OverlineStyle}" />
+                    <TextBlock Text="{Binding VerifiedDtcCount}" Style="{StaticResource MetricValueStyle}" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- === Results === -->
+        <Border Grid.Row="3" Style="{StaticResource PanelCardStyle}" Padding="0">
+            <Grid>
+                <DataGrid ItemsSource="{Binding FilteredRows}"
+                          AutoGenerateColumns="False"
+                          IsReadOnly="True"
+                          CanUserAddRows="False"
+                          CanUserSortColumns="True"
+                          CanUserResizeColumns="True"
+                          HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal"
+                          RowBackground="Transparent"
+                          AlternatingRowBackground="Transparent"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          Margin="6,4,6,6"
+                          Visibility="{Binding HasScanRun, Converter={StaticResource BoolToVis}}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="{Binding Data.Text[AutoScan_ColAddress], Source={StaticResource Proxy}}"
+                                            Binding="{Binding Address}" Width="76" ElementStyle="{StaticResource MonospaceSmallStyle}" />
+                        <DataGridTextColumn Header="{Binding Data.Text[AutoScan_ColName], Source={StaticResource Proxy}}"
+                                            Binding="{Binding Name}" Width="230" />
+                        <DataGridTextColumn Header="VIN"
+                                            Binding="{Binding Vin}" Width="180" ElementStyle="{StaticResource MonospaceSmallStyle}" />
+                        <DataGridTextColumn Header="{Binding Data.Text[AutoScan_ColDtc], Source={StaticResource Proxy}}"
+                                            Binding="{Binding DtcText}" Width="170" />
+                        <DataGridTemplateColumn Header="{Binding Data.Text[AutoScan_ColStatus], Source={StaticResource Proxy}}"
+                                                Width="*" CellTemplate="{StaticResource RowStatusTemplate}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <!-- Empty: no scan yet -->
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" Margin="30"
+                            Visibility="{Binding ShowStartState, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="36"
+                               Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Text="{Binding Text[AutoScan_EmptyTitle]}" Style="{StaticResource CardHeaderTextStyle}"
+                               HorizontalAlignment="Center" Margin="0,12,0,0" TextAlignment="Center" />
+                    <TextBlock Text="{Binding Text[AutoScan_EmptyMessage]}" Style="{StaticResource CaptionStyle}"
+                               HorizontalAlignment="Center" TextAlignment="Center" Margin="0,6,0,0" />
+                </StackPanel>
+
+                <!-- Empty: scan produced no rows -->
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" Margin="30"
+                            Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding Text[AutoScan_EmptyTitle]}" Style="{StaticResource CardHeaderTextStyle}"
+                               HorizontalAlignment="Center" TextAlignment="Center" />
+                    <TextBlock Text="{Binding Text[AutoScan_EmptyMessage]}" Style="{StaticResource CaptionStyle}"
+                               HorizontalAlignment="Center" TextAlignment="Center" Margin="0,6,0,0" />
+                </StackPanel>
+
+                <!-- Empty: filter hides everything -->
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="30"
+                            Visibility="{Binding ShowNoMatch, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding Text[AutoScan_NoMatch]}" Style="{StaticResource CaptionStrongStyle}"
+                               HorizontalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Report path -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="2,6,0,0"
+                    Visibility="{Binding ReportPath, Converter={StaticResource NullToVis}}">
+            <TextBlock Text="{Binding Text[AutoScan_ReportSaved]}" Style="{StaticResource CaptionStyle}" Margin="0,0,6,0" />
+            <TextBlock Text="{Binding ReportPath}" Style="{StaticResource CaptionStyle}"
+                       Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
         </StackPanel>
-
-        <!-- Results Table -->
-        <DataGrid Grid.Row="2"
-                  ItemsSource="{Binding Rows}"
-                  AutoGenerateColumns="False"
-                  IsReadOnly="True"
-                  CanUserSortColumns="True"
-                  CanUserResizeColumns="True"
-                  HeadersVisibility="Column"
-                  GridLinesVisibility="Horizontal"
-                  AlternatingRowBackground="{DynamicResource SurfaceAltBrush}"
-                  RowBackground="{DynamicResource SurfaceBrush}"
-                  BorderBrush="{DynamicResource BorderBrush}"
-                  BorderThickness="1"
-                  Margin="0,8,0,0">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Adr"
-                                    Binding="{Binding Address}"
-                                    Width="60"
-                                    HeaderStyle="{StaticResource DataGridColumnHeaderStyle}"
-                                    CellStyle="{StaticResource CenterCellStyle}" />
-                <DataGridTextColumn Header="Namn"
-                                    Binding="{Binding Name}"
-                                    Width="220"
-                                    HeaderStyle="{StaticResource DataGridColumnHeaderStyle}" />
-                <DataGridTextColumn Header="CAN-ID"
-                                    Binding="{Binding CanIdHex}"
-                                    Width="90"
-                                    HeaderStyle="{StaticResource DataGridColumnHeaderStyle}"
-                                    CellStyle="{StaticResource CenterCellStyle}" />
-                <DataGridTextColumn Header="VIN"
-                                    Binding="{Binding Vin}"
-                                    Width="180"
-                                    HeaderStyle="{StaticResource DataGridColumnHeaderStyle}" />
-                <DataGridTextColumn Header="DTC"
-                                    Binding="{Binding DtcCount}"
-                                    Width="70"
-                                    HeaderStyle="{StaticResource DataGridColumnHeaderStyle}"
-                                    CellStyle="{StaticResource CenterCellStyle}" />
-                <DataGridTextColumn Header="Status"
-                                    Binding="{Binding StatusText}"
-                                    Width="*"
-                                    HeaderStyle="{StaticResource DataGridColumnHeaderStyle}" />
-            </DataGrid.Columns>
-        </DataGrid>
-
-        <!-- Report saved message -->
-        <TextBlock Grid.Row="3"
-                   Text="{Binding ReportPath, StringFormat='Rapport sparad: {0}'}"
-                   Foreground="{DynamicResource TextMutedBrush}"
-                   Margin="0,12,0,0"
-                   Visibility="{Binding ReportPath, Converter={StaticResource NullToVis}}"
-                   FontSize="12" />
     </Grid>
 </UserControl>

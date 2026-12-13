@@ -39,6 +39,10 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
 
     public bool IsOpen { get; private set; }
 
+    /// <summary>True when the bridge is connected to a simulator.</summary>
+    public bool IsSimulated => IsOpen && !_client.HasExited
+        && _bridgeInformation is { Pong: true } bridge && bridge.IsSimulated;
+
     public UdsReadRoute? UdsReadRoute => IsOpen && !_client.HasExited
         && _bridgeInformation is { Pong: true, CorrelatesPhysicalIso15765: true } bridge
         ? new(J2534.IsoTpFraming.ObdRequestId, J2534.IsoTpFraming.FirstObdResponseId, "J2534 · ISO15765", bridge.IsSimulated)

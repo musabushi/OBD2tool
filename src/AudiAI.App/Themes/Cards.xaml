@@ -210,6 +210,59 @@
         <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
 
+    <!-- === UI-2 workspace building blocks === -->
+    <!-- Standard page panel: cards stack with a 12 DIP rhythm -->
+    <Style x:Key="PanelCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="18,16" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+        <Setter Property="CornerRadius" Value="12" />
+    </Style>
+
+    <!-- Compact metric tile used for counters and connection facts -->
+    <Style x:Key="MetricCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="16,13" />
+        <Setter Property="Margin" Value="0,0,10,0" />
+        <Setter Property="MinWidth" Value="148" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+
+    <!-- Command / filter bar above a table -->
+    <Style x:Key="ToolbarCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="14,12" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+
+    <!-- Inset surface for evidence strips and grouped sub-panels -->
+    <Style x:Key="InsetPanelStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12,10" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <Style x:Key="CardHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeLG}" />
+        <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="CardMetaTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSM}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- 1 DIP hairline rule used inside cards -->
+    <Style x:Key="CardSectionRuleStyle" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource HairlineBrush}" />
+        <Setter Property="Margin" Value="0,12" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
     <!-- Backward compatibility aliases for old theme keys -->
     <Style x:Key="CardBorder" TargetType="Border" BasedOn="{StaticResource DiagnosticCardStyle}" />
     <Style x:Key="BannerBorder" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}" />

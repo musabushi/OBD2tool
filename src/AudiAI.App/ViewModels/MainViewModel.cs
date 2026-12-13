@@ -30,6 +30,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ReadinessViewModel _readiness;
     private readonly FreezeFrameViewModel _freezeFrame;
     private readonly EcuIdentificationViewModel _ecuIdentification;
+    private readonly VehicleSelectionViewModel _vehicleSelection;
+    private readonly DiagnosticWorkspace? _workspace;
     private readonly DispatcherTimer _batteryTimer;
     private bool _refreshingBattery;
     private string _previousPageKey = string.Empty;
@@ -53,9 +55,11 @@ public sealed partial class MainViewModel : ObservableObject
         ReadinessViewModel readiness,
         FreezeFrameViewModel freezeFrame,
         EcuIdentificationViewModel ecuIdentification,
+        VehicleSelectionViewModel vehicleSelection,
         IDiagnosticSessionManager? sessions = null,
         AppSettingsService? uiSettings = null,
-        LocalizationService? localization = null)
+        LocalizationService? localization = null,
+        DiagnosticWorkspace? workspace = null)
     {
         _vehicleProfileRegistry = vehicleProfileRegistry;
         _dashboard = dashboard;
@@ -70,6 +74,17 @@ public sealed partial class MainViewModel : ObservableObject
         _readiness = readiness;
         _freezeFrame = freezeFrame;
         _ecuIdentification = ecuIdentification;
+        _vehicleSelection = vehicleSelection;
+        _workspace = workspace;
+        if (_workspace is not null)
+        {
+            _dashboard.Workspace = _workspace;
+            _autoScan.Workspace = _workspace;
+            _diagnostics.Workspace = _workspace;
+            _liveData.Workspace = _workspace;
+            _aiMechanic.Workspace = _workspace;
+            _workspace.Changed += (_, _) => InvalidateDiagnosticResults();
+        }
 
         _uiSettings = uiSettings;
         Text = localization ?? new LocalizationService();
@@ -85,6 +100,7 @@ public sealed partial class MainViewModel : ObservableObject
         Pages =
         [
             new("dashboard", "Nav_Dashboard", "\uE80F", dashboard, overview),
+            new("vehicleselection", "Nav_VehicleSelection", "\uE804", vehicleSelection, overview),
             new("vehicle", "Nav_Vehicle", "\uE804", vehicle, overview),
             new("autoscan", "Nav_AutoScan", "\uE721", autoScan, diagnostic),
             new("controlunits", "Nav_ControlUnits", "\uE950", vag, diagnostic),
@@ -112,14 +128,23 @@ public sealed partial class MainViewModel : ObservableObject
         _interfaces.Interfaces.CollectionChanged += (_, _) => UpdateSummaries();
         _vehicleProfileRegistry.PropertyChanged += (_, _) => UpdateProfile();
         _interfaces.PropertyChanged += (_, _) => UpdateConnectionStatus();
+        Text.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == "Item[]")
+            {
+                UpdateConnectionSummary();
+            }
+        };
         _autoScan.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(AutoScanViewModel.LastResult))
             {
                 _dashboard.ApplyScan(_autoScan.LastResult);
+                _vag.ApplyScan(_autoScan.LastResult);
             }
         };
         UpdateProfile();
+        ConnectionSummary = Text["Shell_SearchingInterfaces"];
         UpdateSummaries();
         ApplyBattery(BatteryGauge.Compute(null));
 
@@ -128,6 +153,17 @@ public sealed partial class MainViewModel : ObservableObject
         _batteryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _batteryTimer.Tick += async (_, _) => await RefreshBatteryAsync();
         _batteryTimer.Start();
+    }
+
+    private void InvalidateDiagnosticResults()
+    {
+        _dashboard.ResetWorkspace();
+        _vag.ApplyScan(null);
+        _autoScan.ResetWorkspace();
+        _diagnostics.ResetWorkspace();
+        _liveData.ResetWorkspace();
+        _aiMechanic.ResetWorkspace();
+        ApplyBattery(BatteryGauge.Compute(null));
     }
 
     public ObservableCollection<NavigationEntry> Pages { get; }
@@ -139,7 +175,7 @@ public sealed partial class MainViewModel : ObservableObject
     private string vehicleSummary = string.Empty;
 
     [ObservableProperty]
-    private string connectionSummary = "Söker gränssnitt…";
+    private string connectionSummary = string.Empty;
 
     [ObservableProperty]
     private string batteryVoltageText = "–";
@@ -185,6 +221,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
+        var work = _workspace?.Capture() ?? default;
         int? millivolts = null;
         _refreshingBattery = true;
         try
@@ -221,7 +258,7 @@ public sealed partial class MainViewModel : ObservableObject
             _refreshingBattery = false;
         }
 
-        ApplyBattery(BatteryGauge.Compute(millivolts));
+        if (work.IsCurrent) ApplyBattery(BatteryGauge.Compute(millivolts));
     }
 
     private void ApplyBattery(BatteryGaugeSnapshot snapshot)
@@ -302,19 +339,23 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void UpdateSummaries()
     {
+        UpdateConnectionSummary();
+        _dashboard.Apply(_interfaces.Interfaces);
+        ObserveInterfaces();
+
+        // A scan can change which row is connected; repaint the corner gauge right away.
+        _ = RefreshBatteryAsync();
+    }
+
+    private void UpdateConnectionSummary()
+    {
         var total = _interfaces.Interfaces.Count;
         var ready = _interfaces.Interfaces.Count(row => row.Availability is InterfaceAvailability.DriverReady
             or InterfaceAvailability.DevicePresent
             or InterfaceAvailability.Connected);
 
         ConnectionSummary = total == 0
-            ? "Inga gränssnitt hittade"
-            : $"{ready} av {total} gränssnitt redo";
-
-        _dashboard.Apply(_interfaces.Interfaces);
-        ObserveInterfaces();
-
-        // A scan can change which row is connected; repaint the corner gauge right away.
-        _ = RefreshBatteryAsync();
+            ? Text["Shell_NoInterfaces"]
+            : Text.GetString("Shell_InterfacesReady", ready, total);
     }
 }

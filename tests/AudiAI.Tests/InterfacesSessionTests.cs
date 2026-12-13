@@ -250,6 +250,7 @@ public sealed class InterfacesSessionTests
         public Guid Id { get; } = Guid.NewGuid();
         public string InterfaceName => "Test";
         public bool IsOpen { get; private set; }
+        public bool IsSimulated => true;
 
         public Task<OperationResult> OpenAsync(CancellationToken cancellationToken = default)
         {
