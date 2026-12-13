@@ -11,7 +11,10 @@ public static class AppPaths
 {
     public const string DefaultVcdsLabelsDirectory = @"C:\Ross-Tech\VCDS\Labels";
 
-    public static string RootDirectory { get; } = Path.Combine(
+    public static string RootDirectory { get; } =
+        Environment.GetEnvironmentVariable("DIAGCORE_DATA_DIRECTORY") is { Length: > 0 } directory
+            ? Path.GetFullPath(directory)
+            : Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AudiAIDiagnostic");
 

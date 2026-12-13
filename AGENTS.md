@@ -1,6 +1,6 @@
 # Audi AI Diagnostic System
 
-Windowsverktyg för läsande diagnostik av Audi, Volkswagen, Seat och Škoda. Audi A3 8P/BGU är standardprofil i appen. Stöd i katalogen, simulatorsvar och verifierad fordonskommunikation har olika beviskrav.
+Windowsverktyg för läsande diagnostik av Audi, Volkswagen, Seat, Škoda, CUPRA och Volkswagen Commercial Vehicles. Appen startar **utan vald fordonsprofil**. Användaren identifierar fordonet automatiskt (via öppen diagnostiksession) eller väljer manuellt från katalogen. Audi A3 8P/BGU finns som test- och katalogprofil. Stöd i katalogen, simulatorsvar och verifierad fordonskommunikation har olika beviskrav.
 
 ## Kodkarta och standard
 

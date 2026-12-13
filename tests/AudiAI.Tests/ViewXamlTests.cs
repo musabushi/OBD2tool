@@ -1,6 +1,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Automation;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -19,6 +21,7 @@ public sealed class ViewXamlTests
     public void Arbetsytan_LaddarKoppladeVyerTemanOchLayout()
     {
         Exception? failure = null;
+        var stage = "startup";
         var thread = new Thread(() =>
         {
             try
@@ -26,6 +29,7 @@ public sealed class ViewXamlTests
                 var application = new AudiAI.App.App();
                 application.InitializeComponent();
                 application.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
                 var main = ViewModelTests.CreateMain();
                 var window = new MainWindow
                 {
@@ -49,10 +53,16 @@ public sealed class ViewXamlTests
                     ["readiness"] = typeof(ReadinessView),
                     ["freezeframe"] = typeof(FreezeFrameView),
                     ["ecuid"] = typeof(EcuIdentificationView),
-                    ["obdii"] = typeof(ObdIIView)
+                    ["obdii"] = typeof(ObdIIView),
+                    ["vehicleselection"] = typeof(VehicleSelectionView)
+                };
+                var capturePages = new HashSet<string>
+                {
+                    "dashboard", "vehicle", "autoscan", "controlunits", "faultcodes", "livedata", "vehicleselection"
                 };
                 foreach (var page in main.Pages.Where(page => page.IsAvailable))
                 {
+                    stage = page.Key;
                     main.NavigateToCommand.Execute(page.Key);
                     Layout(window, 1280, 800, 1);
                     Assert.Same(page, main.SelectedPage);
@@ -63,8 +73,14 @@ public sealed class ViewXamlTests
                     {
                         Assert.IsType(expected, renderedView);
                     }
+
+                    if (capturePages.Contains(page.Key))
+                    {
+                        CaptureIfRequested(window, $"diagcore-ui2-dark-{page.Key}.png");
+                    }
                 }
 
+                stage = "layout and theme";
                 var dialog = new UiErrorDialog(main.Text, "Log");
                 Layout(dialog, 425, 250, 1);
 
@@ -88,12 +104,12 @@ public sealed class ViewXamlTests
                 Assert.InRange(menu.ActualWidth, 38, 60);
                 main.ToggleSidebarCommand.Execute(null);
                 Layout(window, 1280, 800, 1);
-                Assert.Equal(Color.FromRgb(11, 15, 25), Assert.IsType<SolidColorBrush>(window.Background).Color);
+                Assert.Equal(Color.FromRgb(12, 16, 21), Assert.IsType<SolidColorBrush>(window.Background).Color);
                 CaptureIfRequested(window, "diagcore-ui1-dark.png");
 
                 main.ToggleThemeCommand.Execute(null);
                 Layout(window, 1280, 800, 1);
-                Assert.Equal(Color.FromRgb(242, 245, 251), Assert.IsType<SolidColorBrush>(window.Background).Color);
+                Assert.Equal(Color.FromRgb(243, 245, 248), Assert.IsType<SolidColorBrush>(window.Background).Color);
                 CaptureIfRequested(window, "diagcore-ui1-light.png");
                 foreach (var (key, expected) in restoredViews)
                 {
@@ -102,21 +118,56 @@ public sealed class ViewXamlTests
                     Assert.IsType(expected, FindVisual<UserControl>(pageContent));
                 }
 
+                foreach (var key in capturePages)
+                {
+                    main.NavigateToCommand.Execute(key);
+                    Layout(window, 1280, 800, 1);
+                    CaptureIfRequested(window, $"diagcore-ui2-light-{key}.png");
+                }
+
+                main.NavigateToCommand.Execute("dashboard");
+                Layout(window, 1280, 800, 1);
+                Assert.Contains("Inget fordon valt", main.VehicleSummary, StringComparison.OrdinalIgnoreCase);
+                var dashboard = Assert.IsType<DashboardView>(FindVisual<UserControl>(pageContent));
+                Assert.True(Assert.IsType<StackPanel>(dashboard.FindName("NoVehiclePanel")).IsVisible);
+                CaptureIfRequested(window, "diagcore-ui3-startup-light.png");
+                stage = "vehicle selection";
+                main.OpenVehicleSelectionCommand.Execute("identify");
+                Layout(window, 1280, 800, 1);
+                var selector = Assert.IsType<VehicleSelectionView>(FindVisual<UserControl>(pageContent));
+                var identify = Assert.IsType<Button>(selector.FindName("IdentifyVinButton"));
+                Assert.NotNull(identify.Command);
+                Assert.False(identify.IsEnabled);
+                CaptureIfRequested(window, "diagcore-ui3-identification-light.png");
+
+                var catalogTab = Assert.IsType<RadioButton>(selector.FindName("CatalogTab"));
+                catalogTab.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+                Layout(window, 1280, 800, 1);
+                var select = FindVisual<Button>(selector, button => button.IsVisible &&
+                    AutomationProperties.GetAutomationId(button) == "SelectCatalogProfile");
+                Assert.NotNull(select);
+                Assert.True(select.Command.CanExecute(select.CommandParameter));
+                var chosen = Assert.IsType<AudiAI.Core.Models.VehicleProfile>(select.CommandParameter);
+                select.Command.Execute(chosen);
+                Layout(window, 1280, 800, 1);
+                Assert.Contains(chosen.Model, main.VehicleSummary, StringComparison.Ordinal);
+                CaptureIfRequested(window, "diagcore-ui3-manual-selected-light.png");
+
                 main.NavigateToCommand.Execute("dashboard");
                 main.ToggleThemeCommand.Execute(null);
                 Layout(window, 1280, 800, 1);
-                Assert.Equal(Color.FromRgb(11, 15, 25), Assert.IsType<SolidColorBrush>(window.Background).Color);
+                Assert.Equal(Color.FromRgb(12, 16, 21), Assert.IsType<SolidColorBrush>(window.Background).Color);
                 window.Close();
             }
             catch (Exception ex)
             {
                 failure = ex;
             }
-        });
+        }) { IsBackground = true };
 
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(45)), "XAML-kontrollen tog för lång tid");
+        Assert.True(thread.Join(TimeSpan.FromSeconds(90)), $"XAML verification timed out at {stage}");
         Assert.Null(failure);
     }
 
@@ -143,17 +194,17 @@ public sealed class ViewXamlTests
         window.UpdateLayout();
     }
 
-    private static T? FindVisual<T>(DependencyObject root) where T : DependencyObject
+    private static T? FindVisual<T>(DependencyObject root, Predicate<T>? condition = null) where T : DependencyObject
     {
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
         {
             var child = VisualTreeHelper.GetChild(root, index);
-            if (child is T match)
+            if (child is T match && (condition?.Invoke(match) ?? true))
             {
                 return match;
             }
 
-            if (FindVisual<T>(child) is { } descendant)
+            if (FindVisual(child, condition) is { } descendant)
             {
                 return descendant;
             }

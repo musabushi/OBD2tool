@@ -981,6 +981,9 @@
   <data name="Shell_LogDetails" xml:space="preserve">
     <value>Detaljer finns i appens logg.</value>
   </data>
+  <data name="Shell_NoVehicleSelected" xml:space="preserve">
+    <value>Inget fordon valt</value>
+  </data>
   <data name="Dashboard_Ecus" xml:space="preserve">
     <value>ECU:er med läst VIN</value>
   </data>
@@ -1038,4 +1041,714 @@
   <data name="Shell_NoActiveAdapter" xml:space="preserve">
     <value>Ingen aktiv adapter</value>
   </data>
+  <data name="Dashboard_ProfileOverline" xml:space="preserve">
+    <value>FORDONSPROFIL</value>
+  </data>
+  <data name="Dashboard_ProfileSource" xml:space="preserve">
+    <value>Profilkälla</value>
+  </data>
+  <data name="Dashboard_ProfileSourceValue" xml:space="preserve">
+    <value>Appens fordonsprofil – ej läst från fordon</value>
+  </data>
+  <data name="Dashboard_Evidence" xml:space="preserve">
+    <value>Underlag: vald profil, öppen session och senaste inläsning. Saknade värden visas som ej körda.</value>
+  </data>
+  <data name="Dashboard_Pipeline" xml:space="preserve">
+    <value>Diagnostikkedja</value>
+  </data>
+  <data name="Dashboard_QuickActions" xml:space="preserve">
+    <value>Snabbåtgärder</value>
+  </data>
+  <data name="Dashboard_StepAdapter" xml:space="preserve">
+    <value>Adapter</value>
+  </data>
+  <data name="Dashboard_StepLink" xml:space="preserve">
+    <value>Länk</value>
+  </data>
+  <data name="Dashboard_StepEcu" xml:space="preserve">
+    <value>ECU-svar</value>
+  </data>
+  <data name="Dashboard_StepFaults" xml:space="preserve">
+    <value>Felkoder</value>
+  </data>
+  <data name="Dashboard_Step_Ready" xml:space="preserve">
+    <value>{0} av {1} redo</value>
+  </data>
+  <data name="Dashboard_Step_None" xml:space="preserve">
+    <value>Inga adaptrar hittade</value>
+  </data>
+  <data name="Dashboard_Step_LinkOpen" xml:space="preserve">
+    <value>Öppen session</value>
+  </data>
+  <data name="Dashboard_Step_Multiple" xml:space="preserve">
+    <value>Flera sessioner</value>
+  </data>
+  <data name="Dashboard_Step_NoLink" xml:space="preserve">
+    <value>Ingen session</value>
+  </data>
+  <data name="Dashboard_Step_EcuVerified" xml:space="preserve">
+    <value>{0} verifierade</value>
+  </data>
+  <data name="Dashboard_Step_EcuNone" xml:space="preserve">
+    <value>Ej verifierat</value>
+  </data>
+  <data name="Dashboard_Step_DtcVerified" xml:space="preserve">
+    <value>{0} observerade</value>
+  </data>
+  <data name="Dashboard_Step_DtcNone" xml:space="preserve">
+    <value>Ej läst</value>
+  </data>
+  <data name="Dashboard_InterfacesReady" xml:space="preserve">
+    <value>{0} av {1} gränssnitt redo för inläsning</value>
+  </data>
+  <data name="Dashboard_NoInterfaces" xml:space="preserve">
+    <value>Inga gränssnitt hittades.</value>
+  </data>
+  <data name="Dashboard_StateVerified" xml:space="preserve">
+    <value>Verifierat</value>
+  </data>
+  <data name="Dashboard_StatePending" xml:space="preserve">
+    <value>Väntar</value>
+  </data>
+  <data name="Dashboard_StateBlocked" xml:space="preserve">
+    <value>Blockerat</value>
+  </data>
+  <data name="Dashboard_StateNotRun" xml:space="preserve">
+    <value>Ej kört</value>
+  </data>
+  <data name="Dashboard_LatestRead" xml:space="preserve">
+    <value>Senaste inläsning</value>
+  </data>
+  <data name="Dashboard_NotRead" xml:space="preserve">
+    <value>Ej inläst</value>
+  </data>
+  <data name="Dashboard_NoVehicleTitle" xml:space="preserve">
+    <value>Inget fordon identifierat</value>
+  </data>
+  <data name="Dashboard_NoVehicleMessage" xml:space="preserve">
+    <value>Identifiera fordonet automatiskt eller välj från katalogen.</value>
+  </data>
+  <data name="Dashboard_NoVehicleDrivetrain" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Dashboard_ProfileSourceNone" xml:space="preserve">
+    <value>Inget fordon valt — välj profil eller identifiera automatiskt</value>
+  </data>
+  <data name="Dashboard_IdentifyVehicle" xml:space="preserve">
+    <value>Identifiera fordon</value>
+  </data>
+  <data name="Dashboard_SelectVehicle" xml:space="preserve">
+    <value>Välj fordon</value>
+  </data>
+  <data name="Vehicle_ProfileOverline" xml:space="preserve">
+    <value>FORDONSPROFIL</value>
+  </data>
+  <data name="Vehicle_IdentitySource" xml:space="preserve">
+    <value>Identitetskälla</value>
+  </data>
+  <data name="Vehicle_IdentityProfile" xml:space="preserve">
+    <value>Appens profil (ej verifierad mot fordon)</value>
+  </data>
+  <data name="Vehicle_BrandModel" xml:space="preserve">
+    <value>MÄRKE / MODELL</value>
+  </data>
+  <data name="Vehicle_ModelYear" xml:space="preserve">
+    <value>MODELLÅR</value>
+  </data>
+  <data name="Vehicle_Platform" xml:space="preserve">
+    <value>PLATTFORM</value>
+  </data>
+  <data name="Vehicle_VinNotRead" xml:space="preserve">
+    <value>Inte läst från fordon</value>
+  </data>
+  <data name="Vehicle_SensorDefinitions" xml:space="preserve">
+    <value>SENSORDEFINITIONER</value>
+  </data>
+  <data name="Vehicle_SensorCount" xml:space="preserve">
+    <value>{0} sensordefinitioner</value>
+  </data>
+  <data name="Vehicle_ColSensor" xml:space="preserve">
+    <value>Sensor</value>
+  </data>
+  <data name="Vehicle_ColKey" xml:space="preserve">
+    <value>Nyckel</value>
+  </data>
+  <data name="Vehicle_ColUnit" xml:space="preserve">
+    <value>Enhet</value>
+  </data>
+  <data name="Vehicle_ColPid" xml:space="preserve">
+    <value>PID</value>
+  </data>
+  <data name="Vehicle_ColRange" xml:space="preserve">
+    <value>Område</value>
+  </data>
+  <data name="Vehicle_ColSource" xml:space="preserve">
+    <value>Källa</value>
+  </data>
+  <data name="Vehicle_ColSupport" xml:space="preserve">
+    <value>Stöd</value>
+  </data>
+  <data name="Vehicle_SupportUnverified" xml:space="preserve">
+    <value>Ej verifierat</value>
+  </data>
+  <data name="Vehicle_ReadOnlyNotice" xml:space="preserve">
+    <value>Endast fordonsprofil och sensorkatalog. Inga värden läses på denna sida.</value>
+  </data>
+  <data name="Vehicle_NoVehicleTitle" xml:space="preserve">
+    <value>Inget fordon valt</value>
+  </data>
+  <data name="Vehicle_NoVehicleMessage" xml:space="preserve">
+    <value>Välj en fordonsprofil för att se specifikationer och sensordefinitioner.</value>
+  </data>
+  <data name="Vehicle_IdentitySelect" xml:space="preserve">
+    <value>Välj en profil från katalogen eller identifiera fordonet automatiskt.</value>
+  </data>
+  <data name="Vehicle_SelectNotice" xml:space="preserve">
+    <value>Ingen profil vald. Välj en fordonsprofil från katalogen eller identifiera fordonet via öppen session.</value>
+  </data>
+  <data name="VehicleSelection_Title" xml:space="preserve">
+    <value>Välj fordon</value>
+  </data>
+  <data name="VehicleSelection_Subtitle" xml:space="preserve">
+    <value>Identifiera eller välj din fordonsprofil</value>
+  </data>
+  <data name="VehicleSelection_Description" xml:space="preserve">
+    <value>Använd automatisk identifiering via öppen diagnostiksession, eller välj manuellt från katalogen.</value>
+  </data>
+  <data name="VehicleSelection_IdentifyTab" xml:space="preserve">
+    <value>Identifiera automatiskt</value>
+  </data>
+  <data name="VehicleSelection_SelectTab" xml:space="preserve">
+    <value>Välj manuellt</value>
+  </data>
+  <data name="VehicleSelection_IdentifyRequiresSession" xml:space="preserve">
+    <value>Kräver öppen diagnostiksession för att läsa VIN.</value>
+  </data>
+  <data name="VehicleSelection_ReadingVin" xml:space="preserve">
+    <value>Läser VIN från fordon…</value>
+  </data>
+  <data name="VehicleSelection_VinRead" xml:space="preserve">
+    <value>VIN läst: {0}</value>
+  </data>
+  <data name="VehicleSelection_MatchFound" xml:space="preserve">
+    <value>Matchande profiler hittades</value>
+  </data>
+  <data name="VehicleSelection_NoMatch" xml:space="preserve">
+    <value>Ingen matchande profil för VIN</value>
+  </data>
+  <data name="VehicleSelection_NoMatchHint" xml:space="preserve">
+    <value>Ingen katalogprofil matchar denna VIN. Välj manuellt från katalogen.</value>
+  </data>
+  <data name="VehicleSelection_ConfirmMatch" xml:space="preserve">
+    <value>Bekräfta och använd denna profil</value>
+  </data>
+  <data name="VehicleSelection_VinReadFailed" xml:space="preserve">
+    <value>Kunde inte läsa VIN från fordonet.</value>
+  </data>
+  <data name="VehicleSelection_Error" xml:space="preserve">
+    <value>Fel vid identifiering: {0}</value>
+  </data>
+  <data name="VehicleSelection_CatalogEmpty" xml:space="preserve">
+    <value>Inga profiler tillgängliga</value>
+  </data>
+  <data name="VehicleSelection_IdleHint" xml:space="preserve">
+    <value>Tryck på &quot;Identifiera automatiskt&quot; för att läsa VIN från en öppen session, eller välj fliken &quot;Välj manuellt&quot; för att bläddra i katalogen.</value>
+  </data>
+  <data name="VehicleSelection_BrandAudi" xml:space="preserve">
+    <value>Audi</value>
+  </data>
+  <data name="VehicleSelection_BrandVolkswagen" xml:space="preserve">
+    <value>Volkswagen</value>
+  </data>
+  <data name="VehicleSelection_BrandSeat" xml:space="preserve">
+    <value>Seat</value>
+  </data>
+  <data name="VehicleSelection_BrandSkoda" xml:space="preserve">
+    <value>Škoda</value>
+  </data>
+  <data name="VehicleSelection_BrandCupra" xml:space="preserve">
+    <value>CUPRA</value>
+  </data>
+  <data name="VehicleSelection_BrandVWCommercial" xml:space="preserve">
+    <value>Volkswagen Commercial Vehicles</value>
+  </data>
+  <data name="Nav_VehicleSelection" xml:space="preserve">
+    <value>Välj fordon</value>
+  </data>
+  <data name="AutoScan_Start" xml:space="preserve">
+    <value>Starta Auto Scan</value>
+  </data>
+  <data name="AutoScan_Ready" xml:space="preserve">
+    <value>Redo – starta Auto Scan för den öppna sessionen.</value>
+  </data>
+  <data name="AutoScan_Idle" xml:space="preserve">
+    <value>Ingen öppen session. Anslut via Gränssnitt för att kunna skanna.</value>
+  </data>
+  <data name="AutoScan_Starting" xml:space="preserve">
+    <value>Startar Auto Scan…</value>
+  </data>
+  <data name="AutoScan_Running" xml:space="preserve">
+    <value>Läser ECU-svar…</value>
+  </data>
+  <data name="AutoScan_Completed" xml:space="preserve">
+    <value>Auto Scan klar</value>
+  </data>
+  <data name="AutoScan_Cancelled" xml:space="preserve">
+    <value>Auto Scan avbruten</value>
+  </data>
+  <data name="AutoScan_Failed" xml:space="preserve">
+    <value>Auto Scan misslyckades: {0}</value>
+  </data>
+  <data name="AutoScan_NoContext" xml:space="preserve">
+    <value>Ingen tillgänglig UDS-rutt</value>
+  </data>
+  <data name="AutoScan_ContextSimulated" xml:space="preserve">
+    <value>Simulator · 0x{0:X3}</value>
+  </data>
+  <data name="AutoScan_ContextSession" xml:space="preserve">
+    <value>Diagnossession · 0x{0:X3}</value>
+  </data>
+  <data name="AutoScan_RouteUnavailable" xml:space="preserve">
+    <value>Ingen öppen session</value>
+  </data>
+  <data name="AutoScan_SummaryAnswered" xml:space="preserve">
+    <value>Svarande ECU</value>
+  </data>
+  <data name="AutoScan_SummaryFault" xml:space="preserve">
+    <value>ECU med felkoder</value>
+  </data>
+  <data name="AutoScan_SummaryNoResponse" xml:space="preserve">
+    <value>Utan svar</value>
+  </data>
+  <data name="AutoScan_SummaryDtcs" xml:space="preserve">
+    <value>Verifierade felkoder</value>
+  </data>
+  <data name="AutoScan_FilterAll" xml:space="preserve">
+    <value>Alla</value>
+  </data>
+  <data name="AutoScan_FilterFault" xml:space="preserve">
+    <value>Felkoder</value>
+  </data>
+  <data name="AutoScan_FilterNoResponse" xml:space="preserve">
+    <value>Utan svar</value>
+  </data>
+  <data name="AutoScan_SearchHint" xml:space="preserve">
+    <value>Sök adress eller namn</value>
+  </data>
+  <data name="AutoScan_EmptyTitle" xml:space="preserve">
+    <value>Ingen Auto Scan-körning ännu</value>
+  </data>
+  <data name="AutoScan_EmptyMessage" xml:space="preserve">
+    <value>Starta en läsning för att se ECU-svar. Resultat visas per styrenhet med adress, VIN och felkodsantal.</value>
+  </data>
+  <data name="AutoScan_ColAddress" xml:space="preserve">
+    <value>Adress</value>
+  </data>
+  <data name="AutoScan_ColName" xml:space="preserve">
+    <value>Styrenhet</value>
+  </data>
+  <data name="AutoScan_ColEvidence" xml:space="preserve">
+    <value>Bevis</value>
+  </data>
+  <data name="AutoScan_ColDtc" xml:space="preserve">
+    <value>DTC</value>
+  </data>
+  <data name="AutoScan_ColStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="AutoScan_StateIdle" xml:space="preserve">
+    <value>Inte körd</value>
+  </data>
+  <data name="AutoScan_StateReady" xml:space="preserve">
+    <value>Redo</value>
+  </data>
+  <data name="AutoScan_StateRunning" xml:space="preserve">
+    <value>Pågår</value>
+  </data>
+  <data name="AutoScan_StateCompleted" xml:space="preserve">
+    <value>Klar</value>
+  </data>
+  <data name="AutoScan_StateFailed" xml:space="preserve">
+    <value>Fel</value>
+  </data>
+  <data name="AutoScan_ReportSaved" xml:space="preserve">
+    <value>Rapport sparad:</value>
+  </data>
+  <data name="AutoScan_Evidence" xml:space="preserve">
+    <value>Svar via UDS 0x22 och 0x19 0x02 · sessionsbundet</value>
+  </data>
+  <data name="AutoScan_ScanScope" xml:space="preserve">
+    <value>Endast profilbelagda adresser. Inget skrivs till fordonet.</value>
+  </data>
+  <data name="AutoScan_NoMatch" xml:space="preserve">
+    <value>Inga rader matchar filtret.</value>
+  </data>
+  <data name="Nav_EcuStatus" xml:space="preserve">
+    <value>Styrenheter</value>
+  </data>
+  <data name="Nav_VagCatalog" xml:space="preserve">
+    <value>Etikettkatalog</value>
+  </data>
+  <data name="EcuStatus_Title" xml:space="preserve">
+    <value>STYRENHETER</value>
+  </data>
+  <data name="EcuStatus_Evidence" xml:space="preserve">
+    <value>Adresserna är katalogvärden. Se aktuell session och skanningsresultat för kommunikationsunderlag.</value>
+  </data>
+  <data name="EcuStatus_Verified" xml:space="preserve">
+    <value>Svarade</value>
+  </data>
+  <data name="EcuStatus_Fault" xml:space="preserve">
+    <value>Felkoder</value>
+  </data>
+  <data name="EcuStatus_NoResponse" xml:space="preserve">
+    <value>Inget svar</value>
+  </data>
+  <data name="EcuStatus_Unsupported" xml:space="preserve">
+    <value>Stöd saknas</value>
+  </data>
+  <data name="EcuStatus_CommError" xml:space="preserve">
+    <value>Kommunikationsfel</value>
+  </data>
+  <data name="EcuStatus_Skipped" xml:space="preserve">
+    <value>Skippad</value>
+  </data>
+  <data name="EcuStatus_NotScanned" xml:space="preserve">
+    <value>Ej skannad</value>
+  </data>
+  <data name="EcuStatus_NoScanTitle" xml:space="preserve">
+    <value>Ingen Auto Scan-körning ännu</value>
+  </data>
+  <data name="EcuStatus_NoScanMessage" xml:space="preserve">
+    <value>Kör en Auto Scan för att verifiera vilka styrenheter som svarar. Tills dess visas endast katalogadresser.</value>
+  </data>
+  <data name="EcuStatus_Catalogue" xml:space="preserve">
+    <value>Katalogadress (ej verifierad)</value>
+  </data>
+  <data name="EcuStatus_SummaryTotal" xml:space="preserve">
+    <value>Adresser</value>
+  </data>
+  <data name="EcuStatus_SummaryAnswered" xml:space="preserve">
+    <value>Svarande</value>
+  </data>
+  <data name="EcuStatus_SummaryNoResponse" xml:space="preserve">
+    <value>Utan svar</value>
+  </data>
+  <data name="EcuStatus_SummaryNotScanned" xml:space="preserve">
+    <value>Ej skannade</value>
+  </data>
+  <data name="EcuStatus_ScanAt" xml:space="preserve">
+    <value>Auto Scan {0}</value>
+  </data>
+  <data name="EcuStatus_RunHint" xml:space="preserve">
+    <value>Kör Auto Scan för att verifiera kommunikation.</value>
+  </data>
+  <data name="EcuStatus_DtcRead" xml:space="preserve">
+    <value>{0} felkoder lästa</value>
+  </data>
+  <data name="EcuStatus_DtcNotRead" xml:space="preserve">
+    <value>Felkoder ej lästa</value>
+  </data>
+  <data name="EcuStatus_SearchHint" xml:space="preserve">
+    <value>Sök adress eller namn</value>
+  </data>
+  <data name="EcuStatus_NoMatch" xml:space="preserve">
+    <value>Inga styrenheter matchar filtret.</value>
+  </data>
+  <data name="EcuStatus_ColAddress" xml:space="preserve">
+    <value>Adress</value>
+  </data>
+  <data name="EcuStatus_ColName" xml:space="preserve">
+    <value>Styrenhet</value>
+  </data>
+  <data name="EcuStatus_ColState" xml:space="preserve">
+    <value>Kommunikation</value>
+  </data>
+  <data name="EcuStatus_ColEvidence" xml:space="preserve">
+    <value>Bevis</value>
+  </data>
+  <data name="FaultCodes_Title" xml:space="preserve">
+    <value>FELKODER</value>
+  </data>
+  <data name="FaultCodes_ReadOnly" xml:space="preserve">
+    <value>Skrivskyddad UDS 0x22 / 0x19 0x02</value>
+  </data>
+  <data name="FaultCodes_EcuLabel" xml:space="preserve">
+    <value>Styrenhet</value>
+  </data>
+  <data name="FaultCodes_ReadVin" xml:space="preserve">
+    <value>Läs VIN (UDS)</value>
+  </data>
+  <data name="FaultCodes_ReadDtcs" xml:space="preserve">
+    <value>Läs felkoder (UDS)</value>
+  </data>
+  <data name="FaultCodes_NotReadTitle" xml:space="preserve">
+    <value>Inga felkoder lästa ännu</value>
+  </data>
+  <data name="FaultCodes_NotReadMessage" xml:space="preserve">
+    <value>Välj styrenhet och läs felkoder. En tom lista visas först efter en lyckad läsning.</value>
+  </data>
+  <data name="FaultCodes_EmptyTitle" xml:space="preserve">
+    <value>Inga felkoder rapporterade</value>
+  </data>
+  <data name="FaultCodes_EmptyMessage" xml:space="preserve">
+    <value>Styrenheten svarade med noll felkoder (0x19 0x02).</value>
+  </data>
+  <data name="FaultCodes_SearchHint" xml:space="preserve">
+    <value>Sök kod eller beskrivning</value>
+  </data>
+  <data name="FaultCodes_ColCode" xml:space="preserve">
+    <value>Kod</value>
+  </data>
+  <data name="FaultCodes_ColDescription" xml:space="preserve">
+    <value>Beskrivning</value>
+  </data>
+  <data name="FaultCodes_ColStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="FaultCodes_ColSeverity" xml:space="preserve">
+    <value>Allvar</value>
+  </data>
+  <data name="FaultCodes_ColEcu" xml:space="preserve">
+    <value>Styrenhet</value>
+  </data>
+  <data name="FaultCodes_ColEvidence" xml:space="preserve">
+    <value>UDS-status</value>
+  </data>
+  <data name="FaultCodes_SeverityCritical" xml:space="preserve">
+    <value>Kritisk</value>
+  </data>
+  <data name="FaultCodes_SeverityWarning" xml:space="preserve">
+    <value>Varning</value>
+  </data>
+  <data name="FaultCodes_SeverityInfo" xml:space="preserve">
+    <value>Info</value>
+  </data>
+  <data name="FaultCodes_SeverityUnknown" xml:space="preserve">
+    <value>Okänd</value>
+  </data>
+  <data name="FaultCodes_SummaryTotal" xml:space="preserve">
+    <value>Felkoder</value>
+  </data>
+  <data name="FaultCodes_ReadState" xml:space="preserve">
+    <value>Lässtatus</value>
+  </data>
+  <data name="FaultCodes_StateNotRead" xml:space="preserve">
+    <value>Ej läst</value>
+  </data>
+  <data name="FaultCodes_StateLive" xml:space="preserve">
+    <value>Läst</value>
+  </data>
+  <data name="FaultCodes_StateEmpty" xml:space="preserve">
+    <value>Tomt felminne</value>
+  </data>
+  <data name="FaultCodes_StateError" xml:space="preserve">
+    <value>Läsning misslyckades</value>
+  </data>
+  <data name="FaultCodes_Disconnected" xml:space="preserve">
+    <value>Frånkopplad – anslut via Gränssnitt.</value>
+  </data>
+  <data name="FaultCodes_Connected" xml:space="preserve">
+    <value>Ansluten – läsning är skrivskyddad (UDS 0x22 / 0x19 0x02).</value>
+  </data>
+  <data name="FaultCodes_VinRead" xml:space="preserve">
+    <value>VIN läst från {0}.</value>
+  </data>
+  <data name="FaultCodes_DtcsRead" xml:space="preserve">
+    <value>{0} felkod(er) lästa från {1}.</value>
+  </data>
+  <data name="FaultCodes_NoDtcs" xml:space="preserve">
+    <value>Inga felkoder rapporterade.</value>
+  </data>
+  <data name="FaultCodes_SeveritySource" xml:space="preserve">
+    <value>Allvar härleds från DTC-status (lagrad, väntande, permanent).</value>
+  </data>
+  <data name="Dtc_StatusStored" xml:space="preserve">
+    <value>Lagrad</value>
+  </data>
+  <data name="Dtc_StatusPending" xml:space="preserve">
+    <value>Väntande</value>
+  </data>
+  <data name="Dtc_StatusPermanent" xml:space="preserve">
+    <value>Permanent</value>
+  </data>
+  <data name="Dtc_StatusUnknown" xml:space="preserve">
+    <value>Okänd</value>
+  </data>
+  <data name="LiveData_Measurements" xml:space="preserve">
+    <value>MÄTVÄRDEN</value>
+  </data>
+  <data name="LiveData_SummaryLive" xml:space="preserve">
+    <value>{0} live</value>
+  </data>
+  <data name="LiveData_SummaryUnsupported" xml:space="preserve">
+    <value>{0} stöds ej</value>
+  </data>
+  <data name="LiveData_SummaryNoValue" xml:space="preserve">
+    <value>{0} utan värde</value>
+  </data>
+  <data name="LiveData_Updated" xml:space="preserve">
+    <value>Senaste läsning {0}</value>
+  </data>
+  <data name="LiveData_Interval" xml:space="preserve">
+    <value>Frågeintervall {0} s</value>
+  </data>
+  <data name="LiveData_PauseChart" xml:space="preserve">
+    <value>Pausa graf</value>
+  </data>
+  <data name="LiveData_ResumeChart" xml:space="preserve">
+    <value>Återuppta graf</value>
+  </data>
+  <data name="LiveData_ChartPaused" xml:space="preserve">
+    <value>Grafen är pausad – polling fortsätter.</value>
+  </data>
+  <data name="LiveData_ChartValueAxis" xml:space="preserve">
+    <value>Värde ({0})</value>
+  </data>
+  <data name="LiveData_ChartTimeAxis" xml:space="preserve">
+    <value>Tid (lokal)</value>
+  </data>
+  <data name="LiveData_NoHistory" xml:space="preserve">
+    <value>Ingen historik ännu. Endast färska live-värden blir punkter.</value>
+  </data>
+  <data name="LiveData_Source" xml:space="preserve">
+    <value>Källa: {0}</value>
+  </data>
+  <data name="LiveData_StatusLabel" xml:space="preserve">
+    <value>Polling</value>
+  </data>
+  <data name="AutoScan_FilterAnswered" xml:space="preserve">
+    <value>Svarande</value>
+  </data>
+  <data name="AutoScan_StatusOk" xml:space="preserve">
+    <value>Svarade – inga felkoder</value>
+  </data>
+  <data name="AutoScan_StatusFault" xml:space="preserve">
+    <value>{0} felkoder</value>
+  </data>
+  <data name="AutoScan_StateCancelled" xml:space="preserve">
+    <value>Avbruten</value>
+  </data>
+  <data name="ControlUnits_LibraryMissing" xml:space="preserve">
+    <value>VCDS label-filer hittades inte: {0}</value>
+  </data>
+  <data name="ControlUnits_LibrarySummary" xml:space="preserve">
+    <value>{0} label-filer · {1} krypterade .clb visas inte</value>
+  </data>
+  <data name="ControlUnits_NoPartNumber" xml:space="preserve">
+    <value>Inget artikelnummer att spara.</value>
+  </data>
+  <data name="ControlUnits_FavoriteSaved" xml:space="preserve">
+    <value>Sparade "{0}" som favorit.</value>
+  </data>
+  <data name="ControlUnits_FavoriteExists" xml:space="preserve">
+    <value>"{0}" är redan en favorit.</value>
+  </data>
+  <data name="ControlUnits_FavoriteRemoved" xml:space="preserve">
+    <value>Tog bort "{0}" från favoriter.</value>
+  </data>
+  <data name="ControlUnits_NoSearchText" xml:space="preserve">
+    <value>Ange ett artikelnummer först.</value>
+  </data>
+  <data name="ControlUnits_NoLabelMatch" xml:space="preserve">
+    <value>Ingen label-fil matchar "{0}".</value>
+  </data>
+  <data name="ControlUnits_NoChassisFiles" xml:space="preserve">
+    <value>Inga label-filer för chassi "{0}".</value>
+  </data>
+  <data name="ControlUnits_ChassisFileCount" xml:space="preserve">
+    <value>{0} filer för chassi {1}.</value>
+  </data>
+  <data name="ControlUnits_SelectLabelFirst" xml:space="preserve">
+    <value>Välj en label-fil först.</value>
+  </data>
+  <data name="ControlUnits_ResolveFailed" xml:space="preserve">
+    <value>Kunde inte lösa upp omdirigeringen med angivet artikelnummer.</value>
+  </data>
+  <data name="ControlUnits_RedirectSummary" xml:space="preserve">
+    <value>{0} är en omdirigering ({1} mål). Ange artikelnummer och välj Lös upp.</value>
+  </data>
+  <data name="ControlUnits_NoRedirects" xml:space="preserve">
+    <value>{0} har inga läsbara omdirigeringar.</value>
+  </data>
+  <data name="ControlUnits_GroupSummary" xml:space="preserve">
+    <value>{0} · {1} grupper</value>
+  </data>
+  <data name="ControlUnits_NoGroups" xml:space="preserve">
+    <value>{0} har inga mätblock.</value>
+  </data>
+  <data name="ControlUnits_Exported" xml:space="preserve">
+    <value>Exporterade till: {0}</value>
+  </data>
+  <data name="ControlUnits_ExportFailed" xml:space="preserve">
+    <value>Export misslyckades: {0}</value>
+  </data>
+  <data name="ControlUnits_CatalogueTitle" xml:space="preserve">
+    <value>ETIKETTKATALOG</value>
+  </data>
+  <data name="ControlUnits_CatalogueHint" xml:space="preserve">
+    <value>Lokal VCDS-labelkatalog. Visar mätblocksetiketter, inte verifierade ECU-svar.</value>
+  </data>
+  <data name="FaultCodes_NoDescription" xml:space="preserve">
+    <value>(beskrivning saknas)</value>
+  </data>
+  <data name="FaultCodes_FilterAll" xml:space="preserve">
+    <value>Alla</value>
+  </data>
+  <data name="FaultCodes_FilterStored" xml:space="preserve">
+    <value>Lagrade</value>
+  </data>
+  <data name="FaultCodes_FilterPending" xml:space="preserve">
+    <value>Väntande</value>
+  </data>
+  <data name="FaultCodes_FilterPermanent" xml:space="preserve">
+    <value>Permanenta</value>
+  </data>
+  <data name="FaultCodes_SummaryStored" xml:space="preserve">
+    <value>Lagrade</value>
+  </data>
+  <data name="FaultCodes_SummaryPending" xml:space="preserve">
+    <value>Väntande</value>
+  </data>
+  <data name="FaultCodes_SummaryPermanent" xml:space="preserve">
+    <value>Permanenta</value>
+  </data>
+  <data name="LiveData_Protocol" xml:space="preserve">
+    <value>OBD-II · Mode 01</value>
+  </data>
+  <data name="LiveData_MetricTotal" xml:space="preserve">
+    <value>Sensorer</value>
+  </data>
+  <data name="LiveData_MetricLive" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveData_MetricUnsupported" xml:space="preserve">
+    <value>Stöds ej</value>
+  </data>
+  <data name="LiveData_MetricNoValue" xml:space="preserve">
+    <value>Utan värde</value>
+  </data>
+  <data name="LiveData_LegendTitle" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Shell_SearchingInterfaces" xml:space="preserve">
+    <value>Söker gränssnitt…</value>
+  </data>
+  <data name="Shell_NoInterfaces" xml:space="preserve">
+    <value>Inga gränssnitt hittade</value>
+  </data>
+  <data name="Shell_InterfacesReady" xml:space="preserve">
+    <value>{0} av {1} gränssnitt redo</value>
+  </data>
+  <data name="VehicleSelection_Cancel" xml:space="preserve"><value>Avbryt</value></data>
+  <data name="VehicleSelection_SimulatedVin" xml:space="preserve"><value>VIN från simulator · {0}</value></data>
+  <data name="VehicleSelection_SessionVin" xml:space="preserve"><value>VIN läst från den öppna sessionen · {0}</value></data>
+  <data name="VehicleSelection_CandidateMatch" xml:space="preserve"><value>Möjlig modell. Bekräfta motor och konfiguration separat.</value></data>
+  <data name="VehicleSelection_AmbiguousMatch" xml:space="preserve"><value>Flera katalogprofiler matchar. Bekräfta konfigurationen innan du väljer.</value></data>
+  <data name="VehicleSelection_SelectProfile" xml:space="preserve"><value>Använd denna profil</value></data>
+  <data name="VehicleSelection_SimulatorSession" xml:space="preserve"><value>Simulatorsession</value></data>
+  <data name="VehicleSelection_ConfirmedVin" xml:space="preserve"><value>VIN läst via {0} och profil bekräftad</value></data>
+  <data name="VehicleSelection_ConfirmedSimulatedVin" xml:space="preserve"><value>Simulerat VIN via {0} och profil bekräftad</value></data>
+  <data name="FaultCodes_EvidenceSource" xml:space="preserve"><value>Status och underlag kommer från diagnossvaret.</value></data>
+  <data name="FaultCodes_RouteUnavailable" xml:space="preserve"><value>Vald styrenhet saknar en dokumenterad läsrutt i den aktuella sessionen.</value></data>
 </root>

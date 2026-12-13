@@ -27,7 +27,7 @@ public sealed class VagCatalogViewModelTests : IDisposable
 
     private VagCatalogViewModel CreateViewModel() =>
         new(
-            AudiA3_8P_Bgu.Create(),
+            VehicleProfileRegistry.CreateDefault(),
             new VagLabelLibrary(_directory),
             new AppSettingsService(),
             new VagCatalogExportService());
@@ -93,7 +93,7 @@ public sealed class VagCatalogViewModelTests : IDisposable
     public void UnavailableLibrary_ReportsThePathAndCountsEncryptedFiles()
     {
         var missing = new VagCatalogViewModel(
-            AudiA3_8P_Bgu.Create(),
+            VehicleProfileRegistry.CreateDefault(),
             new VagLabelLibrary(Path.Combine(_directory, "finns-inte")),
             new AppSettingsService(),
             new VagCatalogExportService());

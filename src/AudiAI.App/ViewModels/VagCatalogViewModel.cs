@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Text.RegularExpressions;
+using System.Windows.Data;
 using AudiAI.App.Services;
 using AudiAI.Core.Models;
 using AudiAI.Vehicle;
@@ -20,15 +22,205 @@ public sealed partial class VagCatalogViewModel : ObservableObject
     private readonly VagLabelLibrary _library;
     private readonly AppSettingsService _settings;
     private readonly VagCatalogExportService _exportService;
+    private readonly VehicleProfileRegistry _registry;
 
-    public VagCatalogViewModel(VehicleProfile profile, VagLabelLibrary library, AppSettingsService settings, VagCatalogExportService exportService)
+    public VagCatalogViewModel(
+        VehicleProfileRegistry registry,
+        VagLabelLibrary library,
+        AppSettingsService settings,
+        VagCatalogExportService exportService,
+        LocalizationService? localization = null)
     {
+        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _exportService = exportService ?? throw new ArgumentNullException(nameof(exportService));
+        Text = localization ?? new LocalizationService();
 
-        Chassis = DeriveChassis(profile.Model);
+        UpdateFromProfile();
         LoadFavorites();
+        BuildEcuRows(null);
+        FilteredEcus = CollectionViewSource.GetDefaultView(EcuRows);
+        FilteredEcus.Filter = MatchesEcu;
+
+        _registry.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(VehicleProfileRegistry.SelectedProfile))
+            {
+                UpdateFromProfile();
+            }
+        };
+
+        Text.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != "Item[]")
+            {
+                return;
+            }
+
+            OnPropertyChanged(nameof(LibraryStatus));
+            OnPropertyChanged(nameof(EcuEvidenceText));
+            OnPropertyChanged(nameof(ScanAtText));
+            OnPropertyChanged(nameof(AnsweredCount));
+            OnPropertyChanged(nameof(NoResponseCount));
+            OnPropertyChanged(nameof(NotScannedCount));
+            OnPropertyChanged(nameof(TotalEcuCount));
+            foreach (var row in EcuRows)
+            {
+                row.RefreshText();
+            }
+
+            FilteredEcus.Refresh();
+        };
+    }
+
+    private void UpdateFromProfile()
+    {
+        var profile = _registry.SelectedProfile;
+        Chassis = profile is not null ? DeriveChassis(profile.Model) : string.Empty;
+        EngineCode = profile?.EngineCode ?? string.Empty;
+        OnPropertyChanged(nameof(CurrentProfile));
+        OnPropertyChanged(nameof(HasProfile));
+    }
+
+    public VehicleProfile? CurrentProfile => _registry.SelectedProfile;
+
+    public bool HasProfile => CurrentProfile is not null;
+
+    /// <summary>Shared localization instance for this page.</summary>
+    public LocalizationService Text { get; }
+
+    /// <summary>ECU catalogue with the communication state from the latest Auto Scan.</summary>
+    public ObservableCollection<EcuStatusRowViewModel> EcuRows { get; } = [];
+
+    /// <summary>Searchable projection of <see cref="EcuRows"/>.</summary>
+    public ICollectionView FilteredEcus { get; }
+
+    private AutoScanResult? _scan;
+
+    [ObservableProperty]
+    private string _ecuSearchText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasScanRun))]
+    [NotifyPropertyChangedFor(nameof(ScanAtText))]
+    [NotifyPropertyChangedFor(nameof(AnsweredCount))]
+    [NotifyPropertyChangedFor(nameof(NoResponseCount))]
+    [NotifyPropertyChangedFor(nameof(NotScannedCount))]
+    [NotifyPropertyChangedFor(nameof(TotalEcuCount))]
+    private AutoScanResult? _lastScan;
+
+    public bool HasScanRun => _scan is not null;
+
+    public int TotalEcuCount => EcuRows.Count;
+
+    public int AnsweredCount => EcuRows.Count(row => row.Status is AutoScanEcuStatus.Ok
+        or AutoScanEcuStatus.Fault or AutoScanEcuStatus.Responded);
+
+    public int NoResponseCount => EcuRows.Count(row => row.Status == AutoScanEcuStatus.NoResponse);
+
+    public int NotScannedCount => EcuRows.Count(row => row.Status is null);
+
+    /// <summary>Time of the latest scan; empty when nothing has been scanned.</summary>
+    public string ScanAtText => _scan is { } scan
+        ? Text.GetString("EcuStatus_ScanAt", scan.CompletedAt.ToLocalTime().ToString("g", Text.CurrentCulture))
+        : string.Empty;
+
+    public string EcuEvidenceText => Text["EcuStatus_Evidence"];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEcuVisible))]
+    private bool _isCatalogueVisible;
+
+    /// <summary>True when the ECU communication list (default view) is shown.</summary>
+    public bool IsEcuVisible => !IsCatalogueVisible;
+
+    [RelayCommand]
+    private void ShowEcus() => IsCatalogueVisible = false;
+
+    [RelayCommand]
+    private void ShowCatalogue() => IsCatalogueVisible = true;
+
+    /// <summary>True when the ECU search/filter hides every row.</summary>
+    public bool ShowNoEcuMatch => EcuRows.Count > 0 && !FilteredEcus.Cast<object>().Any();
+
+    /// <summary>Applies the latest Auto Scan to the catalogue. Safe with null.</summary>
+    public void ApplyScan(AutoScanResult? scan)
+    {
+        _scan = scan;
+        LastScan = scan;
+        BuildEcuRows(scan);
+        FilteredEcus.Refresh();
+        OnPropertyChanged(nameof(HasScanRun));
+        OnPropertyChanged(nameof(ScanAtText));
+        OnPropertyChanged(nameof(AnsweredCount));
+        OnPropertyChanged(nameof(NoResponseCount));
+        OnPropertyChanged(nameof(NotScannedCount));
+        OnPropertyChanged(nameof(ShowNoEcuMatch));
+    }
+
+    partial void OnEcuSearchTextChanged(string value)
+    {
+        FilteredEcus.Refresh();
+        OnPropertyChanged(nameof(ShowNoEcuMatch));
+    }
+
+    private bool MatchesEcu(object item)
+    {
+        if (item is not EcuStatusRowViewModel row || string.IsNullOrWhiteSpace(EcuSearchText))
+        {
+            return item is EcuStatusRowViewModel;
+        }
+
+        var term = EcuSearchText.Trim();
+        return row.AddressText.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || row.Name.Contains(term, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void BuildEcuRows(AutoScanResult? scan)
+    {
+        var seen = new HashSet<long>();
+        EcuRows.Clear();
+
+        foreach (var address in UdsCatalogue.Ecus)
+        {
+            var match = FindResult(scan, address.CanId);
+            EcuRows.Add(new EcuStatusRowViewModel(address, match, Text));
+            seen.Add(address.CanId);
+        }
+
+        if (scan is null)
+        {
+            return;
+        }
+
+        // Extra responders that are not in the static catalogue are shown too, rather than
+        // silently dropped. Their state still comes only from the observed scan row.
+        foreach (var result in scan.Value.Results)
+        {
+            if (seen.Add(result.CanId))
+            {
+                EcuRows.Add(new EcuStatusRowViewModel(result, Text));
+            }
+        }
+    }
+
+    private static AutoScanEcuResult? FindResult(AutoScanResult? scan, int canId)
+    {
+        if (scan is not { } completed)
+        {
+            return null;
+        }
+
+        foreach (var result in completed.Results)
+        {
+            if (result.CanId == (uint)canId)
+            {
+                return result;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>True när VCDS label-katalogen kunde indexeras.</summary>
@@ -41,11 +233,11 @@ public sealed partial class VagCatalogViewModel : ObservableObject
         {
             if (!IsAvailable)
             {
-                return $"VCDS label-filer hittades inte: {_library.Directory}";
+                return Text.GetString("ControlUnits_LibraryMissing", _library.Directory);
             }
 
             var encrypted = CountEncryptedClb();
-            return $"{_library.Count} label-filer · {encrypted} krypterade .clb visas inte";
+            return Text.GetString("ControlUnits_LibrarySummary", _library.Count, encrypted);
         }
     }
 
@@ -82,7 +274,7 @@ public sealed partial class VagCatalogViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(PartNumber))
         {
-            StatusText = "Inget artikelnummer att spara.";
+            StatusText = Text["ControlUnits_NoPartNumber"];
             return;
         }
 
@@ -91,11 +283,11 @@ public sealed partial class VagCatalogViewModel : ObservableObject
         {
             Favorites.Add(normalized);
             SaveFavorites();
-            StatusText = $"Sparade \"{normalized}\" som favorit.";
+            StatusText = Text.GetString("ControlUnits_FavoriteSaved", normalized);
         }
         else
         {
-            StatusText = "\"${normalized}\" är redan en favorit.";
+            StatusText = Text.GetString("ControlUnits_FavoriteExists", normalized);
         }
     }
 
@@ -107,7 +299,7 @@ public sealed partial class VagCatalogViewModel : ObservableObject
         {
             Favorites.Remove(toRemove);
             SaveFavorites();
-            StatusText = $"Tog bort \"{toRemove}\" från favoriter.";
+            StatusText = Text.GetString("ControlUnits_FavoriteRemoved", toRemove);
         }
     }
 
@@ -189,7 +381,7 @@ public sealed partial class VagCatalogViewModel : ObservableObject
     {
         if (!CanSearch)
         {
-            StatusText = "Ange ett artikelnummer först.";
+            StatusText = Text["ControlUnits_NoSearchText"];
             return;
         }
 
@@ -198,7 +390,7 @@ public sealed partial class VagCatalogViewModel : ObservableObject
         var resolved = _library.ResolveByPartNumber(PartNumber, EngineCode, Chassis);
         if (resolved is null)
         {
-            StatusText = $"Ingen label-fil matchar \"{PartNumber}\".";
+            StatusText = Text.GetString("ControlUnits_NoLabelMatch", PartNumber);
             return;
         }
 
@@ -218,8 +410,8 @@ public sealed partial class VagCatalogViewModel : ObservableObject
         }
 
         StatusText = LabelFiles.Count == 0
-            ? $"Inga label-filer för chassi \"{Chassis}\"."
-            : $"{LabelFiles.Count} filer för chassi {Chassis}.";
+            ? Text.GetString("ControlUnits_NoChassisFiles", Chassis)
+            : Text.GetString("ControlUnits_ChassisFileCount", LabelFiles.Count, Chassis);
     }
 
     [RelayCommand]
@@ -227,7 +419,7 @@ public sealed partial class VagCatalogViewModel : ObservableObject
     {
         if (SelectedLabel is null)
         {
-            StatusText = "Välj en label-fil först.";
+            StatusText = Text["ControlUnits_SelectLabelFirst"];
             return;
         }
 
@@ -235,7 +427,7 @@ public sealed partial class VagCatalogViewModel : ObservableObject
         if (resolved is null)
         {
             ClearResults();
-            StatusText = "Kunde inte lösa upp omdirigeringen med angivet artikelnummer.";
+            StatusText = Text["ControlUnits_ResolveFailed"];
             return;
         }
 
@@ -255,8 +447,8 @@ public sealed partial class VagCatalogViewModel : ObservableObject
 
             HasRedirects = Redirects.Count > 0;
             StatusText = HasRedirects
-                ? $"{file.Id} är en omdirigering ({Redirects.Count} mål). Ange artikelnummer och välj Lös upp."
-                : $"{file.Id} har inga läsbara omdirigeringar.";
+                ? Text.GetString("ControlUnits_RedirectSummary", file.Id, Redirects.Count)
+                : Text.GetString("ControlUnits_NoRedirects", file.Id);
         }
         else
         {
@@ -267,8 +459,8 @@ public sealed partial class VagCatalogViewModel : ObservableObject
 
             HasGroups = Groups.Count > 0;
             StatusText = HasGroups
-                ? $"{file.Id} · {Groups.Count} grupper"
-                : $"{file.Id} har inga mätblock.";
+                ? Text.GetString("ControlUnits_GroupSummary", file.Id, Groups.Count)
+                : Text.GetString("ControlUnits_NoGroups", file.Id);
         }
     }
 
@@ -285,18 +477,18 @@ public sealed partial class VagCatalogViewModel : ObservableObject
     {
         if (SelectedLabel is null)
         {
-            StatusText = "Välj en label-fil först.";
+            StatusText = Text["ControlUnits_SelectLabelFirst"];
             return;
         }
 
         try
         {
             var path = _exportService.Export(SelectedLabel.File);
-            StatusText = $"Exporterade till: {path}";
+            StatusText = Text.GetString("ControlUnits_Exported", path);
         }
         catch (Exception ex)
         {
-            StatusText = $"Export misslyckades: {ex.Message}";
+            StatusText = Text.GetString("ControlUnits_ExportFailed", ex.Message);
         }
     }
 }
@@ -311,4 +503,78 @@ public sealed record VagLabelEntry
     public string DisplayName => File.IsRedirectOnly
         ? $"{File.Id} · omdirigering ({File.Redirects.Count})"
         : $"{File.Id} · {File.Groups.Count} grupper";
+}
+
+/// <summary>
+/// One control unit in the catalogue, decorated with the communication state observed in the
+/// latest Auto Scan. Without a scan the row stays an unverified catalogue address.
+/// </summary>
+public sealed class EcuStatusRowViewModel : ObservableObject
+{
+    private readonly LocalizationService _text;
+    private readonly AutoScanEcuResult? _result;
+
+    public EcuStatusRowViewModel(UdsEcuAddress address, AutoScanEcuResult? result, LocalizationService text)
+    {
+        CanId = address.CanId;
+        AddressText = $"0x{address.CanId:X3}";
+        Name = address.Name;
+        CatalogueNote = address.Note;
+        _result = result;
+        _text = text;
+    }
+
+    public EcuStatusRowViewModel(AutoScanEcuResult result, LocalizationService text)
+    {
+        CanId = (int)result.CanId;
+        AddressText = $"0x{result.CanId:X3}";
+        Name = result.Name;
+        CatalogueNote = string.Empty;
+        _result = result;
+        _text = text;
+    }
+
+    public int CanId { get; }
+
+    public string AddressText { get; }
+
+    public string Name { get; }
+
+    /// <summary>The catalogue's own note; never an observed fact.</summary>
+    public string CatalogueNote { get; }
+
+    /// <summary>Observed scan status, or null when this address has not been scanned.</summary>
+    public AutoScanEcuStatus? Status => _result?.Status;
+
+    public bool HasResult => _result is not null;
+
+    public int? VerifiedDtcCount => _result?.VerifiedDtcCount;
+
+    public string StateText => _result?.Status switch
+    {
+        AutoScanEcuStatus.Ok => _text["EcuStatus_Verified"],
+        AutoScanEcuStatus.Fault => _text["EcuStatus_Fault"],
+        AutoScanEcuStatus.NoResponse => _text["EcuStatus_NoResponse"],
+        AutoScanEcuStatus.Responded => _text["EcuStatus_Verified"],
+        AutoScanEcuStatus.Unsupported => _text["EcuStatus_Unsupported"],
+        AutoScanEcuStatus.CommunicationError => _text["EcuStatus_CommError"],
+        AutoScanEcuStatus.Skipped => _text["EcuStatus_Skipped"],
+        _ => _text["EcuStatus_NotScanned"]
+    };
+
+    /// <summary>Where the state comes from: the latest scan or the static catalogue.</summary>
+    public string EvidenceText => _result is null
+        ? _text["EcuStatus_Catalogue"]
+        : VerifiedDtcCount is { } count
+            ? _text.GetString("EcuStatus_DtcRead", count)
+            : _text["EcuStatus_DtcNotRead"];
+
+    public string? NoteText => string.IsNullOrWhiteSpace(_result?.Note) ? null : _result.Value.Note;
+
+    /// <summary>Re-raises localized members after a language switch.</summary>
+    public void RefreshText()
+    {
+        OnPropertyChanged(nameof(StateText));
+        OnPropertyChanged(nameof(EvidenceText));
+    }
 }

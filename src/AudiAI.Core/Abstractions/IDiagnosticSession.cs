@@ -14,6 +14,9 @@ public interface IDiagnosticSession : IAsyncDisposable
 
     bool IsOpen { get; }
 
+    /// <summary>True when the session is connected to a simulator rather than physical hardware.</summary>
+    bool IsSimulated { get; }
+
     /// <summary>The documented, source-correlated read route, if the transport exposes one.</summary>
     UdsReadRoute? UdsReadRoute => null;
 

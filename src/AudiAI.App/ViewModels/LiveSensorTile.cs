@@ -1,3 +1,4 @@
+using AudiAI.App.Services;
 using AudiAI.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -9,9 +10,12 @@ public sealed partial class LiveSensorTile : ObservableObject
     /// <summary>Ring buffer length: 120 points = 4 minutes at the 2 s poll interval.</summary>
     public const int MaxHistoryPoints = 120;
 
-    public LiveSensorTile(SensorDefinition sensor)
+    private readonly LocalizationService _text;
+
+    public LiveSensorTile(SensorDefinition sensor, LocalizationService? localization = null)
     {
         Sensor = sensor;
+        _text = localization ?? new LocalizationService();
     }
 
     public SensorDefinition Sensor { get; }
@@ -52,12 +56,17 @@ public sealed partial class LiveSensorTile : ObservableObject
     {
         Status = reading.Status;
         ValueText = valueText;
-        StatusText = reading.Status switch
-        {
-            ReadingStatus.Live => "Live",
-            ReadingStatus.Unsupported => "Stöds ej",
-            ReadingStatus.Disconnected => "Frånkopplad",
-            _ => "Fel"
-        };
+        StatusText = Describe(reading.Status);
     }
+
+    /// <summary>Re-raises the localized status text without touching the value.</summary>
+    public void RefreshText() => StatusText = Describe(Status);
+
+    private string Describe(ReadingStatus status) => status switch
+    {
+        ReadingStatus.Live => _text["Battery_Live"],
+        ReadingStatus.Unsupported => _text["Status_Unsupported"],
+        ReadingStatus.Disconnected => _text["Status_Disconnected"],
+        _ => _text["Status_Error"]
+    };
 }
