@@ -29,13 +29,14 @@ public sealed class ViewModelTests
         StatusReason = "Testorsak"
     };
 
-    private static MainViewModel CreateMain(InterfacesViewModel interfaces)
+    internal static MainViewModel CreateMain(InterfacesViewModel? interfaces = null)
     {
+        interfaces ??= new InterfacesViewModel(new FakeDiscoveryService());
         var registry = VehicleProfileRegistry.CreateDefault();
         var fakeSessions = new FakeDiagnosticSessionManager();
         var fakeUds = new UdsService(fakeSessions);
         var autoScan = new AutoScanViewModel(
-            new AutoScanService(new UdsService(fakeSessions), fakeSessions, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
+            new AutoScanService(fakeUds, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
             fakeSessions);
         var fakeClient = new StubObdIIClient();
         var readiness = new ReadinessViewModel(
@@ -102,12 +103,13 @@ public sealed class ViewModelTests
     }
 
     [Fact]
-    public void MainViewModel_ExposesSixteenPagesAndStartsOnDashboard()
+    public void MainViewModel_GroupsPagesAndKeepsPlannedFeaturesUnavailable()
     {
         var interfaces = new InterfacesViewModel(new FakeDiscoveryService());
         var viewModel = CreateMain(interfaces);
 
-        Assert.Equal(16, viewModel.Pages.Count);
+        Assert.Equal(22, viewModel.Pages.Count);
+        Assert.Equal(5, viewModel.Pages.Select(page => page.Group).Distinct().Count());
         Assert.Contains(viewModel.Pages, page => page.Key == "controlunits");
         Assert.Contains(viewModel.Pages, page => page.Key == "autoscan");
         Assert.Contains(viewModel.Pages, page => page.Key == "livedata");
@@ -123,6 +125,61 @@ public sealed class ViewModelTests
         Assert.Contains(viewModel.Pages, page => page.Key == "adaptations");
         Assert.Equal("dashboard", viewModel.Pages[0].Key);
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
+        var planned = viewModel.Pages.Where(page => !page.IsAvailable).Select(page => page.Key);
+        Assert.Equal(
+            ["measuring", "ecucoding", "adaptations", "basicsettings", "outputtests", "servicefunctions", "history", "protocol"],
+            planned);
+        viewModel.NavigateToCommand.Execute("ecucoding");
+        Assert.Equal("dashboard", viewModel.SelectedPage?.Key);
+        viewModel.NavigateToCommand.Execute("autoscan");
+        Assert.Equal("autoscan", viewModel.SelectedPage?.Key);
+    }
+
+    [Fact]
+    public void MainViewModel_LanguageUpdatesTitlesWithoutReplacingNavigation()
+    {
+        var viewModel = CreateMain();
+        var selected = viewModel.SelectedPage;
+        Assert.NotNull(selected);
+        Assert.Equal("Översikt", selected.Title);
+        viewModel.ToggleLanguageCommand.Execute(null);
+        Assert.Same(selected, viewModel.SelectedPage);
+        Assert.Equal("Dashboard", selected.Title);
+        Assert.Equal("Overview", selected.Group.Title);
+        Assert.Equal("Disconnected", viewModel.SessionStatus);
+    }
+
+    [Fact]
+    public void DashboardScan_UsesPositiveEvidenceAndDoesNotTurnMissingReadsIntoZeroFaults()
+    {
+        var dashboard = new DashboardViewModel(AudiA3_8P_Bgu.Create());
+        var now = DateTimeOffset.UtcNow;
+        const string exampleVin = "TEST0000000000001";
+        var firstScan = new AutoScanResult(
+            [new(0x7E0, "Test ECU", exampleVin, 0, AutoScanEcuStatus.Ok, "DTC unavailable")],
+            string.Empty, now, now);
+        dashboard.ApplyScan(firstScan);
+        Assert.Equal(1, dashboard.ScannedEcuCount);
+        Assert.Equal(exampleVin, dashboard.ScannedVin);
+        Assert.Null(dashboard.ObservedDtcCount);
+
+        var secondScan = new AutoScanResult(
+            [new(0x7E0, "Test ECU", exampleVin, 2, AutoScanEcuStatus.Fault, ""),
+             new(0x7E1, "Missing ECU", "", 0, AutoScanEcuStatus.NoResponse, "")],
+            string.Empty, now, now);
+        dashboard.ApplyScan(secondScan);
+        Assert.Equal(1, dashboard.ScannedEcuCount);
+        Assert.Equal(2, dashboard.ObservedDtcCount);
+        Assert.Null(dashboard.Profile.Vin);
+
+        var conflictingScan = secondScan with
+        {
+            Results = [secondScan.Results[0], new(0x7E1, "Other VIN", "TEST0000000000002", 0, AutoScanEcuStatus.Ok, "")]
+        };
+        dashboard.ApplyScan(conflictingScan);
+        Assert.Null(dashboard.ScannedVin);
+        Assert.Null(dashboard.ScannedEcuCount);
+        Assert.Null(dashboard.ObservedDtcCount);
     }
 
     [Fact]

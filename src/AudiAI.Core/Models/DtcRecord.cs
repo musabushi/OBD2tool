@@ -20,6 +20,10 @@ public sealed record DtcRecord
 
     public DtcStatus Status { get; init; } = DtcStatus.Unknown;
 
+    public byte? UdsStatusByte { get; init; }
+
+    public string? UdsStatusHex => UdsStatusByte is { } status ? $"0x{status:X2}" : null;
+
     public string? Ecu { get; init; }
 
     public DateTimeOffset? DetectedUtc { get; init; }

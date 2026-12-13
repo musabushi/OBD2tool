@@ -41,6 +41,9 @@ public interface IDiagnosticSessionManager
         string interfaceId,
         CancellationToken ct = default);
 
+    /// <summary>Returns the current open instance without opening hardware or sending traffic.</summary>
+    IDiagnosticSession? TryGetOpenSession(string interfaceId) => null;
+
     /// <summary>Sends an OBD-II request over the session bound to <paramref name="interfaceId"/>.</summary>
     Task<ObdIIResult> SendObdRequestAsync(
         string interfaceId,

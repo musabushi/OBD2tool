@@ -23,7 +23,7 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="ECU" VerticalAlignment="Center"
-                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
                     <ComboBox ItemsSource="{Binding Ecus}"
                               DisplayMemberPath="Name"
                               SelectedItem="{Binding SelectedEcu}"
@@ -39,7 +39,7 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                    <TextBlock Text="VIN" Foreground="{StaticResource TextSecondaryBrush}"
+                    <TextBlock Text="VIN" Foreground="{DynamicResource TextSecondaryBrush}"
                                VerticalAlignment="Center" Margin="0,0,10,0" />
                     <TextBlock Text="{Binding VinText}" FontSize="18" FontWeight="SemiBold" />
                 </StackPanel>

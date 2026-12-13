@@ -94,7 +94,16 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
             string? pduError = null;
             if (pduSession is not null)
             {
-                var pduResult = await pduSession.OpenAsync(ct).ConfigureAwait(false);
+                OperationResult pduResult;
+                try
+                {
+                    pduResult = await pduSession.OpenAsync(ct).ConfigureAwait(false);
+                }
+                catch
+                {
+                    await pduSession.DisposeAsync().ConfigureAwait(false);
+                    throw;
+                }
                 if (pduResult.Success)
                 {
                     _sessions[interfaceId] = pduSession;
@@ -296,6 +305,9 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         // J2534: bridge process may have exited. VAS: TCP peer may have dropped.
         return session.IsOpen;
     }
+
+    public IDiagnosticSession? TryGetOpenSession(string interfaceId) =>
+        _sessions.TryGetValue(interfaceId, out var session) && session.IsOpen ? session : null;
 
     public async Task<ObdIIResult> SendObdRequestAsync(
         string interfaceId,

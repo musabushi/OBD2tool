@@ -15,10 +15,10 @@
 
   <!-- Application -->
   <data name="App_Title" xml:space="preserve">
-    <value>OBD2tool Professional</value>
+    <value>DiagCore AI</value>
   </data>
   <data name="App_Subtitle" xml:space="preserve">
-    <value>Professional Diagnostics</value>
+    <value>Vehicle diagnostics</value>
   </data>
 
   <!-- Navigation -->
@@ -26,19 +26,19 @@
     <value>Dashboard</value>
   </data>
   <data name="Nav_Vehicle" xml:space="preserve">
-    <value>Vehicle Overview</value>
+    <value>Vehicle Information</value>
   </data>
   <data name="Nav_Hardware" xml:space="preserve">
-    <value>Hardware Manager</value>
+    <value>Interfaces</value>
   </data>
   <data name="Nav_FaultCodes" xml:space="preserve">
     <value>Fault Codes</value>
   </data>
   <data name="Nav_AIMechanic" xml:space="preserve">
-    <value>AI Mechanic</value>
+    <value>AI Assistant</value>
   </data>
   <data name="Nav_Reports" xml:space="preserve">
-    <value>Reports</value>
+    <value>Diagnostic Reports</value>
   </data>
   <data name="Nav_Settings" xml:space="preserve">
     <value>Settings</value>
@@ -53,10 +53,10 @@
     <value>Control Units</value>
   </data>
   <data name="Nav_ECUCoding" xml:space="preserve">
-    <value>ECU Coding</value>
+    <value>Coding</value>
   </data>
   <data name="Nav_Adaptations" xml:space="preserve">
-    <value>Adaptations</value>
+    <value>Adaptation</value>
   </data>
 
   <!-- Common Actions -->
@@ -881,5 +881,158 @@
   </data>
   <data name="Avail_Ready" xml:space="preserve">
     <value>Ready (32-bit bridge)</value>
+  </data>
+  <data name="Nav_FreezeFrame" xml:space="preserve">
+    <value>Freeze Frame</value>
+  </data>
+  <data name="Nav_Readiness" xml:space="preserve">
+    <value>Readiness</value>
+  </data>
+  <data name="Nav_EcuId" xml:space="preserve">
+    <value>ECU Identification</value>
+  </data>
+  <data name="Nav_ObdII" xml:space="preserve">
+    <value>OBD-II</value>
+  </data>
+  <data name="Nav_Measuring" xml:space="preserve">
+    <value>Measuring Values</value>
+  </data>
+  <data name="Nav_BasicSettings" xml:space="preserve">
+    <value>Basic Settings</value>
+  </data>
+  <data name="Nav_OutputTests" xml:space="preserve">
+    <value>Output Tests</value>
+  </data>
+  <data name="Nav_ServiceFunctions" xml:space="preserve">
+    <value>Service Functions</value>
+  </data>
+  <data name="Nav_History" xml:space="preserve">
+    <value>Vehicle History</value>
+  </data>
+  <data name="Nav_Protocol" xml:space="preserve">
+    <value>Protocol Monitor</value>
+  </data>
+  <data name="Group_Overview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="Group_Diagnostics" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="Group_Advanced" xml:space="preserve">
+    <value>Advanced</value>
+  </data>
+  <data name="Group_Intelligence" xml:space="preserve">
+    <value>Intelligence</value>
+  </data>
+  <data name="Group_System" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Shell_SelectedProfile" xml:space="preserve">
+    <value>Selected vehicle profile</value>
+  </data>
+  <data name="Shell_Planned" xml:space="preserve">
+    <value>Planned feature</value>
+  </data>
+  <data name="Shell_Language" xml:space="preserve">
+    <value>Switch language</value>
+  </data>
+  <data name="Shell_Theme" xml:space="preserve">
+    <value>Switch between light and dark themes</value>
+  </data>
+  <data name="Shell_Menu" xml:space="preserve">
+    <value>Toggle sidebar</value>
+  </data>
+  <data name="Shell_LinkOpen" xml:space="preserve">
+    <value>Diagnostic session open</value>
+  </data>
+  <data name="Shell_MultipleSessions" xml:space="preserve">
+    <value>Multiple open sessions</value>
+  </data>
+  <data name="Shell_NotAvailable" xml:space="preserve">
+    <value>Not available</value>
+  </data>
+  <data name="Shell_Unverified" xml:space="preserve">
+    <value>Unverified</value>
+  </data>
+  <data name="Shell_AdapterReading" xml:space="preserve">
+    <value>Adapter · READ_VBATT</value>
+  </data>
+  <data name="Shell_Adapter" xml:space="preserve">
+    <value>Adapter</value>
+  </data>
+  <data name="Shell_Protocol" xml:space="preserve">
+    <value>Protocol</value>
+  </data>
+  <data name="Shell_Session" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="Shell_LogConfigured" xml:space="preserve">
+    <value>File logging configured</value>
+  </data>
+  <data name="Shell_ConnectionError" xml:space="preserve">
+    <value>Communication error</value>
+  </data>
+  <data name="Shell_UnexpectedError" xml:space="preserve">
+    <value>An unexpected error occurred</value>
+  </data>
+  <data name="Shell_LogDetails" xml:space="preserve">
+    <value>Details are available in the application log.</value>
+  </data>
+  <data name="Dashboard_Ecus" xml:space="preserve">
+    <value>ECUs with a VIN response</value>
+  </data>
+  <data name="Dashboard_Dtcs" xml:space="preserve">
+    <value>Retrieved fault codes</value>
+  </data>
+  <data name="Dashboard_ScanSource" xml:space="preserve">
+    <value>Latest Auto Scan</value>
+  </data>
+  <data name="Dashboard_EcuVoltage" xml:space="preserve">
+    <value>ECU voltage</value>
+  </data>
+  <data name="Dashboard_Discovery" xml:space="preserve">
+    <value>Discovering interfaces</value>
+  </data>
+  <data name="Dashboard_Make" xml:space="preserve">
+    <value>Manufacturer</value>
+  </data>
+  <data name="Dashboard_Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Dashboard_Year" xml:space="preserve">
+    <value>Model year</value>
+  </data>
+  <data name="Dashboard_Platform" xml:space="preserve">
+    <value>Platform</value>
+  </data>
+  <data name="Dashboard_Engine" xml:space="preserve">
+    <value>Engine</value>
+  </data>
+  <data name="Dashboard_ProfileVin" xml:space="preserve">
+    <value>VIN in vehicle profile</value>
+  </data>
+  <data name="Dashboard_ScanVin" xml:space="preserve">
+    <value>VIN from latest Auto Scan</value>
+  </data>
+  <data name="Dashboard_Profile" xml:space="preserve">
+    <value>Vehicle profile</value>
+  </data>
+  <data name="Dashboard_Session" xml:space="preserve">
+    <value>Diagnostic session</value>
+  </data>
+  <data name="Dashboard_LastOpen" xml:space="preserve">
+    <value>Last opened in this run</value>
+  </data>
+  <data name="Dashboard_AiSummary" xml:space="preserve">
+    <value>AI assessment</value>
+  </data>
+  <data name="Dashboard_AiEmpty" xml:space="preserve">
+    <value>No AI assessment yet.</value>
+  </data>
+  <data name="Dashboard_OpenAssistant" xml:space="preserve">
+    <value>Open AI Assistant</value>
+  </data>
+  <data name="Shell_NoActiveAdapter" xml:space="preserve">
+    <value>No active adapter</value>
   </data>
 </root>

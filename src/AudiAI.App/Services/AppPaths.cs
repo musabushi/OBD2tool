@@ -54,6 +54,10 @@ public sealed class AppSettings
 
     public string? PreferredInterfaceId { get; set; }
 
+    public bool UseLightTheme { get; set; }
+
+    public string UiLanguage { get; set; } = "sv-SE";
+
     /// <summary>Override för VCDS label-katalog. Null = auto-upptäckt standardväg.</summary>
     public string? VcdsLabelsPath { get; set; }
 

@@ -28,8 +28,23 @@ public sealed partial class InterfacesViewModel : ObservableObject
 
     public ObservableCollection<InterfaceRowViewModel> Interfaces { get; } = [];
 
+    internal void MarkSessionClosed(string interfaceId)
+    {
+        _connectedInterfaceIds.Remove(interfaceId);
+        foreach (var row in Interfaces.Where(row => row.Descriptor.Id == interfaceId))
+        {
+            row.IsConnected = false;
+        }
+    }
+
     [ObservableProperty]
     private bool isBusy;
+
+    [ObservableProperty]
+    private bool hasDiscoveryError;
+
+    [ObservableProperty]
+    private DateTimeOffset? lastSessionOpenedAt;
 
     [ObservableProperty]
     private string lastScanText = "Inte skannad ännu.";
@@ -60,6 +75,7 @@ public sealed partial class InterfacesViewModel : ObservableObject
         }
 
         IsBusy = true;
+        HasDiscoveryError = false;
 
         try
         {
@@ -102,6 +118,7 @@ public sealed partial class InterfacesViewModel : ObservableObject
         catch (Exception ex)
         {
             LastScanText = $"Skanna misslyckades: {ex.Message}";
+            HasDiscoveryError = true;
             Log.Error(ex, "Interface discovery failed");
         }
         finally
@@ -160,6 +177,7 @@ public sealed partial class InterfacesViewModel : ObservableObject
         try
         {
             await _sessions.OpenSession(interfaceId);
+            LastSessionOpenedAt = DateTimeOffset.UtcNow;
             _connectedInterfaceIds.Add(interfaceId);
             row.IsConnected = true;
             ConnectionStatusText = $"Session öppnad för {row.DisplayName}. Ingen biltrafik har skickats.";

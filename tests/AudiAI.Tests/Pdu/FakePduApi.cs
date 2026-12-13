@@ -9,10 +9,27 @@ namespace AudiAI.Tests.Pdu;
 /// In-memory <see cref="IPduApi"/> that records every call and lets each test script the
 /// module list and the next ComPrimitive result. No native code and no vehicle traffic.
 /// </summary>
-internal sealed class FakePduApi : IPduApi
+internal sealed class FakePduApi : ITp20PduApi
 {
+    public uint Destination { get; set; } = 1;
+    public uint StartChannelResult { get; set; }
+
+    public uint ReadInitValue(uint module, uint link, uint id, out uint value)
+    {
+        value = id == 158 ? Destination : 0;
+        return 0;
+    }
+
+    public uint StartChannelCommunication(uint module, uint link, out uint cop)
+    {
+        Calls.Add("StartChannel");
+        cop = CopHandle - 1;
+        Events.Enqueue(new(PduConstants.ItemTypeStatus, cop, PduConstants.CoPStatusFinished, 0, 0, []));
+        return StartChannelResult;
+    }
     public const uint CopHandle = 0x2001;
     public const uint HMod = 0x1000_0001;
+    public const uint CllHandle = 0x3001;
 
     public List<string> Calls { get; } = [];
 
@@ -40,6 +57,12 @@ internal sealed class FakePduApi : IPduApi
 
     /// <summary>Response payload returned as a PDU_IT_RESULT on the next send.</summary>
     public byte[]? NextResponse { get; set; }
+    public uint? ResponseIdentifierOverride { get; set; }
+    public uint EmptyEventResult { get; set; } = PduConstants.ErrEventQueueEmpty;
+    public uint CancelResult { get; set; }
+    public uint DisconnectResult { get; set; }
+    public uint LastErrorLink { get; private set; }
+    public Action? OnStartSendReceive { get; set; }
 
     /// <summary>When true the next send never produces an event (timeout).</summary>
     public bool EmitTimeout { get; set; }
@@ -62,12 +85,13 @@ internal sealed class FakePduApi : IPduApi
 
     public uint LastErrorExtraInfo { get; set; }
 
-    /// <summary>If true, <see cref="SetComParam"/> returns <see cref="PduConstants.ErrComParamNotSupported"/> for unique ID params.</summary>
-    public bool SetComParamReturnsNotSupported { get; set; }
+    public uint SetUniqueResponseResult { get; set; }
+    public List<PduUniqueParameter> Template { get; } = [new(0x0105, 0x7E0), new(0x0106, 0x7E8), new(0x0107, 5)];
+    public PduUniqueParameter[] ConfiguredParameters { get; private set; } = [];
 
     public List<byte[]> Sent { get; } = [];
 
-    public List<bool> UsedWorkingBuffers { get; } = [];
+    public List<uint> ExpectedResponseIds { get; } = [];
 
     public List<(int CanId, int ResponseCanId)> RequestedCanIds { get; } = [];
 
@@ -75,7 +99,7 @@ internal sealed class FakePduApi : IPduApi
 
     public List<uint> Cancelled { get; } = [];
 
-    private uint _lastRequestComParam;
+    private uint _activeResponseId;
     private bool _disposed;
 
     public uint Construct()
@@ -131,37 +155,35 @@ internal sealed class FakePduApi : IPduApi
         Calls.Add($"CreateComLogicalLink:bus=0x{busTypeId:X} proto=0x{protocolId:X}");
         CreatedPins.Clear();
         CreatedPins.AddRange(pins);
-        cllHandle = 0x3001;
+        cllHandle = CllHandle;
         return CreateCllResult;
     }
 
-    public uint SetComParam(
-        uint hMod,
-        uint cllHandle,
-        uint comParamId,
-        uint comParamDataType,
-        uint comParamClass,
-        uint value)
+    public OperationResult<IReadOnlyList<PduUniqueParameter>> GetUniqueResponseTemplate(
+        uint hMod, uint cllHandle)
     {
-        Calls.Add($"SetComParam:0x{comParamId:X4}=0x{value:X4}");
-        if (comParamId == ObjectIds[PduConstants.ComParamCanPhysReqId])
+        Calls.Add("GetUniqueResponseTemplate");
+        return OperationResult<IReadOnlyList<PduUniqueParameter>>.Ok(Template);
+    }
+
+    public uint SetUniqueResponse(uint hMod, uint cllHandle, uint responseIdentifier,
+        IReadOnlyList<PduUniqueParameter> parameters)
+    {
+        Calls.Add("SetUniqueResponse");
+        if (SetUniqueResponseResult != PduConstants.StatusNoError)
         {
-            _lastRequestComParam = value;
-            RequestedCanIds.Add((unchecked((int)value), 0));
-        }
-        else if (comParamId == ObjectIds[PduConstants.ComParamCanRespUsdtId])
-        {
-            var last = RequestedCanIds[^1];
-            RequestedCanIds[^1] = (last.CanId, unchecked((int)value));
+            return SetUniqueResponseResult;
         }
 
-        if (SetComParamReturnsNotSupported &&
-            (comParamId == ObjectIds[PduConstants.ComParamCanPhysReqId] ||
-             comParamId == ObjectIds[PduConstants.ComParamCanRespUsdtId]))
+        ConfiguredParameters = [.. parameters];
+        var addresses = new Dictionary<uint, uint>();
+        foreach (var parameter in parameters)
         {
-            return PduConstants.ErrComParamNotSupported;
+            addresses.Add(parameter.Id, parameter.Value);
         }
-
+        if (addresses.ContainsKey(0x0105))
+            RequestedCanIds.Add(((int)addresses[0x0105], (int)addresses[0x0106]));
+        _activeResponseId = responseIdentifier;
         return PduConstants.StatusNoError;
     }
 
@@ -179,7 +201,7 @@ internal sealed class FakePduApi : IPduApi
         out uint extraInfo)
     {
         Calls.Add("GetStatus");
-        status = StatusAfterConnect;
+        status = cllHandle == PduConstants.HandleUndefined ? StatusAfterConnect : 0x8052;
         extraInfo = GetStatusExtraInfo;
         return GetStatusResult;
     }
@@ -191,6 +213,7 @@ internal sealed class FakePduApi : IPduApi
         out uint extraErrorInfo)
     {
         Calls.Add("GetLastError");
+        LastErrorLink = cllHandle;
         errorCode = LastErrorCode;
         extraErrorInfo = LastErrorExtraInfo;
         return LastErrorResult;
@@ -199,7 +222,7 @@ internal sealed class FakePduApi : IPduApi
     public uint Disconnect(uint hMod, uint cllHandle)
     {
         Calls.Add("Disconnect");
-        return PduConstants.StatusNoError;
+        return DisconnectResult;
     }
 
     public uint DestroyComLogicalLink(uint hMod, uint cllHandle)
@@ -212,12 +235,13 @@ internal sealed class FakePduApi : IPduApi
         uint hMod,
         uint cllHandle,
         byte[] data,
-        bool useWorkingBuffer,
+        uint responseIdentifier,
         out uint copHandle)
     {
         Calls.Add("StartSendReceive");
         Sent.Add(data);
-        UsedWorkingBuffers.Add(useWorkingBuffer);
+        ExpectedResponseIds.Add(responseIdentifier);
+        OnStartSendReceive?.Invoke();
         copHandle = CopHandle;
 
         if (StartSendReceiveFails)
@@ -238,19 +262,11 @@ internal sealed class FakePduApi : IPduApi
                 0,
                 0,
                 0,
-                NextResponse));
-        }
-        else
-        {
-            Events.Enqueue(new PduEvent(
-                PduConstants.ItemTypeStatus,
-                CopHandle,
-                PduConstants.CoPStatusFinished,
-                0,
-                0,
-                []));
+                NextResponse,
+                ResponseIdentifierOverride ?? _activeResponseId));
         }
 
+        Events.Enqueue(new PduEvent(PduConstants.ItemTypeStatus, CopHandle, PduConstants.CoPStatusFinished, 0, 0, []));
         return PduConstants.StatusNoError;
     }
 
@@ -262,14 +278,14 @@ internal sealed class FakePduApi : IPduApi
         }
 
         item = default;
-        return 0x0000_0001;
+        return EmptyEventResult;
     }
 
     public uint CancelComPrimitive(uint hMod, uint cllHandle, uint copHandle)
     {
         Calls.Add("CancelComPrimitive");
         Cancelled.Add(copHandle);
-        return PduConstants.StatusNoError;
+        return CancelResult;
     }
 
     public void Dispose()
@@ -277,8 +293,6 @@ internal sealed class FakePduApi : IPduApi
         Calls.Add("Dispose");
         _disposed = true;
     }
-
-    public bool LastRequestCanIdWas(uint value) => _lastRequestComParam == value;
 
     public bool IsDisposed => _disposed;
 }

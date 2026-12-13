@@ -5,7 +5,13 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>AudiAI.App</RootNamespace>
     <AssemblyName>AudiAI.App</AssemblyName>
+    <Product>DiagCore AI</Product>
+    <ApplicationIcon>Assets\Brand\diagcore.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Brand\diagcore.ico;Assets\Brand\diagcore-icon.png" />
+    <SplashScreen Include="Assets\Brand\diagcore-splash.png" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AudiAI.Core\AudiAI.Core.csproj" />
     <ProjectReference Include="..\AudiAI.Communication\AudiAI.Communication.csproj" />

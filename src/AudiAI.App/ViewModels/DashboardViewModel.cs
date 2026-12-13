@@ -32,7 +32,20 @@ public sealed partial class DashboardViewModel : ObservableObject
         ApplyBatteryVoltage(BatteryVoltageResult.Disconnected());
     }
 
-    public VehicleProfile Profile { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VehicleTitle))]
+    [NotifyPropertyChangedFor(nameof(VehicleSubtitle))]
+    [NotifyPropertyChangedFor(nameof(DrivetrainTitle))]
+    private VehicleProfile profile;
+
+    [ObservableProperty]
+    private int? scannedEcuCount;
+
+    [ObservableProperty]
+    private int? observedDtcCount;
+
+    [ObservableProperty]
+    private string? scannedVin;
 
     public ObservableCollection<InterfaceRowViewModel> Interfaces { get; } = [];
 
@@ -60,35 +73,28 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     public string DrivetrainTitle => $"{Profile.FuelType} · {Profile.Transmission}";
 
-    public string SafetyNotice =>
-        "Skrivskyddat läge. Inga kommandon skickas till fordonet i denna version.";
+    public void ApplyScan(AutoScanResult? scan)
+    {
+        var findings = scan?.Results ?? [];
+        var identified = findings.Where(row =>
+            row.Status is AutoScanEcuStatus.Ok or AutoScanEcuStatus.Fault
+            && IsVin(row.Vin)).ToArray();
+        var count = identified.Select(row => row.CanId).Distinct().Count();
+        var positiveDtcs = findings.Where(row => row.Status == AutoScanEcuStatus.Fault && row.DtcCount > 0)
+            .GroupBy(row => row.CanId)
+            .Sum(group => group.Max(row => row.DtcCount));
+        var vins = identified.Select(row => row.Vin).Distinct(StringComparer.Ordinal).ToArray();
 
-    public string PhaseNotice =>
-        "Fas 7: AI-mekaniker med evidensbaserad analys (offline-regelbaserad, valfri AI-formulering). VIN skickas aldrig till extern leverantör.";
+        var noIdentityConflict = vins.Length <= 1;
+        ScannedEcuCount = noIdentityConflict && count > 0 ? count : null;
+        // A zero in the existing scan model can also represent a failed DTC read.
+        ObservedDtcCount = noIdentityConflict && positiveDtcs > 0 ? positiveDtcs : null;
+        ScannedVin = vins.Length == 1 ? vins[0] : null;
+    }
 
-    public IReadOnlyList<string> Implemented { get; } =
-    [
-        "Fordonprofil för Audi A3 8P 2007, 1.6 MPI BGU",
-        "J2534-detektering i både 64- och 32-bitars registervy",
-        "VAS 6154-detektering via USB/PnP",
-        "J2534-kommunikation via 32-bitarsbron (ISO-TP över CAN)",
-        "OBD-II read-only: VIN, felkoder (Mode 03/07) och livedata (Mode 01)",
-        "Livedata-sida: live-polling av sensorer var 2:a sekund",
-        "Live-graf på Livedata-sidan (ringbuffert per sensor, max 120 punkter)",
-        "UDS read-only (VIN 0xF190, DTC 0x19 0x02) via J2534",
-        "Batterispänningsövervakning (PID 0x42 + READ_VBATT)",
-        "SQLite-databas med migrering",
-        "Loggning till fil under %LOCALAPPDATA%",
-        "AI-mekaniker: offline regelbaserad analys (misfire, mager blandning, katalysator, termostat, EVAP, tomgång, generiska koder), ärlig hantering av okända koder och saknad livedata",
-        "Valfri AI-formulering (OpenAI-kompatibel endpoint – moln eller lokal Ollama/LM Studio), opt-in per analys, VIN skickas aldrig"
-    ];
-
-    public IReadOnlyList<string> Pending { get; } =
-    [
-        "Verifiering mot riktig A3 8P (kabel i, tändning på) – även UDS-adresser och DIDs",
-        "Fas 5b: VAG-specifik diagnostik (VW PDU API) efter verifierad kompatibilitet",
-        "Fas 8: historik och PDF-rapporter"
-    ];
+    private static bool IsVin(string? vin) => vin is { Length: 17 }
+        && vin.All(character => character is >= '0' and <= '9'
+            or >= 'A' and <= 'H' or >= 'J' and <= 'N' or 'P' or >= 'R' and <= 'Z');
 
     /// <summary>Reads the ECU battery voltage once and repaints the card. Safe to call any time.</summary>
     public async Task RefreshBatteryVoltageAsync()

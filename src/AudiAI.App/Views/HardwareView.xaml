@@ -87,7 +87,7 @@
                             <DataTemplate>
                                 <TextBlock Text="{Binding DetailText}"
                                            VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextMutedBrush}"
+                                           Foreground="{DynamicResource TextMutedBrush}"
                                            FontSize="11" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
@@ -108,7 +108,7 @@
                         <TextBlock Text="{Binding SelectedInterface.DisplayName}"
                                    Style="{StaticResource CardValueStyle}" />
                         <TextBlock Text="{Binding SelectedInterface.Technology}"
-                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">

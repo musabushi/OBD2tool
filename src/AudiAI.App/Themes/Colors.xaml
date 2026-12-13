@@ -2,21 +2,23 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- === Palette: Colors === -->
-    <Color x:Key="BackgroundColor">#0B1120</Color>
-    <Color x:Key="SidebarColor">#101827</Color>
-    <Color x:Key="SurfaceColor">#172235</Color>
-    <Color x:Key="SurfaceElevatedColor">#1D2B40</Color>
-    <Color x:Key="BorderColor">#29384D</Color>
+    <Color x:Key="BackgroundColor">#0B0F19</Color>
+    <Color x:Key="SidebarColor">#111827</Color>
+    <Color x:Key="SurfaceColor">#1A2233</Color>
+    <Color x:Key="SurfaceElevatedColor">#202D42</Color>
+    <Color x:Key="BorderColor">#263244</Color>
 
     <Color x:Key="PrimaryColor">#3B82F6</Color>
+    <Color x:Key="SecondaryColor">#06B6D4</Color>
+    <Color x:Key="PrimaryTextColor">#0B0F19</Color>
     <Color x:Key="SuccessColor">#22C55E</Color>
     <Color x:Key="WarningColor">#F59E0B</Color>
     <Color x:Key="DangerColor">#EF4444</Color>
-    <Color x:Key="AIColor">#14B8A6</Color>
+    <Color x:Key="AIColor">#06B6D4</Color>
 
-    <Color x:Key="TextPrimaryColor">#F8FAFC</Color>
+    <Color x:Key="TextPrimaryColor">#F1F5F9</Color>
     <Color x:Key="TextSecondaryColor">#94A3B8</Color>
-    <Color x:Key="TextMutedColor">#64748B</Color>
+    <Color x:Key="TextMutedColor">#8695AB</Color>
 
     <!-- === Palette: Brushes (for direct StaticResource use) === -->
     <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}" />
@@ -26,6 +28,8 @@
     <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
 
     <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource PrimaryColor}" />
+    <SolidColorBrush x:Key="SecondaryBrush" Color="{StaticResource SecondaryColor}" />
+    <SolidColorBrush x:Key="PrimaryButtonTextBrush" Color="{StaticResource PrimaryTextColor}" />
     <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
@@ -39,10 +43,15 @@
     <SolidColorBrush x:Key="CanvasBrush" Color="{StaticResource BackgroundColor}" />
     <SolidColorBrush x:Key="SurfaceAltBrush" Color="{StaticResource SurfaceElevatedColor}" />
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource PrimaryColor}" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#93C5FD" />
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#1E3A5F" />
     <SolidColorBrush x:Key="SuccessAltBrush" Color="#14532D" />
     <SolidColorBrush x:Key="WarningAltBrush" Color="#78350F" />
     <SolidColorBrush x:Key="DangerAltBrush" Color="#7F1D1D" />
-    <SolidColorBrush x:Key="AISoftBrush" Color="#0F4B48" />
+    <SolidColorBrush x:Key="AISoftBrush" Color="#0E2D3C" />
+    <LinearGradientBrush x:Key="DashboardHeroBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1A2233" Offset="0" />
+        <GradientStop Color="#172744" Offset="1" />
+    </LinearGradientBrush>
 
 </ResourceDictionary>

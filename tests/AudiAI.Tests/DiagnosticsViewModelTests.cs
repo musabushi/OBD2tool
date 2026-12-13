@@ -97,13 +97,13 @@ public sealed class DiagnosticsViewModelTests
     public async Task ReadDtcs_FillsList()
     {
         var (viewModel, _) = Create((_, _) => Task.FromResult(UdsResult.Ok(
-            [0x59, 0x02, 0xFF, 0x03, 0x00, 0x18, 0x01, 0x23, 0x10])));
+            [0x59, 0x02, 0xFF, 0x03, 0x00, 0x00, 0x18, 0x01, 0x23, 0x55, 0x04])));
         await viewModel.RefreshStateAsync();
 
         await viewModel.ReadUdsDtcsCommand.ExecuteAsync(null);
 
         Assert.Equal(2, viewModel.Dtcs.Count);
-        Assert.Equal("P0300", viewModel.Dtcs[0].Code);
+        Assert.Equal("0x030000", viewModel.Dtcs[0].Code);
         Assert.Contains("2 felkod", viewModel.StatusText, StringComparison.Ordinal);
     }
 

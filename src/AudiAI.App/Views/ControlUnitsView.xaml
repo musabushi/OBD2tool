@@ -15,7 +15,7 @@
                 <TextBlock Text="{Binding LibraryStatus}" Style="{StaticResource CaptionStyle}"
                            Margin="0,6,0,0" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding StatusText}" Style="{StaticResource CaptionStyle}"
-                           Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}"
+                           Margin="0,4,0,0" Foreground="{DynamicResource TextSecondaryBrush}"
                            TextWrapping="Wrap" />
             </StackPanel>
         </Border>
@@ -88,7 +88,7 @@
                                                 Command="{Binding DataContext.RemoveFromFavoritesCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 Padding="8,2" Margin="8,0,0,0"
-                                                Foreground="{StaticResource DangerBrush}" Background="Transparent" BorderBrush="{StaticResource DangerBrush}" Style="{StaticResource GhostButtonStyle}" />
+                                                Foreground="{DynamicResource DangerBrush}" Background="Transparent" BorderBrush="{DynamicResource DangerBrush}" Style="{StaticResource GhostButtonStyle}" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -130,7 +130,7 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0" Text="{Binding TargetId}" FontWeight="SemiBold" />
                                         <TextBlock Grid.Column="1" Text="{Binding PartNumber}"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="12,0,0,0" />
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="12,0,0,0" />
                                     </Grid>
                                     <Border.Style>
                                         <Style TargetType="Border" BasedOn="{StaticResource CompactCardStyle}">
@@ -163,7 +163,7 @@
                                 <Border Style="{StaticResource CompactCardStyle}" Margin="0,0,0,6">
                                     <StackPanel>
                                         <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource PrimaryBrush}" />
+                                                   Foreground="{DynamicResource PrimaryBrush}" />
                                         <ItemsControl ItemsSource="{Binding Fields}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
@@ -173,9 +173,9 @@
                                                             <ColumnDefinition Width="*" />
                                                         </Grid.ColumnDefinitions>
                                                         <TextBlock Grid.Column="0" Text="{Binding DisplayName}"
-                                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                                                         <TextBlock Grid.Column="1" Text="{Binding RangeText}"
-                                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                                    Margin="12,0,0,0" />
                                                     </Grid>
                                                 </DataTemplate>

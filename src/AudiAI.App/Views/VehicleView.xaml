@@ -12,7 +12,7 @@
             <StackPanel>
                 <TextBlock Text="FORDONSPROFIL" Style="{StaticResource CardTitleStyle}" />
                 <TextBlock Text="{Binding Title}" Style="{StaticResource CardValueStyle}" />
-                <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
 
                 <Separator Style="{StaticResource CardDividerStyle}" />
 
@@ -27,7 +27,7 @@
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="MÄRKE / MODELL" Style="{StaticResource CardTitleStyle}" FontSize="10" />
                         <TextBlock Text="{Binding Profile.Manufacturer}" Margin="0,4,0,0" />
-                        <TextBlock Text="{Binding Profile.Model}" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding Profile.Model}" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1">
@@ -38,7 +38,7 @@
                     <StackPanel Grid.Column="2">
                         <TextBlock Text="MOTOR" Style="{StaticResource CardTitleStyle}" FontSize="10" />
                         <TextBlock Text="{Binding Profile.Engine}" Margin="0,4,0,0" />
-                        <TextBlock Text="{Binding Profile.EngineCode}" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding Profile.EngineCode}" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="3">

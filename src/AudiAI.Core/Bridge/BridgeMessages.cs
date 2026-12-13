@@ -48,7 +48,11 @@ public sealed record ConnectParams(int DeviceId, string? Protocol, int Baud);
 
 public sealed record DisconnectParams(int DeviceId, int ChannelId);
 
-public sealed record PingResult(bool Pong, int Protocol, string Backend);
+public sealed record PingResult(bool Pong, int Protocol, string Backend)
+{
+    public bool CorrelatesPhysicalIso15765 { get; init; }
+    public bool IsSimulated { get; init; }
+}
 
 public sealed record OpenResult(int DeviceId);
 

@@ -26,7 +26,7 @@
 
         <!-- Header -->
         <TextBlock Text="OBD-II (Mode 01/02/03/07/09)"
-                   Style="{StaticResource HeaderTextStyle}" />
+                   Style="{StaticResource Heading2Style}" />
 
         <!-- Quick Actions -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,12">
@@ -65,7 +65,7 @@
                        VerticalAlignment="Center"
                        Margin="12,0,0,0"
                        Style="{StaticResource BodyTextStyle}"
-                       Foreground="{StaticResource TextSecondaryBrush}" />
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
         </StackPanel>
 
         <!-- Sensor Selection -->
@@ -85,7 +85,7 @@
                                     CommandParameter="{Binding}"
                                     IsEnabled="{Binding DataContext.CanSendObdII, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     Margin="4" Padding="8,4"
-                                    Style="{StaticResource SensorButtonStyle}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
                                     ToolTip="{Binding Source}" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -103,9 +103,9 @@
                           CanUserSortColumns="True"
                           HeadersVisibility="Column"
                           GridLinesVisibility="Horizontal"
-                          AlternatingRowBackground="{StaticResource AlternatingRowBrush}"
-                          RowBackground="{StaticResource RowBackgroundBrush}"
-                          BorderBrush="{StaticResource BorderBrush}"
+                          AlternatingRowBackground="{DynamicResource SurfaceAltBrush}"
+                          RowBackground="{DynamicResource SurfaceBrush}"
+                          BorderBrush="{DynamicResource BorderBrush}"
                           BorderThickness="1">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Sensor" Binding="{Binding Key}" Width="200" />
@@ -137,9 +137,9 @@
                           CanUserSortColumns="True"
                           HeadersVisibility="Column"
                           GridLinesVisibility="Horizontal"
-                          AlternatingRowBackground="{StaticResource AlternatingRowBrush}"
-                          RowBackground="{StaticResource RowBackgroundBrush}"
-                          BorderBrush="{StaticResource BorderBrush}"
+                          AlternatingRowBackground="{DynamicResource SurfaceAltBrush}"
+                          RowBackground="{DynamicResource SurfaceBrush}"
+                          BorderBrush="{DynamicResource BorderBrush}"
                           BorderThickness="1">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Kod" Binding="{Binding Code}" Width="120" />

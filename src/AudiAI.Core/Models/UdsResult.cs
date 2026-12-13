@@ -7,10 +7,14 @@ namespace AudiAI.Core.Models;
 /// </summary>
 public sealed record UdsResult(bool Success, IReadOnlyList<byte> Data, string Message)
 {
+    public bool NoReply { get; init; }
+
     public static UdsResult Ok(byte[] data) => new(true, data, string.Empty);
 
     /// <summary>The ECU answered with a UDS negative response (<c>7F</c>).</summary>
     public static UdsResult Negative(byte[] data, string message) => new(false, data, message);
 
     public static UdsResult Failed(string message) => new(false, Array.Empty<byte>(), message);
+
+    public static UdsResult NoResponse(string message) => Failed(message) with { NoReply = true };
 }

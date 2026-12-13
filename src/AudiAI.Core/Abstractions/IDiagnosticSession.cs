@@ -14,6 +14,9 @@ public interface IDiagnosticSession : IAsyncDisposable
 
     bool IsOpen { get; }
 
+    /// <summary>The documented, source-correlated read route, if the transport exposes one.</summary>
+    UdsReadRoute? UdsReadRoute => null;
+
     Task<OperationResult> OpenAsync(CancellationToken cancellationToken = default);
 
     Task<OperationResult> CloseAsync(CancellationToken cancellationToken = default);

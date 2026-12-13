@@ -13,6 +13,7 @@ internal static class PduConstants
     internal const uint ItemTypeError = 0x1302;
     internal const uint ItemTypeInfo = 0x1303;
     internal const uint ItemTypeModuleId = 0x1600;
+    internal const uint ItemTypeUniqueResponseTable = 0x1700;
 
     // ComPrimitive types (T_PDU_COPT)
     internal const uint CoPSendRecv = 0x8004;
@@ -42,8 +43,9 @@ internal static class PduConstants
     // STATUS_NOERROR is the success value for every PDU API call (T_PDU_ERROR).
     internal const uint StatusNoError = 0x00000000;
 
-    // Error codes (T_PDU_ERROR) from pdu_api.h
-    internal const uint ErrComParamNotSupported = 0x00000063;
+    // Error codes used by the session (T_PDU_ERROR).
+    internal const uint ErrFunctionFailed = 0x00000001;
+    internal const uint ErrEventQueueEmpty = 0x00000071;
 
     // Reserved handle/id values
     internal const uint IdUndefined = 0xFFFFFFFE;
@@ -59,6 +61,7 @@ internal static class PduConstants
 
     // OBD-II request CAN id used by the J2534 configuration (engine ECU).
     internal const uint ObdRequestCanId = 0x7E0;
+    internal const uint ObdResponseCanId = 0x7E8;
 
     // Module type id reported for the VAS6154A by PDUAPI_VW.dll (measured with the probe).
     internal const uint Vas6154ModuleTypeId = 0x000E;

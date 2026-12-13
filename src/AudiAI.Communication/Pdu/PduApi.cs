@@ -92,8 +92,12 @@ public static class PduApiLoader
         error ??= getObjectIdError;
         var createCll = GetDelegate<PduApi.CreateComLogicalLinkDelegate>(handle, "PDUCreateComLogicalLink", out var createCllError);
         error ??= createCllError;
-        var setComParam = GetDelegate<PduApi.SetComParamDelegate>(handle, "PDUSetComParam", out var setComParamError);
-        error ??= setComParamError;
+        var getUniqueResponses = GetDelegate<PduApi.GetUniqueResponsesDelegate>(
+            handle, "PDUGetUniqueRespIdTable", out var getUniqueError);
+        error ??= getUniqueError;
+        var setUniqueResponses = GetDelegate<PduApi.SetUniqueResponsesDelegate>(
+            handle, "PDUSetUniqueRespIdTable", out var setUniqueError);
+        error ??= setUniqueError;
         var connect = GetDelegate<PduApi.ConnectDelegate>(handle, "PDUConnect", out var connectError);
         error ??= connectError;
         var disconnect = GetDelegate<PduApi.DisconnectDelegate>(handle, "PDUDisconnect", out var disconnectError);
@@ -125,7 +129,8 @@ public static class PduApiLoader
             getStatus!,
             getObjectId!,
             createCll!,
-            setComParam!,
+            getUniqueResponses!,
+            setUniqueResponses!,
             connect!,
             disconnect!,
             destroyCll!,
@@ -150,10 +155,11 @@ public static class PduApiLoader
 }
 
 /// <summary>Native ISO 22900-2 implementation of <see cref="IPduApi"/>.</summary>
-internal sealed class PduApi : IPduApi
+internal sealed class PduApi : ITp20PduApi
 {
     private const uint MaxModuleEntries = 64;
     private const uint MaxResultBytes = 65535;
+    private const int MaxUniqueParameters = 64;
 
     private readonly IntPtr _library;
     private readonly ConstructDelegate _construct;
@@ -166,7 +172,8 @@ internal sealed class PduApi : IPduApi
     private readonly GetStatusDelegate _getStatus;
     private readonly GetObjectIdDelegate _getObjectId;
     private readonly CreateComLogicalLinkDelegate _createComLogicalLink;
-    private readonly SetComParamDelegate _setComParam;
+    private readonly GetUniqueResponsesDelegate _getUniqueResponses;
+    private readonly SetUniqueResponsesDelegate _setUniqueResponses;
     private readonly ConnectDelegate _connect;
     private readonly DisconnectDelegate _disconnect;
     private readonly DestroyComLogicalLinkDelegate _destroyComLogicalLink;
@@ -188,7 +195,8 @@ internal sealed class PduApi : IPduApi
         GetStatusDelegate getStatus,
         GetObjectIdDelegate getObjectId,
         CreateComLogicalLinkDelegate createComLogicalLink,
-        SetComParamDelegate setComParam,
+        GetUniqueResponsesDelegate getUniqueResponses,
+        SetUniqueResponsesDelegate setUniqueResponses,
         ConnectDelegate connect,
         DisconnectDelegate disconnect,
         DestroyComLogicalLinkDelegate destroyComLogicalLink,
@@ -207,7 +215,8 @@ internal sealed class PduApi : IPduApi
         _getStatus = getStatus;
         _getObjectId = getObjectId;
         _createComLogicalLink = createComLogicalLink;
-        _setComParam = setComParam;
+        _getUniqueResponses = getUniqueResponses;
+        _setUniqueResponses = setUniqueResponses;
         _connect = connect;
         _disconnect = disconnect;
         _destroyComLogicalLink = destroyComLogicalLink;
@@ -268,6 +277,46 @@ internal sealed class PduApi : IPduApi
     }
 
     public uint ModuleConnect(uint hMod) => _moduleConnect(hMod);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate uint GetParam(uint module, uint link, uint id, out IntPtr item);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate uint StartChannel(uint module, uint link, uint type, uint size,
+        IntPtr data, IntPtr control, IntPtr tag, out uint cop);
+
+    public uint StartChannelCommunication(uint module, uint link, out uint cop)
+    {
+        // PDU_COPT_STARTCOMM without an application payload or control structure.
+        var start = Marshal.GetDelegateForFunctionPointer<StartChannel>(
+            NativeLibrary.GetExport(_library, "PDUStartComPrimitive"));
+        return start(module, link, 0x8001, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out cop);
+    }
+
+    public uint ReadInitValue(uint module, uint link, uint id, out uint value)
+    {
+        value = 0;
+        var get = Marshal.GetDelegateForFunctionPointer<GetParam>(
+            NativeLibrary.GetExport(_library, "PDUGetComParam"));
+        var code = get(module, link, id, out var item);
+        if (code != 0) return code;
+        if (item == IntPtr.Zero) throw new InvalidDataException("Tom D-PDU-parameter.");
+        uint released;
+        try
+        {
+            var param = Marshal.PtrToStructure<PduStructs.ParamItem>(item);
+            if (param.ItemType != PduConstants.ItemTypeParam || param.ComParamId != id ||
+                param.ComParamClass != 2 || param.ComParamDataType != PduConstants.ComParamTypeUnum32 ||
+                param.ComParamData == IntPtr.Zero)
+                throw new InvalidDataException("Ogiltig INIT-parameter.");
+            value = unchecked((uint)Marshal.ReadInt32(param.ComParamData));
+        }
+        finally
+        {
+            released = _destroyItem(item);
+        }
+        return released;
+    }
 
     public uint ModuleDisconnect(uint hMod) => _moduleDisconnect(hMod);
 
@@ -348,33 +397,110 @@ internal sealed class PduApi : IPduApi
         }
     }
 
-    public uint SetComParam(
-        uint hMod,
-        uint cllHandle,
-        uint comParamId,
-        uint comParamDataType,
-        uint comParamClass,
-        uint value)
+    public OperationResult<IReadOnlyList<PduUniqueParameter>> GetUniqueResponseTemplate(
+        uint hMod, uint cllHandle)
     {
-        var valuePointer = Marshal.AllocHGlobal(sizeof(uint));
+        var result = _getUniqueResponses(hMod, cllHandle, out var item);
+        if (result != PduConstants.StatusNoError)
+        {
+            return OperationResult<IReadOnlyList<PduUniqueParameter>>.Failed(
+                $"PDUGetUniqueRespIdTable misslyckades (0x{result:X8}).");
+        }
+
+        if (item == IntPtr.Zero)
+        {
+            return OperationResult<IReadOnlyList<PduUniqueParameter>>.Failed(
+                "PDUGetUniqueRespIdTable returnerade ingen tabell.");
+        }
+
+        OperationResult<IReadOnlyList<PduUniqueParameter>> template;
+        uint destroyResult;
         try
         {
-            Marshal.WriteInt32(valuePointer, unchecked((int)value));
-            var item = new PduStructs.ParamItem
-            {
-                ItemType = PduConstants.ItemTypeParam,
-                ComParamId = comParamId,
-                ComParamDataType = comParamDataType,
-                ComParamClass = comParamClass,
-                ComParamData = valuePointer,
-            };
-
-            return _setComParam(hMod, cllHandle, ref item);
+            template = DecodeUniqueResponseTemplate(item);
         }
         finally
         {
-            Marshal.FreeHGlobal(valuePointer);
+            destroyResult = _destroyItem(item);
         }
+
+        return destroyResult == PduConstants.StatusNoError
+            ? template
+            : OperationResult<IReadOnlyList<PduUniqueParameter>>.Failed(
+                $"PDUDestroyItem (URID-mall) misslyckades (0x{destroyResult:X8}). {template.Message}");
+    }
+
+    private static OperationResult<IReadOnlyList<PduUniqueParameter>> DecodeUniqueResponseTemplate(IntPtr item)
+    {
+        const string invalidTemplate = "PDUGetUniqueRespIdTable returnerade en oväntad URID-mall.";
+        var table = Marshal.PtrToStructure<PduStructs.UniqueResponseTable>(item);
+        if (table.ItemType != PduConstants.ItemTypeUniqueResponseTable ||
+            table.NumEntries != 1 || table.Entries == IntPtr.Zero)
+        {
+            return OperationResult<IReadOnlyList<PduUniqueParameter>>.Failed(invalidTemplate);
+        }
+
+        var entry = Marshal.PtrToStructure<PduStructs.UniqueResponseEntry>(table.Entries);
+        if (entry.NumParamItems is 0 or > MaxUniqueParameters || entry.Parameters == IntPtr.Zero)
+        {
+            return OperationResult<IReadOnlyList<PduUniqueParameter>>.Failed(invalidTemplate);
+        }
+
+        var parameters = new PduUniqueParameter[entry.NumParamItems];
+        var parameterSize = Marshal.SizeOf<PduStructs.ParamItem>();
+        var ids = new HashSet<uint>();
+        for (var index = 0; index < parameters.Length; index++)
+        {
+            var param = Marshal.PtrToStructure<PduStructs.ParamItem>(entry.Parameters + index * parameterSize);
+            if (param.ItemType != PduConstants.ItemTypeParam ||
+                param.ComParamClass != PduConstants.ComParamClassUniqueId ||
+                param.ComParamDataType != PduConstants.ComParamTypeUnum32 ||
+                param.ComParamData == IntPtr.Zero || !ids.Add(param.ComParamId))
+            {
+                return OperationResult<IReadOnlyList<PduUniqueParameter>>.Failed(invalidTemplate);
+            }
+
+            parameters[index] = new(param.ComParamId, unchecked((uint)Marshal.ReadInt32(param.ComParamData)));
+        }
+
+        return OperationResult<IReadOnlyList<PduUniqueParameter>>.Ok(parameters);
+    }
+
+    public unsafe uint SetUniqueResponse(uint hMod, uint cllHandle, uint responseIdentifier,
+        IReadOnlyList<PduUniqueParameter> parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        ArgumentOutOfRangeException.ThrowIfLessThan(parameters.Count, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(parameters.Count, MaxUniqueParameters);
+
+        var values = stackalloc uint[parameters.Count];
+        var items = stackalloc PduStructs.ParamItem[parameters.Count];
+        for (var index = 0; index < parameters.Count; index++)
+        {
+            values[index] = parameters[index].Value;
+            items[index] = new()
+            {
+                ItemType = PduConstants.ItemTypeParam,
+                ComParamId = parameters[index].Id,
+                ComParamDataType = PduConstants.ComParamTypeUnum32,
+                ComParamClass = PduConstants.ComParamClassUniqueId,
+                ComParamData = (IntPtr)(values + index),
+            };
+        }
+
+        var entry = new PduStructs.UniqueResponseEntry
+        {
+            UniqueRespIdentifier = responseIdentifier,
+            NumParamItems = (uint)parameters.Count,
+            Parameters = (IntPtr)items,
+        };
+        var table = new PduStructs.UniqueResponseTable
+        {
+            ItemType = PduConstants.ItemTypeUniqueResponseTable,
+            NumEntries = 1,
+            Entries = (IntPtr)(&entry),
+        };
+        return _setUniqueResponses(hMod, cllHandle, ref table);
     }
 
     public uint Connect(uint hMod, uint cllHandle) => _connect(hMod, cllHandle);
@@ -384,11 +510,11 @@ internal sealed class PduApi : IPduApi
     public uint DestroyComLogicalLink(uint hMod, uint cllHandle) =>
         _destroyComLogicalLink(hMod, cllHandle);
 
-    public uint StartSendReceive(
+    public unsafe uint StartSendReceive(
         uint hMod,
         uint cllHandle,
         byte[] data,
-        bool useWorkingBuffer,
+        uint responseIdentifier,
         out uint copHandle)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -421,6 +547,8 @@ internal sealed class PduApi : IPduApi
                     NumMaskPatternBytes = 1,
                     MaskData = maskPointer,
                     PatternData = positivePatternPointer,
+                    NumUniqueRespIds = 1,
+                    UniqueRespIds = (IntPtr)(&responseIdentifier),
                 },
                 expectedPointer,
                 fDeleteOld: false);
@@ -432,6 +560,8 @@ internal sealed class PduApi : IPduApi
                     NumMaskPatternBytes = 1,
                     MaskData = maskPointer,
                     PatternData = negativePatternPointer,
+                    NumUniqueRespIds = 1,
+                    UniqueRespIds = (IntPtr)(&responseIdentifier),
                 },
                 IntPtr.Add(expectedPointer, expectedSize),
                 fDeleteOld: false);
@@ -441,7 +571,7 @@ internal sealed class PduApi : IPduApi
                 Time = 0,
                 NumSendCycles = 1,
                 NumReceiveCycles = 1,
-                TempParamUpdate = useWorkingBuffer ? 1u : 0u,
+                TempParamUpdate = 0,
                 TxFlag = default,
                 NumPossibleExpectedResponses = 2,
                 ExpectedResponseArray = expectedPointer,
@@ -473,18 +603,19 @@ internal sealed class PduApi : IPduApi
         if (result != PduConstants.StatusNoError || itemPointer == IntPtr.Zero)
         {
             item = default;
-            return result == PduConstants.StatusNoError ? 1u : result;
+            return result == PduConstants.StatusNoError ? PduConstants.ErrFunctionFailed : result;
         }
 
+        uint destroyResult;
         try
         {
             item = Decode(Marshal.PtrToStructure<PduStructs.EventItem>(itemPointer));
-            return PduConstants.StatusNoError;
         }
         finally
         {
-            _destroyItem(itemPointer);
+            destroyResult = _destroyItem(itemPointer);
         }
+        return destroyResult;
     }
 
     public uint CancelComPrimitive(uint hMod, uint cllHandle, uint copHandle) =>
@@ -509,7 +640,7 @@ internal sealed class PduApi : IPduApi
                     Marshal.Copy(result.DataBytes, data, 0, data.Length);
                 }
 
-                return new PduEvent(item.ItemType, item.HCop, 0, 0, 0, data);
+                return new PduEvent(item.ItemType, item.HCop, 0, 0, 0, data, result.UniqueRespIdentifier);
             }
 
             case PduConstants.ItemTypeError:
@@ -615,10 +746,13 @@ internal sealed class PduApi : IPduApi
         IntPtr cllCreateFlag);
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-    internal delegate uint SetComParamDelegate(
+    internal delegate uint GetUniqueResponsesDelegate(uint hMod, uint cllHandle, out IntPtr table);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate uint SetUniqueResponsesDelegate(
         uint hMod,
         uint cllHandle,
-        ref PduStructs.ParamItem paramItem);
+        ref PduStructs.UniqueResponseTable table);
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     internal delegate uint ConnectDelegate(uint hMod, uint cllHandle);

@@ -18,7 +18,7 @@
         <!-- Header -->
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
             <TextBlock Text="ECU-identifiering (UDS 0x22 F190-F199)"
-                       Style="{StaticResource HeaderTextStyle}" />
+                       Style="{StaticResource Heading2Style}" />
         </StackPanel>
 
         <!-- Toolbar -->
@@ -34,7 +34,7 @@
                        VerticalAlignment="Center"
                        Margin="12,0,0,0"
                        Style="{StaticResource BodyTextStyle}"
-                       Foreground="{StaticResource TextSecondaryBrush}" />
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
         </StackPanel>
 
         <!-- Results Grid -->
@@ -46,9 +46,9 @@
                   CanUserResizeColumns="True"
                   HeadersVisibility="Column"
                   GridLinesVisibility="Horizontal"
-                  AlternatingRowBackground="{StaticResource AlternatingRowBrush}"
-                  RowBackground="{StaticResource RowBackgroundBrush}"
-                  BorderBrush="{StaticResource BorderBrush}"
+                  AlternatingRowBackground="{DynamicResource SurfaceAltBrush}"
+                  RowBackground="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource BorderBrush}"
                   BorderThickness="1"
                   Margin="0,8,0,0">
             <DataGrid.Columns>

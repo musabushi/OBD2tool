@@ -214,8 +214,8 @@ public sealed class SimulatedPassThru : IPassThruApi
     };
 
     private static byte[] SimulateUdsDtcByStatusMask(byte mask) =>
-        // 59 02 <statusAvailabilityMask> <DTC high> <DTC low> <status> — P0300 stored.
-        [0x59, 0x02, mask, 0x03, 0x00, 0x18];
+        // 59 02 <statusAvailabilityMask> <three DTC bytes> <status>.
+        [0x59, 0x02, mask, 0x03, 0x00, 0x00, 0x18];
 
     private static byte[] SimulateMode01Response(byte pid)
     {

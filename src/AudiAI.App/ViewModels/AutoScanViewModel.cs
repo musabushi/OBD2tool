@@ -12,20 +12,20 @@ namespace AudiAI.App.ViewModels;
 
 /// <summary>
 /// View model for the Auto-Scan page.
-/// Runs a full scan of all known ECUs via <see cref="IAutoScanService"/>
+/// Reads the documented route of one active session via <see cref="IAutoScanService"/>
 /// and displays per-ECU results in a table.
 /// </summary>
 public sealed partial class AutoScanViewModel : ObservableObject
 {
     private readonly IAutoScanService _scanService;
-    private readonly IDiagnosticSessionManager _sessionManager;
+    private UdsReadContext? _context;
 
     public AutoScanViewModel(
         IAutoScanService scanService,
         IDiagnosticSessionManager sessionManager)
     {
         _scanService = scanService ?? throw new ArgumentNullException(nameof(scanService));
-        _sessionManager = sessionManager ?? throw new ArgumentNullException(nameof(sessionManager));
+        ArgumentNullException.ThrowIfNull(sessionManager);
 
         Rows = new ObservableCollection<AutoScanRowViewModel>();
     }
@@ -40,50 +40,49 @@ public sealed partial class AutoScanViewModel : ObservableObject
     private double _progress;
 
     [ObservableProperty]
-    private string _statusText = "Redo för Auto-Scan";
+    private string _statusText = "Ingen öppen VAS-session";
 
     [ObservableProperty]
     private string? _reportPath;
 
-    /// <summary>True when a VAS 6154 session is open and ready to scan.</summary>
-    public bool CanScan => !IsScanning && _sessionManager is not null && HasOpenSession;
+    [ObservableProperty]
+    private AutoScanResult? _lastResult;
 
-    private bool HasOpenSession
-    {
-        get
-        {
-            // Check if there's a VAS 6154 session open
-            // This is a synchronous check; the real check is async in TryGetSessionIsOpen
-            // For the command CanExecute, we use a cached value updated by RefreshStateAsync
-            return _hasOpenSession;
-        }
-    }
-
-    private bool _hasOpenSession;
+    public bool CanScan => !IsScanning && _context is not null;
 
     /// <summary>Call when the page is shown to refresh the CanScan state.</summary>
     public async Task RefreshStateAsync()
     {
-        _hasOpenSession = false;
-        if (_sessionManager is not null)
+        if (IsScanning) return;
+        _context = null;
+        try
         {
-            try
+            _context = await _scanService.FindReadContextAsync();
+            if (LastResult?.Source?.SessionId != _context?.Source.SessionId || _context is null)
             {
-                _hasOpenSession = await _sessionManager.TryGetSessionIsOpen("vas6154", CancellationToken.None).ConfigureAwait(false);
+                LastResult = null;
+                Rows.Clear();
+                ReportPath = null;
             }
-            catch
-            {
-                _hasOpenSession = false;
-            }
+            StatusText = _context is null ? "Ingen tillgänglig UDS-rutt" :
+                $"{(_context.Source.Route.IsSimulated ? "Simulator" : "Diagnossession")} · 0x{_context.Source.Route.RequestCanId:X3}";
+        }
+        catch (Exception ex)
+        {
+            StatusText = ex.Message;
         }
         OnPropertyChanged(nameof(CanScan));
+        StartScanCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Starts the Auto-Scan. Runs all ECUs sequentially and updates the UI progressively.</summary>
     [RelayCommand(CanExecute = nameof(CanScan))]
     private async Task StartScanAsync()
     {
+        if (_context is not { } context || IsScanning) return;
+        LastResult = null;
         IsScanning = true;
+        OnPropertyChanged(nameof(CanScan));
+        StartScanCommand.NotifyCanExecuteChanged();
         Progress = 0;
         StatusText = "Startar Auto-Scan...";
         Rows.Clear();
@@ -91,7 +90,7 @@ public sealed partial class AutoScanViewModel : ObservableObject
 
         try
         {
-            var result = await _scanService.RunAsync().ConfigureAwait(false);
+            var result = await _scanService.RunAsync(context);
 
             // Update rows from result (RunAsync already updates via progress callback if we add one)
             foreach (var r in result.Results)
@@ -100,6 +99,7 @@ public sealed partial class AutoScanViewModel : ObservableObject
             }
 
             ReportPath = result.ReportPath;
+            LastResult = result;
             StatusText = $"Auto-Scan slutförd. Rapport: {result.ReportPath}";
         }
         catch (OperationCanceledException)
@@ -113,6 +113,8 @@ public sealed partial class AutoScanViewModel : ObservableObject
         finally
         {
             IsScanning = false;
+            OnPropertyChanged(nameof(CanScan));
+            StartScanCommand.NotifyCanExecuteChanged();
             Progress = 1;
         }
     }
@@ -127,12 +129,15 @@ public sealed partial class AutoScanRowViewModel : ObservableObject
         Name = result.Name;
         CanIdHex = $"0x{result.CanId:X3}";
         Vin = string.IsNullOrEmpty(result.Vin) ? "–" : result.Vin;
-        DtcCount = result.DtcCount;
+        DtcCount = result.VerifiedDtcCount;
         StatusText = result.Status switch
         {
             AutoScanEcuStatus.Ok => "OK",
             AutoScanEcuStatus.Fault => $"FEL ({result.DtcCount} DTC)",
-            AutoScanEcuStatus.NoResponse => "Ingen svar",
+            AutoScanEcuStatus.NoResponse => "Inget svar",
+            AutoScanEcuStatus.Responded => "Svar mottaget",
+            AutoScanEcuStatus.Unsupported => "Stöd saknas",
+            AutoScanEcuStatus.CommunicationError => "Kommunikationsfel",
             AutoScanEcuStatus.Skipped => "Skippad",
             _ => "OKÄND"
         };
@@ -155,7 +160,7 @@ public sealed partial class AutoScanRowViewModel : ObservableObject
     private string _vin;
 
     [ObservableProperty]
-    private int _dtcCount;
+    private int? _dtcCount;
 
     [ObservableProperty]
     private string _statusText;

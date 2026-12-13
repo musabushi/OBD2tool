@@ -42,7 +42,7 @@
                                         <TextBlock Grid.Column="0" Text="{Binding Timestamp, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}"
                                                    FontWeight="SemiBold" Margin="0,0,16,0" />
                                         <TextBlock Grid.Column="1" Text="{Binding VehicleInfo}"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                    VerticalAlignment="Center" />
                                         <Button Grid.Column="2" Content="Öppna"
                                                 Command="{Binding DataContext.OpenSessionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

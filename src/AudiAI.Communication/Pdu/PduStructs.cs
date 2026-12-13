@@ -85,6 +85,22 @@ internal static class PduStructs
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct UniqueResponseTable
+    {
+        public uint ItemType;
+        public uint NumEntries;
+        public IntPtr Entries;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct UniqueResponseEntry
+    {
+        public uint UniqueRespIdentifier;
+        public uint NumParamItems;
+        public IntPtr Parameters;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct EventItem
     {
         public uint ItemType;

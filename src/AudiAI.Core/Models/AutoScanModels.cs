@@ -5,17 +5,20 @@ namespace AudiAI.Core.Models;
 /// </summary>
 public enum AutoScanEcuStatus
 {
-    /// <summary>ECU responded, VIN read, zero DTCs.</summary>
+    /// <summary>A positive DTC response explicitly contained zero records.</summary>
     Ok = 0,
 
     /// <summary>ECU responded, one or more DTCs present.</summary>
     Fault = 1,
 
-    /// <summary>ECU did not respond (timeout, unsupported, disconnected).</summary>
+    /// <summary>The transport completed a receive attempt without a reply.</summary>
     NoResponse = 2,
 
     /// <summary>ECU was skipped (session closed, user cancelled).</summary>
     Skipped = 3,
+    Responded = 4,
+    Unsupported = 5,
+    CommunicationError = 6
 }
 
 /// <summary>
@@ -33,7 +36,13 @@ public readonly record struct AutoScanEcuResult(
     string Vin,
     int DtcCount,
     AutoScanEcuStatus Status,
-    string Note);
+    string Note)
+{
+    public bool DtcReadSucceeded { get; init; }
+    public int? VerifiedDtcCount => DtcReadSucceeded ? DtcCount : null;
+}
+
+public sealed record AutoScanSource(Guid SessionId, string InterfaceId, string Adapter, UdsReadRoute Route);
 
 /// <summary>
 /// Complete result of an Auto-Scan run.
@@ -46,4 +55,7 @@ public readonly record struct AutoScanResult(
     IReadOnlyList<AutoScanEcuResult> Results,
     string ReportPath,
     DateTimeOffset StartedAt,
-    DateTimeOffset CompletedAt);
+    DateTimeOffset CompletedAt)
+{
+    public AutoScanSource? Source { get; init; }
+}

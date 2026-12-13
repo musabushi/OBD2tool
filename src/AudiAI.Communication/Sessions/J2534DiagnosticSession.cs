@@ -21,6 +21,7 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
     private readonly BridgeClient _client;
     private int _deviceId = -1;
     private int _channelId = -1;
+    private PingResult? _bridgeInformation;
 
     // Legislated OBD-II on a 2007 Audi A3 8P runs ISO 15765-4 on 500 kbit/s CAN.
     private const string ObdProtocol = "ISO15765";
@@ -38,6 +39,11 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
 
     public bool IsOpen { get; private set; }
 
+    public UdsReadRoute? UdsReadRoute => IsOpen && !_client.HasExited
+        && _bridgeInformation is { Pong: true, CorrelatesPhysicalIso15765: true } bridge
+        ? new(J2534.IsoTpFraming.ObdRequestId, J2534.IsoTpFraming.FirstObdResponseId, "J2534 · ISO15765", bridge.IsSimulated)
+        : null;
+
     public async Task<OperationResult> OpenAsync(CancellationToken cancellationToken = default)
     {
         if (IsOpen)
@@ -54,6 +60,15 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             _channelId = -1;
         }
 
+        _bridgeInformation = null;
+        try
+        {
+            _bridgeInformation = await _client.PingAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (BridgeException)
+        {
+            // Legacy hosts can still provide their existing session features.
+        }
         _deviceId = await _client.OpenAsync(null, cancellationToken).ConfigureAwait(false);
 
         try
@@ -164,8 +179,8 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
     }
 
     /// <summary>
-    /// Read-only UDS request over the open J2534 channel. The bridge adds ISO-TP framing and
-    /// returns the bare ECU payload. Negative responses (7F) are returned with their bytes so
+    /// Read-only UDS request over the open J2534 channel. The driver handles ISO-TP framing and
+    /// the bridge returns the bare ECU payload. Negative responses (7F) are returned with their bytes so
     /// the caller can decode the NRC instead of treating them as a transport failure.
     /// </summary>
     public async Task<UdsResult> SendUdsRequestAsync(
@@ -201,7 +216,7 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
 
             if (data.Length == 0)
             {
-                return UdsResult.Failed("Ingen svar från ECU inom tidsgränsen.");
+                return UdsResult.NoResponse("Inget svar från ECU inom tidsgränsen.");
             }
 
             if (UdsProtocol.TryParseNegative(data, out var service, out var nrc))
@@ -215,7 +230,11 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
         }
         catch (BridgeException ex) when (ex.Code == BridgeErrorCodes.Timeout || ex.J2534Status == J2534Status.Timeout)
         {
-            return UdsResult.Failed("Ingen svar från ECU inom tidsgränsen.");
+            return UdsResult.Failed($"J2534-bryggan nådde tidsgränsen: {ex.Message}");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

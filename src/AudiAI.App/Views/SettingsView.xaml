@@ -68,7 +68,7 @@
                 <StackPanel>
                     <TextBlock Text="RAPPORTER" Style="{StaticResource CardTitle}" />
                     <TextBlock Text="{Binding ReportText}" Margin="0,10,0,0"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
             </Border>
 
@@ -76,7 +76,7 @@
                 <StackPanel>
                     <TextBlock Text="SÄKERHET" Style="{StaticResource CardTitle}" />
                     <TextBlock Text="{Binding SafetyText}" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
             </Border>
 

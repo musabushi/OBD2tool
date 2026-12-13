@@ -1,98 +1,112 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using AudiAI.App.Converters;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using AudiAI.App;
+using AudiAI.App.Services;
+using AudiAI.App.ViewModels;
 using AudiAI.App.Views;
 using Xunit;
 
 namespace AudiAI.Tests;
 
-/// <summary>
-/// Laddar varje vy på en STA-tråd med appens temaresurser. Ett fel i XAML (till exempel ett
-/// ogiltigt attributvärde) syns inte vid bygget utan kraschar först när vyn visas, så den här
-/// kontrollen fångar den sortens fel i testkörningen i stället.
-/// </summary>
+/// <summary>Exercises the actual application resources and navigation on a WPF STA thread.</summary>
 public sealed class ViewXamlTests
 {
     [Fact]
-    public void AllaVyer_LaddasUtanXamlFel()
+    public void Arbetsytan_LaddarKoppladeVyerTemanOchLayout()
     {
         Exception? failure = null;
-
         var thread = new Thread(() =>
         {
             try
             {
-                var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                
-                // Load new theme system
-                application.Resources.MergedDictionaries.Add(new ResourceDictionary
+                var application = new AudiAI.App.App();
+                application.InitializeComponent();
+                application.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                var main = ViewModelTests.CreateMain();
+                var window = new MainWindow
                 {
-                    Source = new Uri(
-                        "pack://application:,,,/AudiAI.App;component/Themes/Colors.xaml",
-                        UriKind.Absolute)
-                });
-                application.Resources.MergedDictionaries.Add(new ResourceDictionary
-                {
-                    Source = new Uri(
-                        "pack://application:,,,/AudiAI.App;component/Themes/Typography.xaml",
-                        UriKind.Absolute)
-                });
-                application.Resources.MergedDictionaries.Add(new ResourceDictionary
-                {
-                    Source = new Uri(
-                        "pack://application:,,,/AudiAI.App;component/Themes/Spacing.xaml",
-                        UriKind.Absolute)
-                });
-                application.Resources.MergedDictionaries.Add(new ResourceDictionary
-                {
-                    Source = new Uri(
-                        "pack://application:,,,/AudiAI.App;component/Themes/Buttons.xaml",
-                        UriKind.Absolute)
-                });
-                application.Resources.MergedDictionaries.Add(new ResourceDictionary
-                {
-                    Source = new Uri(
-                        "pack://application:,,,/AudiAI.App;component/Themes/Cards.xaml",
-                        UriKind.Absolute)
-                });
-                application.Resources.MergedDictionaries.Add(new ResourceDictionary
-                {
-                    Source = new Uri(
-                        "pack://application:,,,/AudiAI.App;component/Themes/Controls.xaml",
-                        UriKind.Absolute)
-                });
-                
-                application.Resources["AvailabilityBrush"] = new AvailabilityToBrushConverter();
-                application.Resources["BatteryStateBrush"] = new BatteryStateToBrushConverter();
-                application.Resources["BatteryVoltageStatusBrush"] = new BatteryVoltageStatusToBrushConverter();
-                application.Resources["ReadingStatusBrush"] = new ReadingStatusToBrushConverter();
-                application.Resources["AnalyzeButtonTextConverter"] = new AnalyzeButtonTextConverter();
-                application.Resources["CountToVisibilityConverter"] = new CountToVisibilityConverter();
-                application.Resources["BoolToVisibility"] = new BooleanToVisibilityConverter();
+                    DataContext = main,
+                    Opacity = 0,
+                    ShowActivated = false,
+                    ShowInTaskbar = false,
+                    WindowStyle = WindowStyle.None,
+                    ResizeMode = ResizeMode.NoResize
+                };
+                window.Show();
+                var pageContent = (ContentControl)window.FindName("PageContent");
+                var menu = (ListBox)window.FindName("NavigationListBox");
+                Layout(window, 1280, 800, 1);
+                Assert.Equal(main.Pages.Count, menu.Items.Count);
+                Assert.Equal(5, ((System.Windows.Data.CollectionView)menu.Items).Groups?.Count);
 
-                foreach (var viewType in new[]
+                var restoredViews = new Dictionary<string, Type>
                 {
-                    typeof(AudiAI.App.MainWindow),
-                    typeof(DashboardView),
-                    typeof(HardwareView),
-                    // typeof(AutoScanView) - excluded: requires many theme resources not loaded in test
-                    typeof(LiveDataView),
-                    typeof(VehicleView),
-                    typeof(SettingsView),
-                    typeof(ControlUnitsView),
-                    typeof(FaultCodesView),
-                    typeof(PlaceholderView),
-                    typeof(AiMechanicView),
-                    typeof(ReportsView),
-                    typeof(ECUCodingView),
-                    typeof(AdaptationsView)
-                })
+                    ["autoscan"] = typeof(AutoScanView),
+                    ["readiness"] = typeof(ReadinessView),
+                    ["freezeframe"] = typeof(FreezeFrameView),
+                    ["ecuid"] = typeof(EcuIdentificationView),
+                    ["obdii"] = typeof(ObdIIView)
+                };
+                foreach (var page in main.Pages.Where(page => page.IsAvailable))
                 {
-                    var view = (FrameworkElement)Activator.CreateInstance(viewType)!;
-                    view.Measure(new Size(1280, 900));
-                    view.Arrange(new Rect(0, 0, 1280, 900));
-                    view.UpdateLayout();
+                    main.NavigateToCommand.Execute(page.Key);
+                    Layout(window, 1280, 800, 1);
+                    Assert.Same(page, main.SelectedPage);
+                    Assert.Same(page.ViewModel, pageContent.Content);
+                    var renderedView = FindVisual<UserControl>(pageContent);
+                    Assert.NotNull(renderedView);
+                    if (restoredViews.TryGetValue(page.Key, out var expected))
+                    {
+                        Assert.IsType(expected, renderedView);
+                    }
                 }
+
+                var dialog = new UiErrorDialog(main.Text, "Log");
+                Layout(dialog, 425, 250, 1);
+
+                main.NavigateToCommand.Execute("dashboard");
+                foreach (var (pixelsWide, pixelsHigh) in new[] { (1280, 800), (1920, 1080), (2560, 1440) })
+                {
+                    foreach (var scale in new[] { 1.0, 1.5, 2.0 })
+                    {
+                        Layout(window, pixelsWide, pixelsHigh, scale);
+                        var compact = pixelsWide / scale < 980;
+                        Assert.Equal(compact, window.IsNarrow);
+                        Assert.InRange(menu.ActualWidth, compact ? 38 : 185, compact ? 60 : 220);
+                        Assert.True(pageContent.ActualWidth > 500);
+                        Assert.True(pageContent.ActualHeight > 90);
+                    }
+                }
+
+                Layout(window, 1280, 800, 1);
+                main.ToggleSidebarCommand.Execute(null);
+                Layout(window, 1280, 800, 1);
+                Assert.InRange(menu.ActualWidth, 38, 60);
+                main.ToggleSidebarCommand.Execute(null);
+                Layout(window, 1280, 800, 1);
+                Assert.Equal(Color.FromRgb(11, 15, 25), Assert.IsType<SolidColorBrush>(window.Background).Color);
+                CaptureIfRequested(window, "diagcore-ui1-dark.png");
+
+                main.ToggleThemeCommand.Execute(null);
+                Layout(window, 1280, 800, 1);
+                Assert.Equal(Color.FromRgb(242, 245, 251), Assert.IsType<SolidColorBrush>(window.Background).Color);
+                CaptureIfRequested(window, "diagcore-ui1-light.png");
+                foreach (var (key, expected) in restoredViews)
+                {
+                    main.NavigateToCommand.Execute(key);
+                    Layout(window, 1280, 800, 1);
+                    Assert.IsType(expected, FindVisual<UserControl>(pageContent));
+                }
+
+                main.NavigateToCommand.Execute("dashboard");
+                main.ToggleThemeCommand.Execute(null);
+                Layout(window, 1280, 800, 1);
+                Assert.Equal(Color.FromRgb(11, 15, 25), Assert.IsType<SolidColorBrush>(window.Background).Color);
+                window.Close();
             }
             catch (Exception ex)
             {
@@ -102,24 +116,67 @@ public sealed class ViewXamlTests
 
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "XAML-kontrollen tog för lång tid");
+        Assert.True(thread.Join(TimeSpan.FromSeconds(45)), "XAML-kontrollen tog för lång tid");
         Assert.Null(failure);
     }
 
     [Fact]
     public void HardwareTabellen_HarIngenFastRadhojd()
     {
-        // DataGrid.RowHeight är en double, så "Auto" kastar XamlParseException vid visning.
-        // Radhöjden ska lämnas orörd (NaN = Anpassa) och bara MinRowHeight sättas.
+        // DataGrid.RowHeight is a double. WPF throws at runtime if its value is "Auto".
         var xaml = File.ReadAllText(Path.Combine(
-            RepositoryRoot(),
-            "src",
-            "AudiAI.App",
-            "Views",
-            "HardwareView.xaml"));
+            RepositoryRoot(), "src", "AudiAI.App", "Views", "HardwareView.xaml"));
 
         Assert.DoesNotContain("RowHeight=\"Auto\"", xaml, StringComparison.Ordinal);
         Assert.Contains("MinRowHeight=", xaml, StringComparison.Ordinal);
+    }
+
+    private static void Layout(Window window, int width, int height, double scale)
+    {
+        var size = new Size(width / scale, height / scale);
+        window.Width = size.Width;
+        window.Height = size.Height;
+        window.InvalidateMeasure();
+        window.Measure(size);
+        window.Arrange(new Rect(size));
+        window.Dispatcher.Invoke(static () => { }, DispatcherPriority.Background);
+        window.UpdateLayout();
+    }
+
+    private static T? FindVisual<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match)
+            {
+                return match;
+            }
+
+            if (FindVisual<T>(child) is { } descendant)
+            {
+                return descendant;
+            }
+        }
+
+        return null;
+    }
+
+    private static void CaptureIfRequested(Window window, string name)
+    {
+        var directory = Environment.GetEnvironmentVariable("DIAGCORE_UI1_CAPTURE_DIR");
+        if (string.IsNullOrEmpty(directory))
+        {
+            return;
+        }
+
+        var root = (FrameworkElement)window.Content;
+        var bitmap = new RenderTargetBitmap(1280, 800, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        var encoding = new PngBitmapEncoder();
+        encoding.Frames.Add(BitmapFrame.Create(bitmap));
+        using var output = File.Create(Path.Combine(directory, name));
+        encoding.Save(output);
     }
 
     private static string RepositoryRoot()
@@ -131,6 +188,6 @@ public sealed class ViewXamlTests
         }
 
         Assert.NotNull(directory);
-        return directory!.FullName;
+        return directory.FullName;
     }
 }

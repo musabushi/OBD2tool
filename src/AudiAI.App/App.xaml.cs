@@ -30,6 +30,7 @@ namespace AudiAI.App;
 public partial class App : Application
 {
     private ServiceProvider? _services;
+    private bool _showingError;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -48,12 +49,8 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             Log.Fatal(args.Exception, "Ohanterat undantag");
-            MessageBox.Show(
-                "Ett oväntat fel inträffade. Detaljer finns i loggen:\n" + AppPaths.LogDirectory,
-                "AUDI AI DIAGNOSTIC",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
             args.Handled = true;
+            ShowUnexpectedError();
         };
 
         try
@@ -75,10 +72,44 @@ public partial class App : Application
             Log.Fatal(ex, "Programmet kunde inte starta");
             MessageBox.Show(
                 "Programmet kunde inte starta:\n" + ex.Message,
-                "AUDI AI DIAGNOSTIC",
+                "DiagCore AI",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(1);
+        }
+    }
+
+    private void ShowUnexpectedError()
+    {
+        if (_showingError)
+        {
+            return;
+        }
+
+        _showingError = true;
+        try
+        {
+            if (MainWindow is { IsVisible: true } owner
+                && owner.DataContext is MainViewModel viewModel)
+            {
+                try
+                {
+                    var dialog = new UiErrorDialog(viewModel.Text, AppPaths.LogDirectory) { Owner = owner };
+                    dialog.ShowDialog();
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Kunde inte visa appens felruta");
+                }
+            }
+
+            MessageBox.Show("Ett oväntat fel inträffade. Logg finns i " + AppPaths.LogDirectory,
+                "DiagCore AI", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _showingError = false;
         }
     }
 
@@ -262,7 +293,9 @@ public partial class App : Application
             sp.GetRequiredService<ReadinessViewModel>(),
             sp.GetRequiredService<FreezeFrameViewModel>(),
             sp.GetRequiredService<EcuIdentificationViewModel>(),
-            sp.GetRequiredService<IDiagnosticSessionManager>()));
+            sp.GetRequiredService<IDiagnosticSessionManager>(),
+            sp.GetRequiredService<AppSettingsService>(),
+            sp.GetRequiredService<LocalizationService>()));
 
         services.AddSingleton<MainWindow>();
         services.AddSingleton<FreezeFrameView>();

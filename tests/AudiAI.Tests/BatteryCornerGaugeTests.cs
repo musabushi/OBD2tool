@@ -41,7 +41,7 @@ public sealed class BatteryCornerGaugeTests
         var registry = VehicleProfileRegistry.CreateDefault();
         var fakeUds = new UdsService(sessions);
         var autoScan = new AutoScanViewModel(
-            new AutoScanService(new UdsService(sessions), sessions, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
+            new AutoScanService(fakeUds, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
             sessions);
         var fakeClient = new StubObdIIClient();
         var readiness = new ReadinessViewModel(

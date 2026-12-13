@@ -20,29 +20,37 @@ namespace AudiAI.Communication.Sessions;
 /// </summary>
 internal sealed class Vas6154PduSession : IDiagnosticSession
 {
-    private const int ResponseCanIdOffset = 8;
+    // Application-assigned tag for the only entry on this physical link.
+    private const uint ResponseIdentifier = 1;
+    private const string NoEcuReply = "Inget svar från ECU (kommunikationen avslutades).";
 
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(5);
 
     private readonly IPduApi _api;
     private readonly Action<string>? _trace;
+    private readonly (uint Request, uint Response) _address;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private uint _hMod;
     private uint _hCll;
-    private uint _requestComParamId;
-    private uint _responseComParamId;
     private bool _constructed;
     private bool _moduleConnected;
     private bool _cllCreated;
     private bool _connected;
     private bool _disposed;
 
-    internal Vas6154PduSession(IPduApi api, Action<string>? trace = null)
+    internal Vas6154PduSession(IPduApi api, Action<string>? trace = null,
+        (uint Request, uint Response)? physicalAddress = null)
     {
         _api = api ?? throw new ArgumentNullException(nameof(api));
         _trace = trace;
+        _address = physicalAddress ?? (PduConstants.ObdRequestCanId, PduConstants.ObdResponseCanId);
+        if (_address.Request is 0 or > 0x7FF or 0x7DF || _address.Response is 0 or > 0x7FF ||
+            _address.Request == _address.Response)
+        {
+            throw new ArgumentOutOfRangeException(nameof(physicalAddress), "An explicit 11-bit physical CAN pair is required.");
+        }
     }
 
     public Guid Id { get; } = Guid.NewGuid();
@@ -50,6 +58,12 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
     public string InterfaceName => "VAS 6154";
 
     public bool IsOpen => !_disposed && _connected;
+
+    public UdsReadRoute? UdsReadRoute => IsOpen
+        ? new((int)_address.Request, (int)_address.Response, "D-PDU · ISO-TP")
+        : null;
+
+    internal bool HasVerifiedEcuResponse { get; private set; }
 
     /// <summary>
     /// True once <c>PDUModuleConnect</c> has succeeded. The session manager uses this to avoid
@@ -72,16 +86,22 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
                 return OperationResult.Failed("Sessionen är avslutad.");
             }
 
-            // A previous failed attempt may have left native state behind; release it first.
-            Cleanup();
-
-            var result = OpenCore();
+            var result = OpenCore(cancellationToken);
             if (!result.Success)
             {
-                Cleanup();
+                return OperationResult.Failed(WithCleanupError(result.Message, Cleanup()));
             }
 
             return result;
+        }
+        catch (OperationCanceledException)
+        {
+            Cleanup();
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return OperationResult.Failed(WithCleanupError($"D-PDU API-fel: {ex.Message}", Cleanup()));
         }
         finally
         {
@@ -89,12 +109,13 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         }
     }
 
-    private OperationResult OpenCore()
+    private OperationResult OpenCore(CancellationToken cancellationToken)
     {
         // Tracks whether this attempt reached PDUModuleConnect; the manager uses it after a
         // failure to decide whether a different transport could possibly help.
         ModuleConnected = false;
 
+        cancellationToken.ThrowIfCancellationRequested();
         var result = _api.Construct();
         Trace("PDUConstruct", result);
         if (result != PduConstants.StatusNoError)
@@ -104,6 +125,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
 
         _constructed = true;
 
+        cancellationToken.ThrowIfCancellationRequested();
         var modules = _api.GetModules();
         if (!modules.Success)
         {
@@ -122,7 +144,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         }
 
         _trace?.Invoke(
-            $"VAS-modul: '{module.Value.Name}' hMod=0x{module.Value.HMod:X8} " +
+            $"VAS-modul: typ=0x{module.Value.ModuleTypeId:X} hMod=0x{module.Value.HMod:X8} " +
             $"status=0x{module.Value.Status:X8}");
 
         if (module.Value.Status != PduConstants.ModuleStatusAvailable)
@@ -133,6 +155,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
 
         _hMod = module.Value.HMod;
 
+        cancellationToken.ThrowIfCancellationRequested();
         result = _api.ModuleConnect(_hMod);
         Trace("PDUModuleConnect", result);
         if (result != PduConstants.StatusNoError)
@@ -169,8 +192,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
                 $"(status 0x{moduleState:X8}, extra 0x{statusExtraInfo:X8}).");
         }
 
-        _moduleConnected = true;
-
+        cancellationToken.ThrowIfCancellationRequested();
         if (!TryGetObjectId(PduConstants.ObjectTypeBusType, PduConstants.BusTypeCan, out var busTypeId, out var error)
             || !TryGetObjectId(PduConstants.ObjectTypeProtocol, PduConstants.ProtocolIsoTp, out var protocolId, out error)
             || !TryGetObjectId(PduConstants.ObjectTypePinType, PduConstants.PinTypeHigh, out var pinHighId, out error)
@@ -187,6 +209,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
             new(14, pinLowId),
         };
 
+        cancellationToken.ThrowIfCancellationRequested();
         result = _api.CreateComLogicalLink(
             _hMod,
             busTypeId,
@@ -202,17 +225,15 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         }
 
         _cllCreated = true;
-        _requestComParamId = requestId;
-        _responseComParamId = responseId;
 
-        // Sane defaults for the powertrain bus; per-request ids are applied as temporary params.
-        result = SetCanIds((int)PduConstants.ObdRequestCanId);
-        if (result != PduConstants.StatusNoError)
+        cancellationToken.ThrowIfCancellationRequested();
+        var addressResult = ConfigurePhysicalAddress(requestId, responseId, cancellationToken);
+        if (!addressResult.Success)
         {
-            return OperationResult.Failed(
-                $"PDUSetComParam (CAN-id) misslyckades (0x{result:X8}). {DescribeLastError()}");
+            return addressResult;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         result = _api.Connect(_hMod, _hCll);
         Trace("PDUConnect", result);
         if (result != PduConstants.StatusNoError)
@@ -222,7 +243,8 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         }
 
         _connected = true;
-        return OperationResult.Ok();
+        cancellationToken.ThrowIfCancellationRequested();
+        return OperationResult.Ok("D-PDU-länken är öppen. ECU-svar är ännu ej verifierat.");
     }
 
     private static PduModuleInfo? ChooseVasModule(IReadOnlyList<PduModuleInfo> modules)
@@ -263,37 +285,31 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         return false;
     }
 
-    private uint SetCanIds(int canId)
+    private OperationResult ConfigurePhysicalAddress(uint requestId, uint responseId, CancellationToken cancellationToken)
     {
-        var result = _api.SetComParam(
-            _hMod,
-            _hCll,
-            _requestComParamId,
-            PduConstants.ComParamTypeUnum32,
-            PduConstants.ComParamClassUniqueId,
-            (uint)canId);
-        _trace?.Invoke(
-            $"PDUSetComParam(CP_CanPhysReqId)=0x{result:X8} value=0x{canId:X3}");
-        if (result != PduConstants.StatusNoError && result != PduConstants.ErrComParamNotSupported)
+        var template = _api.GetUniqueResponseTemplate(_hMod, _hCll);
+        if (!template.Success)
         {
-            return result;
+            return OperationResult.Failed($"{template.Message} {DescribeLastError()}");
+        }
+        Trace("PDUGetUniqueRespIdTable", PduConstants.StatusNoError);
+
+        var parameters = new List<PduUniqueParameter>(template.Value!);
+        var requestIndex = parameters.FindIndex(parameter => parameter.Id == requestId);
+        var responseIndex = parameters.FindIndex(parameter => parameter.Id == responseId);
+        if (requestIndex < 0 || responseIndex < 0 || requestIndex == responseIndex)
+        {
+            return OperationResult.Failed("URID-mallen saknar de fysiska CAN-adressparametrarna.");
         }
 
-        result = _api.SetComParam(
-            _hMod,
-            _hCll,
-            _responseComParamId,
-            PduConstants.ComParamTypeUnum32,
-            PduConstants.ComParamClassUniqueId,
-            (uint)(canId + ResponseCanIdOffset));
-        _trace?.Invoke(
-            $"PDUSetComParam(CP_CanRespUSDTId)=0x{result:X8} " +
-            $"value=0x{canId + ResponseCanIdOffset:X3}");
-        if (result == PduConstants.ErrComParamNotSupported)
-        {
-            return PduConstants.StatusNoError;
-        }
-        return result;
+        parameters[requestIndex] = new(requestId, _address.Request);
+        parameters[responseIndex] = new(responseId, _address.Response);
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = _api.SetUniqueResponse(_hMod, _hCll, ResponseIdentifier, parameters);
+        _trace?.Invoke($"PDUSetUniqueRespIdTable=0x{result:X8} CAN=0x{_address.Request:X3}/0x{_address.Response:X3} URID={ResponseIdentifier}");
+        return result == PduConstants.StatusNoError
+            ? OperationResult.Ok()
+            : OperationResult.Failed($"PDUSetUniqueRespIdTable misslyckades (0x{result:X8}). {DescribeLastError()}");
     }
 
     private void Trace(string step, uint result) =>
@@ -303,7 +319,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
     {
         var result = _api.GetLastError(
             _hMod,
-            PduConstants.HandleUndefined,
+            _cllCreated ? _hCll : PduConstants.HandleUndefined,
             out var errorCode,
             out var extraErrorInfo);
         _trace?.Invoke(
@@ -318,8 +334,8 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            Cleanup();
-            return OperationResult.Ok();
+            var error = Cleanup();
+            return error is null ? OperationResult.Ok() : OperationResult.Failed(error);
         }
         finally
         {
@@ -369,24 +385,21 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
     {
         ArgumentNullException.ThrowIfNull(payload);
 
-        if (!UdsProtocol.IsReadOnlyRequest(payload))
+        var request = (byte[])payload.Clone();
+        if (!UdsProtocol.IsReadOnlyRequest(request))
         {
             return UdsResult.Failed(
                 "Endast läsning stöds: 0x22 (ReadDataByIdentifier) och 0x19 0x02 " +
                 "(ReadDtcByStatusMask). Förfrågan avvisades lokalt och skickades inte.");
         }
 
-        if (canId <= 0 || canId + ResponseCanIdOffset > 0x7FF)
-        {
-            return UdsResult.Failed(
-                $"Stöds ej: CAN-id 0x{canId:X3} ligger utanför 11-bitarsområdet.");
-        }
-
-        var message = await SendAndReceiveAsync(canId, payload, timeout, cancellationToken)
+        var message = await SendAndReceiveAsync(canId, request, timeout, cancellationToken)
             .ConfigureAwait(false);
         if (!message.Success)
         {
-            return UdsResult.Failed(message.Message);
+            return message.Message == NoEcuReply
+                ? UdsResult.NoResponse(message.Message)
+                : UdsResult.Failed(message.Message);
         }
 
         var data = message.Value!;
@@ -413,37 +426,52 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         TimeSpan? timeout,
         CancellationToken cancellationToken)
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var budget = timeout ?? DefaultTimeout;
+        if (budget <= TimeSpan.Zero || budget.TotalMilliseconds > int.MaxValue)
+        {
+            return OperationResult<byte[]>.Failed("Ogiltig tidsgräns för D-PDU-förfrågan.");
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        var acquired = false;
         try
         {
+            acquired = await _gate.WaitAsync(budget, cancellationToken).ConfigureAwait(false);
+            if (!acquired || stopwatch.Elapsed >= budget)
+            {
+                return OperationResult<byte[]>.Failed("Tidsgräns överskriden före sändning.");
+            }
+
             if (!IsOpen)
             {
                 return OperationResult<byte[]>.Failed("Ingen öppen session.");
             }
 
-            // The default powertrain ids are already active (set before PDUConnect). Only a
-            // different ECU needs temporary ComParams, which the API scopes to this one
-            // ComPrimitive and restores to the active buffer when it returns.
-            var useWorkingBuffer = canId != (int)PduConstants.ObdRequestCanId;
-            if (useWorkingBuffer)
+            if (canId != _address.Request)
             {
-                var setIdResult = SetCanIds(canId);
-                if (setIdResult != PduConstants.StatusNoError)
-                {
-                    return OperationResult<byte[]>.Failed(
-                        $"Kunde inte ställa in CAN-id 0x{canId:X3} (0x{setIdResult:X8}).");
-                }
+                return OperationResult<byte[]>.Failed(
+                    $"CAN-id 0x{canId:X3} saknar bekräftad adressering på den öppna D-PDU-länken.");
             }
 
-            var startResult = _api.StartSendReceive(_hMod, _hCll, payload, useWorkingBuffer, out var hCop);
+            cancellationToken.ThrowIfCancellationRequested();
+            var startResult = _api.StartSendReceive(_hMod, _hCll, payload, ResponseIdentifier, out var hCop);
+            Trace("PDUStartComPrimitive", startResult);
             if (startResult != PduConstants.StatusNoError)
             {
                 return OperationResult<byte[]>.Failed(
-                    $"Kunde inte skicka förfrågan via D-PDU API (0x{startResult:X8}).");
+                    $"PDUStartComPrimitive misslyckades (0x{startResult:X8}). {DescribeLastError()}");
             }
 
-            return await WaitForResponseAsync(hCop, timeout ?? DefaultTimeout, cancellationToken)
+            var response = await WaitForResponseAsync(hCop, payload, stopwatch, budget, cancellationToken)
                 .ConfigureAwait(false);
+            if (!response.Success)
+            {
+                return OperationResult<byte[]>.Failed(response.Message);
+            }
+
+            HasVerifiedEcuResponse = true;
+            _trace?.Invoke($"ECU-svar verifierat för CAN=0x{_address.Response:X3} URID={response.Value.UniqueResponseIdentifier} SID=0x{payload[0]:X2}");
+            return OperationResult<byte[]>.Ok(response.Value.Data);
         }
         catch (OperationCanceledException)
         {
@@ -455,28 +483,47 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         }
         finally
         {
-            _gate.Release();
+            if (acquired)
+            {
+                _gate.Release();
+            }
         }
     }
 
-    private async Task<OperationResult<byte[]>> WaitForResponseAsync(
-        uint hCop,
-        TimeSpan timeout,
-        CancellationToken cancellationToken)
+    private async Task<OperationResult<PduEvent>> WaitForResponseAsync(
+        uint hCop, byte[] request, Stopwatch stopwatch, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var finished = false;
+        PduEvent? response = null;
+        string? rejected = null;
         try
         {
-            var stopwatch = Stopwatch.StartNew();
             while (stopwatch.Elapsed < timeout)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var result = _api.GetEventItem(_hMod, _hCll, out var item);
+                if (result == PduConstants.ErrEventQueueEmpty)
+                {
+                    var remaining = timeout - stopwatch.Elapsed;
+                    if (remaining > TimeSpan.Zero)
+                    {
+                        await Task.Delay(remaining < PollInterval ? remaining : PollInterval, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    continue;
+                }
+
                 if (result != PduConstants.StatusNoError)
                 {
-                    await Task.Delay(PollInterval, cancellationToken).ConfigureAwait(false);
-                    continue;
+                    Trace("PDUGetEventItem", result);
+                    return OperationResult<PduEvent>.Failed(
+                        $"PDUGetEventItem misslyckades (0x{result:X8}). {DescribeLastError()}");
+                }
+
+                if (item.HCop == PduConstants.HandleUndefined && item.ItemType == PduConstants.ItemTypeError)
+                {
+                    return OperationResult<PduEvent>.Failed(DescribeError(item));
                 }
 
                 if (item.HCop != hCop)
@@ -484,91 +531,164 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
                     continue;
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
+                if (stopwatch.Elapsed >= timeout)
+                {
+                    break;
+                }
+
                 switch (item.ItemType)
                 {
                     case PduConstants.ItemTypeResult:
-                        finished = true;
-                        return item.Data.Length == 0
-                            ? OperationResult<byte[]>.Failed("ECU svarade utan data.")
-                            : OperationResult<byte[]>.Ok(item.Data);
+                        if (item.UniqueResponseIdentifier != ResponseIdentifier)
+                        {
+                            rejected = $"Svar från obekräftad ECU (URID {item.UniqueResponseIdentifier?.ToString("X8") ?? "saknas"}).";
+                        }
+                        else if (!MatchesRequest(request, item.Data))
+                        {
+                            rejected = "ECU-svaret matchar inte begärd diagnostiktjänst eller identifierare.";
+                        }
+                        else if (item.Data[0] == 0x7F && item.Data[2] == 0x78)
+                        {
+                            rejected = "ECU rapporterade väntande svar (NRC 0x78) utan slutligt svar.";
+                        }
+                        else
+                        {
+                            response = item;
+                        }
+                        break;
 
                     case PduConstants.ItemTypeError:
-                        finished = true;
-                        return OperationResult<byte[]>.Failed(DescribeError(item));
+                        return OperationResult<PduEvent>.Failed(DescribeError(item));
 
-                    case PduConstants.ItemTypeStatus when item.Status is
-                        PduConstants.CoPStatusFinished or PduConstants.CoPStatusCancelled:
+                    case PduConstants.ItemTypeStatus when item.Status == PduConstants.CoPStatusFinished:
                         finished = true;
-                        return OperationResult<byte[]>.Failed(
-                            item.Status == PduConstants.CoPStatusCancelled
-                                ? "Förfrågan avbröts."
-                                : "Inget svar från ECU (kommunikationen avslutades).");
+                        return response is { } verified
+                            ? OperationResult<PduEvent>.Ok(verified)
+                            : OperationResult<PduEvent>.Failed(rejected ?? NoEcuReply);
+
+                    case PduConstants.ItemTypeStatus when item.Status == PduConstants.CoPStatusCancelled:
+                        finished = true;
+                        return OperationResult<PduEvent>.Failed("Förfrågan avbröts av D-PDU API.");
                 }
             }
 
-            return OperationResult<byte[]>.Failed("Tidsgräns överskriden: inget svar från ECU.");
+            return OperationResult<PduEvent>.Failed(
+                $"Tidsgräns överskriden före avslutad kommunikation. {rejected}".TrimEnd());
         }
         finally
         {
             if (!finished)
             {
-                _api.CancelComPrimitive(_hMod, _hCll, hCop);
+                var cancelError = RunCleanupStep(
+                    "PDUCancelComPrimitive", () => _api.CancelComPrimitive(_hMod, _hCll, hCop));
+                if (cancelError is not null)
+                {
+                    // The primitive could still be active. A fresh link is required before reuse.
+                    Cleanup();
+                }
             }
         }
+    }
+
+    private static bool MatchesRequest(byte[] request, byte[] response)
+    {
+        if (response.Length < 3)
+        {
+            return false;
+        }
+
+        if (response[0] == 0x7F)
+        {
+            return response[1] == request[0];
+        }
+
+        return response[0] == (request[0] + 0x40) && response[1] == request[1] &&
+            (request[0] != 0x22 || (response.Length >= 4 && response[2] == request[2])) &&
+            (request[0] != 0x02 || request.Length < 3 || (response.Length >= 4 && response[2] == request[2]));
     }
 
     private static string DescribeError(PduEvent item) =>
         $"ECU/gränssnitt rapporterade ett fel (0x{item.ErrorCode:X8}, extra 0x{item.ExtraErrorInfo:X8}).";
 
     /// <summary>Releases native resources in the reverse order of acquisition.</summary>
-    private void Cleanup()
+    private string? Cleanup()
     {
+        var errors = new List<string>();
+        void Release(string step, Func<uint> action)
+        {
+            if (RunCleanupStep(step, action) is { } error)
+            {
+                errors.Add(error);
+            }
+        }
+
+        HasVerifiedEcuResponse = false;
         if (_connected)
         {
-            _api.Disconnect(_hMod, _hCll);
             _connected = false;
+            Release("PDUDisconnect", () => _api.Disconnect(_hMod, _hCll));
         }
 
         if (_cllCreated)
         {
-            _api.DestroyComLogicalLink(_hMod, _hCll);
             _cllCreated = false;
+            Release("PDUDestroyComLogicalLink", () => _api.DestroyComLogicalLink(_hMod, _hCll));
         }
 
         if (_moduleConnected)
         {
-            _api.ModuleDisconnect(_hMod);
             _moduleConnected = false;
+            Release("PDUModuleDisconnect", () => _api.ModuleDisconnect(_hMod));
         }
 
         if (_constructed)
         {
-            _api.Destruct();
             _constructed = false;
+            Release("PDUDestruct", _api.Destruct);
         }
 
         _hMod = 0;
         _hCll = 0;
+        return errors.Count == 0 ? null : string.Join(" ", errors);
     }
+
+    private string? RunCleanupStep(string step, Func<uint> action)
+    {
+        try
+        {
+            var result = action();
+            Trace(step, result);
+            return result == PduConstants.StatusNoError ? null : $"{step} misslyckades (0x{result:X8}).";
+        }
+        catch (Exception ex)
+        {
+            var error = $"{step} misslyckades: {ex.Message}";
+            _trace?.Invoke(error);
+            return error;
+        }
+    }
+
+    private static string WithCleanupError(string message, string? cleanupError) =>
+        cleanupError is null ? message : $"{message} {cleanupError}";
 
     public async ValueTask DisposeAsync()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
             Cleanup();
+            _api.Dispose();
         }
         finally
         {
             _gate.Release();
-            _gate.Dispose();
-            _api.Dispose();
         }
     }
 }

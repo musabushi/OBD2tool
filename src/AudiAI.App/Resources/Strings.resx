@@ -15,48 +15,48 @@
 
   <!-- Application -->
   <data name="App_Title" xml:space="preserve">
-    <value>OBD2tool Professional</value>
+    <value>DiagCore AI</value>
   </data>
   <data name="App_Subtitle" xml:space="preserve">
-    <value>Professional Diagnostics</value>
+    <value>Fordonsdiagnostik</value>
   </data>
 
   <!-- Navigation -->
   <data name="Nav_Dashboard" xml:space="preserve">
-    <value>Dashboard</value>
+    <value>Översikt</value>
   </data>
   <data name="Nav_Vehicle" xml:space="preserve">
-    <value>Vehicle Overview</value>
+    <value>Fordonsinformation</value>
   </data>
   <data name="Nav_Hardware" xml:space="preserve">
-    <value>Hardware Manager</value>
+    <value>Gränssnitt</value>
   </data>
   <data name="Nav_FaultCodes" xml:space="preserve">
-    <value>Fault Codes</value>
+    <value>Felkoder</value>
   </data>
   <data name="Nav_AIMechanic" xml:space="preserve">
-    <value>AI Mechanic</value>
+    <value>AI-assistent</value>
   </data>
   <data name="Nav_Reports" xml:space="preserve">
-    <value>Reports</value>
+    <value>Diagnosrapporter</value>
   </data>
   <data name="Nav_Settings" xml:space="preserve">
-    <value>Settings</value>
+    <value>Inställningar</value>
   </data>
   <data name="Nav_AutoScan" xml:space="preserve">
     <value>Auto Scan</value>
   </data>
   <data name="Nav_LiveData" xml:space="preserve">
-    <value>Live Data</value>
+    <value>Livedata</value>
   </data>
   <data name="Nav_ControlUnits" xml:space="preserve">
-    <value>Control Units</value>
+    <value>Styrenheter</value>
   </data>
   <data name="Nav_ECUCoding" xml:space="preserve">
-    <value>ECU Coding</value>
+    <value>Kodning</value>
   </data>
   <data name="Nav_Adaptations" xml:space="preserve">
-    <value>Adaptations</value>
+    <value>Anpassning</value>
   </data>
 
   <!-- Common Actions -->
@@ -884,5 +884,158 @@
   </data>
   <data name="Avail_Ready" xml:space="preserve">
     <value>Redo (32-bitars brygga)</value>
+  </data>
+  <data name="Nav_FreezeFrame" xml:space="preserve">
+    <value>Freeze Frame</value>
+  </data>
+  <data name="Nav_Readiness" xml:space="preserve">
+    <value>Readiness</value>
+  </data>
+  <data name="Nav_EcuId" xml:space="preserve">
+    <value>ECU-identifiering</value>
+  </data>
+  <data name="Nav_ObdII" xml:space="preserve">
+    <value>OBD-II</value>
+  </data>
+  <data name="Nav_Measuring" xml:space="preserve">
+    <value>Mätvärden</value>
+  </data>
+  <data name="Nav_BasicSettings" xml:space="preserve">
+    <value>Grundinställningar</value>
+  </data>
+  <data name="Nav_OutputTests" xml:space="preserve">
+    <value>Utgångstester</value>
+  </data>
+  <data name="Nav_ServiceFunctions" xml:space="preserve">
+    <value>Servicefunktioner</value>
+  </data>
+  <data name="Nav_History" xml:space="preserve">
+    <value>Fordonshistorik</value>
+  </data>
+  <data name="Nav_Protocol" xml:space="preserve">
+    <value>Protokollmonitor</value>
+  </data>
+  <data name="Group_Overview" xml:space="preserve">
+    <value>Översikt</value>
+  </data>
+  <data name="Group_Diagnostics" xml:space="preserve">
+    <value>Diagnostik</value>
+  </data>
+  <data name="Group_Advanced" xml:space="preserve">
+    <value>Avancerat</value>
+  </data>
+  <data name="Group_Intelligence" xml:space="preserve">
+    <value>Intelligens</value>
+  </data>
+  <data name="Group_System" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Shell_SelectedProfile" xml:space="preserve">
+    <value>Vald fordonsprofil</value>
+  </data>
+  <data name="Shell_Planned" xml:space="preserve">
+    <value>Planerad funktion</value>
+  </data>
+  <data name="Shell_Language" xml:space="preserve">
+    <value>Byt språk</value>
+  </data>
+  <data name="Shell_Theme" xml:space="preserve">
+    <value>Växla mellan ljust och mörkt tema</value>
+  </data>
+  <data name="Shell_Menu" xml:space="preserve">
+    <value>Växla sidomenyn</value>
+  </data>
+  <data name="Shell_LinkOpen" xml:space="preserve">
+    <value>Diagnossession öppen</value>
+  </data>
+  <data name="Shell_MultipleSessions" xml:space="preserve">
+    <value>Flera öppna sessioner</value>
+  </data>
+  <data name="Shell_NotAvailable" xml:space="preserve">
+    <value>Ej tillgängligt</value>
+  </data>
+  <data name="Shell_Unverified" xml:space="preserve">
+    <value>Ej bekräftat</value>
+  </data>
+  <data name="Shell_AdapterReading" xml:space="preserve">
+    <value>Adapter · READ_VBATT</value>
+  </data>
+  <data name="Shell_Adapter" xml:space="preserve">
+    <value>Adapter</value>
+  </data>
+  <data name="Shell_Protocol" xml:space="preserve">
+    <value>Protokoll</value>
+  </data>
+  <data name="Shell_Session" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="Shell_LogConfigured" xml:space="preserve">
+    <value>Fillogg konfigurerad</value>
+  </data>
+  <data name="Shell_ConnectionError" xml:space="preserve">
+    <value>Kommunikationsfel</value>
+  </data>
+  <data name="Shell_UnexpectedError" xml:space="preserve">
+    <value>Ett oväntat fel inträffade</value>
+  </data>
+  <data name="Shell_LogDetails" xml:space="preserve">
+    <value>Detaljer finns i appens logg.</value>
+  </data>
+  <data name="Dashboard_Ecus" xml:space="preserve">
+    <value>ECU:er med läst VIN</value>
+  </data>
+  <data name="Dashboard_Dtcs" xml:space="preserve">
+    <value>Lästa felkoder</value>
+  </data>
+  <data name="Dashboard_ScanSource" xml:space="preserve">
+    <value>Senaste Auto Scan</value>
+  </data>
+  <data name="Dashboard_EcuVoltage" xml:space="preserve">
+    <value>ECU-spänning</value>
+  </data>
+  <data name="Dashboard_Discovery" xml:space="preserve">
+    <value>Söker efter gränssnitt</value>
+  </data>
+  <data name="Dashboard_Make" xml:space="preserve">
+    <value>Tillverkare</value>
+  </data>
+  <data name="Dashboard_Model" xml:space="preserve">
+    <value>Modell</value>
+  </data>
+  <data name="Dashboard_Year" xml:space="preserve">
+    <value>Årsmodell</value>
+  </data>
+  <data name="Dashboard_Platform" xml:space="preserve">
+    <value>Plattform</value>
+  </data>
+  <data name="Dashboard_Engine" xml:space="preserve">
+    <value>Motor</value>
+  </data>
+  <data name="Dashboard_ProfileVin" xml:space="preserve">
+    <value>VIN i fordonsprofil</value>
+  </data>
+  <data name="Dashboard_ScanVin" xml:space="preserve">
+    <value>VIN från senaste Auto Scan</value>
+  </data>
+  <data name="Dashboard_Profile" xml:space="preserve">
+    <value>Fordonsprofil</value>
+  </data>
+  <data name="Dashboard_Session" xml:space="preserve">
+    <value>Diagnossession</value>
+  </data>
+  <data name="Dashboard_LastOpen" xml:space="preserve">
+    <value>Senast öppnad i denna körning</value>
+  </data>
+  <data name="Dashboard_AiSummary" xml:space="preserve">
+    <value>AI-bedömning</value>
+  </data>
+  <data name="Dashboard_AiEmpty" xml:space="preserve">
+    <value>Ingen AI-bedömning ännu.</value>
+  </data>
+  <data name="Dashboard_OpenAssistant" xml:space="preserve">
+    <value>Öppna AI-assistenten</value>
+  </data>
+  <data name="Shell_NoActiveAdapter" xml:space="preserve">
+    <value>Ingen aktiv adapter</value>
   </data>
 </root>
