@@ -1793,4 +1793,12 @@
   <data name="EcuTopology_DetailVin" xml:space="preserve"><value>VIN</value></data>
   <data name="EcuTopology_DetailDtcs" xml:space="preserve"><value>Fault codes</value></data>
   <data name="EcuTopology_DetailEvidence" xml:space="preserve"><value>Communication evidence</value></data>
+
+  <!-- Gauges -->
+  <data name="Gauge_RpmTitle"><value>ENGINE RPM</value></data>
+  <data name="Gauge_CoolantTitle"><value>COOLANT</value></data>
+  <data name="Gauge_VoltageTitle"><value>ECU VOLTAGE</value></data>
+  <data name="Gauge_Unavailable"><value>Unavailable</value></data>
+  <data name="Gauge_WarningRange"><value>Warning range</value></data>
+  <data name="Gauge_CriticalRange"><value>Critical range</value></data>
 </root>

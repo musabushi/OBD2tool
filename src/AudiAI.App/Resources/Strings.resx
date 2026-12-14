@@ -1793,4 +1793,12 @@
   <data name="EcuTopology_DetailVin" xml:space="preserve"><value>VIN</value></data>
   <data name="EcuTopology_DetailDtcs" xml:space="preserve"><value>Felkoder</value></data>
   <data name="EcuTopology_DetailEvidence" xml:space="preserve"><value>Kommunikationsbevis</value></data>
+
+  <!-- Gauges -->
+  <data name="Gauge_RpmTitle"><value>MOTORVARVTAL</value></data>
+  <data name="Gauge_CoolantTitle"><value>KYLVÄTSKA</value></data>
+  <data name="Gauge_VoltageTitle"><value>ECU-SPÄNNING</value></data>
+  <data name="Gauge_Unavailable"><value>Ej tillgänglig</value></data>
+  <data name="Gauge_WarningRange"><value>Varningsområde</value></data>
+  <data name="Gauge_CriticalRange"><value>Kritiskt område</value></data>
 </root>
