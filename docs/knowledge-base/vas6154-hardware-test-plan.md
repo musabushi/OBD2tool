@@ -1,26 +1,28 @@
-# VAS 6154A — provplan för Fas 1A
+# VAS 6154A över USB · nästa verifieringsprov
 
-**Status efter första godkända provet:** modul, logisk länk och URID-konfiguration verifierades. Den första ECU-läsningen gav timeout. [Provresultat 13 december 2026](vas6154-usb-validation-2026-12-13.md)
+**Fysiskt verifierat i tidigare DiagCore-prov.** VW OS 34.0.0 x64 öppnade modulen och ISO-TP-länken och accepterade den fysiska URID-tabellen. Ett separat prov nådde `COMM_STARTED` med VW:s funktionella OBD-profil. Båda läsvägarna saknar verifierat `41 00`. Den effektiva CAN-trafiken fastställdes inte. [Fysisk ISO-TP-länk](vas6154-usb-validation-2026-12-13.md) · [VW:s funktionella OBD-profil](vas6154-obd-profile-2026-12-13.md)
 
-Varje fysisk körning kräver ägarens uttryckliga godkännande för den aktuella omfattningen. Avsett provobjekt är original VAS 6154A över USB med VW D-PDU API 34.0.0, på Audi A3 8P årsmodell 2007 med 1.6 BGU eller en av ägaren uttryckligen godkänd motsvarande profil. Provplanen begränsas till läsning från motor-ECU:n.
+**Fysiskt verifierat i ODIS.** Referenssessionen för testfordonet identifierade motorstyrdon 01 via KWP2000/TP20, med BSE och SIMOS71 i rapporten. Den äldre provnotens BGU-uppgift och appens BGU-standardprofil räcker inte för motoridentifiering. Nästa prov utgår från den observerade ECU-varianten. [ODIS-underlag och TP 2.0-profil](kwp2000-reference.md)
 
-## Förutsättningar
+## Nästa prov på referensfordonet
 
-- Notera commit, Windows-version, appens bithet, DLL-sökväg och filversion, MDF, adapterns modell, tillgänglig firmwareversion och fordonets profil. Förvara enhetsidentifierare lokalt och maskera VIN och serienummer i delade resultat.
-- Bekräfta att den valda VAS-enheten är ansluten via USB och att konkurrerande diagnosprogram är stängda. Håll fordonet parkerat och följ dess verkstadsrutiner för tändning och spänningsförsörjning. Varvtalssteget kan köras med tändning på och stillastående motor.
-- Bevara val, status och felkod per steg. Avbryt vid oväntad adapter, fel protokoll, obekräftat URID, otillåten trafik, förlorad länk eller misslyckad städning. Efter frånkoppling ska nästa försök börja med en ny öppning.
+1. Inhämta uttryckligt tillstånd för VAS 6154A över USB, det parkerade fordonet och en läsande identifiering av ECU 01. Ange separat omfattning om en referenskörning eller trafikfångst behövs. Använd verkstadens rutiner för tändning och spänningsförsörjning. Anslut en VAS och stäng övriga diagnosklienter före DiagCore-körningen. Notera commit, Windows, processbithet, USB-väg, firmware om känd, VW DLL-version och tillhörande MDF. Behåll VIN, serienummer och råtrafik lokalt.
+2. Bekräfta ECU 01, aktuell motorvariant och `KWP2000/TP20` mot den befintliga ODIS-referensen. Fastställ före sändning om `1A 9B` hör till den aktuella SIMOS71-varianten med ett matchande leverantörsunderlag eller en uttryckligen godkänd riktad referensläsning. Om den tjänsten förblir obekräftad, stanna efter referenssteget och spara endast belagd profil och nästa öppna fråga. `5A 9B` från en annan ECU räcker inte för variantavkodning.
+3. Bygg TP20-proben i Release. Kör den först utan läsflagga. Kontrollera att x64-processen använder VW OS 34.0.0 med dess MDF och att den matchar `VAS6154_TP20_CAN1_HS_OBD6_14`. Sätt `AUDI_PDUAPI_DLL` i provprocessens miljö till den godkända DLL:en om standardvalet skulle välja ett annat paket.
 
-## Körordning och kriterier
+   ```powershell
+   rtk dotnet build tools/AudiAI.Tp20Probe/AudiAI.Tp20Probe.csproj -c Release
+   rtk dotnet run --project tools/AudiAI.Tp20Probe/AudiAI.Tp20Probe.csproj -c Release --no-build -- KWP2000/TP20
+   ```
 
-| Steg | Gör vid godkänt prov | Godkänt resultat |
-|---|---|---|
-| 1. Adapteridentifiering | Inventera den installerade D-PDU DLL:en och listade moduler. Matcha den fysiskt valda VAS 6154A mot modul och USB-anslutning. | Rätt VAS-modell och leverantörs-API kan knytas till samma lokala prov. |
-| 2. Modulanslutning | Öppna den valda modulen och kontrollera dess status. | `PDUModuleConnect` lyckas och modulen rapporterar `PDU_MODST_READY`. |
-| 3. Logisk länk | Skapa vald ISO-TP-länk på DLC 6/14. Läs URID-mallen, sätt explicit `0x7E0/0x7E8` och anslut. | Get/Set URID och `PDUConnect` lyckas. Den logiska länken har ännu inget verifierat ECU-svar. |
-| 4. PID-stöd | Läs OBD-II Mode 01 PID `00` på den öppna fysiska länken. | Rätt URID, positivt `41 00`, fyra byte stödbitfält och avslutad primitiv. Detta är den första bekräftelsen av ett ECU-svar. |
-| 5. Motorvarvtal | Läs Mode 01 PID `0C` om rapporterat stöd. | Rätt URID, `41 0C` och två värdebyte. Kontrollera avkodningen mot förväntat motorläge. Noll kan vara giltigt med motorn av. |
-| 6. ECU-rapporterad spänning | Läs stödblocket för PID `42` med Mode 01 och läs `42` om stödet finns. | Rätt URID, `41 42` och två värdebyte. Registrera detta som styrenhetens spänning. |
-| 7. VIN | Läs Mode 09 PID `00` för stöd och därefter PID `02` där fordonet stöder det. | Rätt URID och giltigt VIN-svar enligt den aktuella OBD-profilen. Rapportera saknat stöd eller uteblivet svar separat. |
-| 8. Stäng | Stäng från appen och kontrollera städsekvensen. | Primitiven är avslutad eller avbruten. Länk, modul och API stängs, och applikationen rapporterar inte längre ett verifierat svar på en öppen länk. |
+4. Efter godkänd förkontroll och belagd tjänst, kör högst ett kanalstartsförsök och en identifieringsläsning. Proben kontrollerar modul `READY`, resursens INIT- och URID-värden, lyckad CLL/URID/anslutning, avslutad `STARTCOMM` och länkstatus `COMM_STARTED` före `SENDRECV`. Följ sedan CoP-handle, URID 1, `5A 9B` med data, terminal status och städning. Proben rapporterar datalängd vid framgång och felsteg vid avvikelse. För verifierad ECU-identitet krävs en variantbelagd avkodning som överensstämmer med ODIS-referensen.
 
-Registrera första avvikande steg, direkt API-returkod och relevant felkontext. För diagnostiksteg skiljs korrekt positivt svar, korrekt negativt svar, frånvaro av stöd, timeout och obekräftad svarskälla åt. Rapportera endast de nivåer som faktiskt verifierats. [D-PDU-referensen](dpdu-api-reference.md) · [OBD-II](obd2-protocols.md) · [Hårdvaruverifiering](hardware-validation.md)
+   ```powershell
+   rtk dotnet run --project tools/AudiAI.Tp20Probe/AudiAI.Tp20Probe.csproj -c Release --no-build -- KWP2000/TP20 --read-ecu-01
+   ```
+
+5. Avbryt vid oväntad adapter, fel profil, uteblivet svar, obekräftad källa eller städfel. Registrera första avvikande steg, API-koder, uppmätt tid och slutstatus. Vid en godkänd framgång kan en separat godkänd andra körning från ny process kontrollera att ny modul, ny CLL och motsvarande läsning fungerar efter ren stängning. Registrera faktisk frånkoppling, destruktion av CLL, modulfrånkoppling och API-destruktion via godkänd API-logg om sådan finns.
+
+## Separat ISO-TP-prov
+
+Kvalificera ISO-TP på en dokumenterad fordonsprofil med en fungerande referens för samma emissions-ECU, CAN-par och adresseringsform. Gör först en godkänd Mode 01 PID `00`-referensläsning. Stäng referensklienten och upprepa exakt den belagda begäran med en provvärd som anropar `Vas6154PduSession` direkt och gör en enda läsning utan reservtransport. Repo-verktygen `AudiAI.VwDpduProbe` och `VAS-OBD-II-Test` har andra provvägar. För den tidigare fysiska VW OS-profilen är det DLC 6/14, `ISO_15765_3_on_ISO_15765_2`, `0x7E0/0x7E8` och `01 00`. Förvänta `41 00` med exakt fyra databyte, matchande CoP och URID samt `FINISHED`. Samla separat belägg för TX, eventuell RX, API-filtrering och slutstatus med godkänd loggning eller passiv fångst. En lyckad `PDUStartComPrimitive` visar att API:t accepterade primitivstarten. Om provet avviker, registrera felkoder och städning innan fler PID-frågor övervägs. [D-PDU-referensen](dpdu-api-reference.md) · [Hårdvaruverifiering](hardware-validation.md)

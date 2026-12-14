@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Communication.ObdII;
@@ -70,6 +71,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
     /// masking a real D-PDU failure with a fallback to another transport.
     /// </summary>
     public bool ModuleConnected { get; private set; }
+    internal bool AmbiguousModuleSelection { get; private set; }
 
     public async Task<OperationResult> OpenAsync(CancellationToken cancellationToken = default)
     {
@@ -114,6 +116,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         // Tracks whether this attempt reached PDUModuleConnect; the manager uses it after a
         // failure to decide whether a different transport could possibly help.
         ModuleConnected = false;
+        AmbiguousModuleSelection = false;
 
         cancellationToken.ThrowIfCancellationRequested();
         var result = _api.Construct();
@@ -136,24 +139,32 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         _trace?.Invoke(
             $"PDUGetModuleIds=0x{PduConstants.StatusNoError:X8} moduler={modules.Value!.Count}");
 
-        var module = ChooseVasModule(modules.Value!);
-        if (module is null)
+        var candidates = modules.Value!.Where(IsVasModule).ToArray();
+        if (candidates.Length == 0)
         {
             return OperationResult.Failed(
                 "Ingen VAS 6154 hittades via D-PDU API. Anslut kabeln och försök igen.");
         }
 
-        _trace?.Invoke(
-            $"VAS-modul: typ=0x{module.Value.ModuleTypeId:X} hMod=0x{module.Value.HMod:X8} " +
-            $"status=0x{module.Value.Status:X8}");
-
-        if (module.Value.Status != PduConstants.ModuleStatusAvailable)
+        var available = candidates.Where(module => module.Status == PduConstants.ModuleStatusAvailable).ToArray();
+        if (available.Length > 1)
         {
-            return OperationResult.Failed(
-                $"VAS 6154 hittades men är inte tillgänglig (status 0x{module.Value.Status:X8}).");
+            AmbiguousModuleSelection = true;
+            return OperationResult.Failed("Flera tillgängliga VAS 6154-moduler hittades. Anslut endast den avsedda adaptern.");
         }
 
-        _hMod = module.Value.HMod;
+        var module = available.Length == 1 ? available[0] : candidates[0];
+        _trace?.Invoke(
+            $"VAS-modul: typ=0x{module.ModuleTypeId:X} hMod=0x{module.HMod:X8} " +
+            $"status=0x{module.Status:X8}");
+
+        if (available.Length == 0)
+        {
+            return OperationResult.Failed(
+                $"VAS 6154 hittades men är inte tillgänglig (status 0x{module.Status:X8}).");
+        }
+
+        _hMod = module.HMod;
 
         cancellationToken.ThrowIfCancellationRequested();
         result = _api.ModuleConnect(_hMod);
@@ -166,6 +177,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
 
         _moduleConnected = true;
         ModuleConnected = true;
+        cancellationToken.ThrowIfCancellationRequested();
 
         // A ComLogicalLink is only valid when the module is in PDU_MODST_READY (0x8060).
         var statusResult = _api.GetStatus(
@@ -247,28 +259,9 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         return OperationResult.Ok("D-PDU-länken är öppen. ECU-svar är ännu ej verifierat.");
     }
 
-    private static PduModuleInfo? ChooseVasModule(IReadOnlyList<PduModuleInfo> modules)
-    {
-        PduModuleInfo? fallback = null;
-        foreach (var module in modules)
-        {
-            var isVas6154 = module.ModuleTypeId == PduConstants.Vas6154ModuleTypeId
-                || module.Name.Contains("VAS6154", StringComparison.OrdinalIgnoreCase);
-            if (!isVas6154)
-            {
-                continue;
-            }
-
-            if (module.Status == PduConstants.ModuleStatusAvailable)
-            {
-                return module;
-            }
-
-            fallback ??= module;
-        }
-
-        return fallback;
-    }
+    private static bool IsVasModule(PduModuleInfo module) =>
+        module.ModuleTypeId == PduConstants.Vas6154ModuleTypeId ||
+        module.Name.Contains("VAS6154", StringComparison.OrdinalIgnoreCase);
 
     private bool TryGetObjectId(uint objectType, string shortName, out uint objectId, out string? error)
     {
@@ -356,16 +349,14 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
                 "Endast läsning stöds: OBD-läge 01, 02 och 09. Förfrågan avvisades lokalt och skickades inte.");
         }
 
-        var payload = new byte[2 + request.Data.Count];
-        payload[0] = request.Mode;
-        payload[1] = request.Pid;
-        for (var index = 0; index < request.Data.Count; index++)
+        var payload = ObdIIProtocol.Encode(request);
+        if (payload is not ([0x01 or 0x09, _] or [0x02, _] or [0x02, _, _]))
         {
-            payload[2 + index] = request.Data[index];
+            return ObdIIResult.Failed("Ogiltig nyttolastlängd för OBD-läsning. Förfrågan skickades inte.");
         }
 
         var message = await SendAndReceiveAsync(
-            (int)PduConstants.ObdRequestCanId,
+            (int)_address.Request,
             payload,
             timeout,
             cancellationToken).ConfigureAwait(false);
@@ -496,6 +487,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         var finished = false;
         PduEvent? response = null;
         string? rejected = null;
+        string? nativeError = null;
         try
         {
             while (stopwatch.Elapsed < timeout)
@@ -523,7 +515,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
 
                 if (item.HCop == PduConstants.HandleUndefined && item.ItemType == PduConstants.ItemTypeError)
                 {
-                    return OperationResult<PduEvent>.Failed(DescribeError(item));
+                    nativeError ??= DescribeError(item);
                 }
 
                 if (item.HCop != hCop)
@@ -531,6 +523,8 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
                     continue;
                 }
 
+                finished = item.ItemType == PduConstants.ItemTypeStatus &&
+                    item.Status is PduConstants.CoPStatusFinished or PduConstants.CoPStatusCancelled;
                 cancellationToken.ThrowIfCancellationRequested();
                 if (stopwatch.Elapsed >= timeout)
                 {
@@ -559,22 +553,26 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
                         break;
 
                     case PduConstants.ItemTypeError:
-                        return OperationResult<PduEvent>.Failed(DescribeError(item));
+                        // The failed primitive can still report FINISHED on the same event queue.
+                        nativeError ??= DescribeError(item);
+                        break;
 
                     case PduConstants.ItemTypeStatus when item.Status == PduConstants.CoPStatusFinished:
-                        finished = true;
+                        if (nativeError is not null)
+                        {
+                            return OperationResult<PduEvent>.Failed(nativeError);
+                        }
                         return response is { } verified
                             ? OperationResult<PduEvent>.Ok(verified)
                             : OperationResult<PduEvent>.Failed(rejected ?? NoEcuReply);
 
                     case PduConstants.ItemTypeStatus when item.Status == PduConstants.CoPStatusCancelled:
-                        finished = true;
-                        return OperationResult<PduEvent>.Failed("Förfrågan avbröts av D-PDU API.");
+                        return OperationResult<PduEvent>.Failed(nativeError ?? "Förfrågan avbröts av D-PDU API.");
                 }
             }
 
             return OperationResult<PduEvent>.Failed(
-                $"Tidsgräns överskriden före avslutad kommunikation. {rejected}".TrimEnd());
+                $"Tidsgräns överskriden före avslutad kommunikation. {nativeError ?? rejected}".TrimEnd());
         }
         finally
         {
@@ -603,13 +601,23 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
             return response[1] == request[0];
         }
 
-        return response[0] == (request[0] + 0x40) && response[1] == request[1] &&
-            (request[0] != 0x22 || (response.Length >= 4 && response[2] == request[2])) &&
-            (request[0] != 0x02 || request.Length < 3 || (response.Length >= 4 && response[2] == request[2]));
+        if (response[0] != request[0] + 0x40 || response[1] != request[1])
+        {
+            return false;
+        }
+
+        return request[0] switch
+        {
+            0x01 when request[1] % 0x20 == 0 || request[1] == 0x01 => response.Length == 6,
+            0x01 when request[1] is 0x0C or ObdIIProtocol.ControlModuleVoltagePid => response.Length == 4,
+            0x02 => response.Length >= 4 && (request.Length < 3 || response[2] == request[2]),
+            0x22 => response.Length >= 4 && response[2] == request[2],
+            _ => true,
+        };
     }
 
     private static string DescribeError(PduEvent item) =>
-        $"ECU/gränssnitt rapporterade ett fel (0x{item.ErrorCode:X8}, extra 0x{item.ExtraErrorInfo:X8}).";
+        $"D-PDU rapporterade en felhändelse (0x{item.ErrorCode:X8}, extra 0x{item.ExtraErrorInfo:X8}).";
 
     /// <summary>Releases native resources in the reverse order of acquisition.</summary>
     private string? Cleanup()

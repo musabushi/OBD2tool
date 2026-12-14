@@ -62,7 +62,9 @@ internal sealed class FakePduApi : ITp20PduApi
     public uint CancelResult { get; set; }
     public uint DisconnectResult { get; set; }
     public uint LastErrorLink { get; private set; }
+    public Action? OnModuleConnect { get; set; }
     public Action? OnStartSendReceive { get; set; }
+    public Action<PduEvent>? OnEventRead { get; set; }
 
     /// <summary>When true the next send never produces an event (timeout).</summary>
     public bool EmitTimeout { get; set; }
@@ -123,6 +125,7 @@ internal sealed class FakePduApi : ITp20PduApi
     public uint ModuleConnect(uint hMod)
     {
         Calls.Add($"ModuleConnect:0x{hMod:X8}");
+        OnModuleConnect?.Invoke();
         return PduConstants.StatusNoError;
     }
 
@@ -274,6 +277,7 @@ internal sealed class FakePduApi : ITp20PduApi
     {
         if (Events.TryDequeue(out item))
         {
+            OnEventRead?.Invoke(item);
             return PduConstants.StatusNoError;
         }
 

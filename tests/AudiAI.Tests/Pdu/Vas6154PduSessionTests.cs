@@ -44,6 +44,59 @@ public sealed class Vas6154PduSessionTests
         Assert.Single(api.Sent);
     }
 
+    [Theory]
+    [InlineData(0x01, 0x00, "4100800000")]
+    [InlineData(0x01, 0x20, "41208000000000")]
+    [InlineData(0x01, 0x01, "410180")]
+    [InlineData(0x01, 0x0C, "410C1A")]
+    [InlineData(0x01, 0x42, "414236")]
+    [InlineData(0x02, 0x0C, "420C00")]
+    public async Task SendObdRequestAsync_RejectsMalformedPositiveLength(int mode, int pid, string reply)
+    {
+        var api = new FakePduApi { NextResponse = Convert.FromHexString(reply) };
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.SendObdRequestAsync(new ObdIIRequest((byte)mode, (byte)pid));
+
+        Assert.False(result.Success);
+        Assert.Null(result.Response);
+        Assert.False(session.HasVerifiedEcuResponse);
+    }
+
+    [Theory]
+    [InlineData(0x01, "FF")]
+    [InlineData(0x09, "FF")]
+    [InlineData(0x02, "0000")]
+    public async Task SendObdRequestAsync_InvalidReadShapeDoesNotSend(int mode, string extraBytes)
+    {
+        var api = new FakePduApi();
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.SendObdRequestAsync(new ObdIIRequest((byte)mode, 0, Convert.FromHexString(extraBytes)));
+
+        Assert.False(result.Success);
+        Assert.Empty(api.Sent);
+    }
+
+    [Fact]
+    public async Task SendObdRequestAsync_UsesConfiguredPhysicalPairForSupportedPidRead()
+    {
+        var api = new FakePduApi { NextResponse = [0x41, 0x00, 0x80, 0x00, 0x00, 0x00] };
+        // The nondefault pair is a synthetic API-double test vector.
+        await using var session = new Vas6154PduSession(api, physicalAddress: (0x712, 0x756));
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.SendObdRequestAsync(new ObdIIRequest(0x01, 0x00));
+
+        Assert.True(result.Success);
+        Assert.Equal(new byte[] { 0x01, 0x00 }, Assert.Single(api.Sent));
+        Assert.Equal((0x712, 0x756), Assert.Single(api.RequestedCanIds));
+        Assert.Equal(new byte[] { 0x80, 0x00, 0x00, 0x00 }, result.Response!.Data);
+        Assert.True(session.HasVerifiedEcuResponse);
+    }
+
     [Fact]
     public async Task OpenAsync_ConfiguresDefaultPhysicalUridBeforeConnect()
     {
@@ -190,6 +243,22 @@ public sealed class Vas6154PduSessionTests
         Assert.Contains("0x00008061", result.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("CreateComLogicalLink", api.Calls);
         Assert.DoesNotContain("Connect", api.Calls);
+    }
+
+    [Fact]
+    public async Task OpenAsync_CancelledAfterModuleConnectReleasesModuleBeforeReconnect()
+    {
+        using var cts = new CancellationTokenSource();
+        var api = new FakePduApi { OnModuleConnect = cts.Cancel };
+        await using var session = new Vas6154PduSession(api);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => session.OpenAsync(cts.Token));
+
+        Assert.False(session.IsOpen);
+        Assert.DoesNotContain("GetStatus", api.Calls);
+        Assert.Equal(new[] { "ModuleDisconnect", "Destruct" }, api.Calls.TakeLast(2));
+        Assert.True((await session.OpenAsync()).Success);
+        Assert.False(session.HasVerifiedEcuResponse);
     }
 
     [Fact]
@@ -369,6 +438,86 @@ public sealed class Vas6154PduSessionTests
         Assert.False(session.IsOpen);
         Assert.Equal(new[] { "CancelComPrimitive", "Disconnect", "DestroyComLogicalLink", "ModuleDisconnect", "Destruct" },
             api.Calls.TakeLast(5));
+    }
+
+    [Theory]
+    [InlineData(0x2001u, 0x103u, 0x133u, 0x8012u)]
+    [InlineData(0xFFFFFFFFu, 0x104u, 0x131u, 0x8013u)]
+    public async Task SendObdRequestAsync_NativeErrorFollowedByTerminalStatusPreservesErrorWithoutCancel(
+        uint errorCop, uint errorCode, uint extra, uint terminalStatus)
+    {
+        var api = new FakePduApi { EmitTimeout = true, CancelResult = 0x60 };
+        api.Events.Enqueue(new(0x1302, errorCop, 0, errorCode, extra, []));
+        api.Events.Enqueue(new(0x1300, FakePduApi.CopHandle, 0, 0, 0, [0x41, 0x00, 0x80, 0, 0, 0], 1));
+        api.Events.Enqueue(new(0x1301, FakePduApi.CopHandle, terminalStatus, 0, 0, []));
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.SendObdRequestAsync(new ObdIIRequest(0x01, 0x00));
+
+        Assert.False(result.Success);
+        Assert.Contains($"0x{errorCode:X8}, extra 0x{extra:X8}", result.Message, StringComparison.Ordinal);
+        Assert.Empty(api.Cancelled);
+        Assert.Empty(api.Events);
+        Assert.False(session.HasVerifiedEcuResponse);
+    }
+
+    [Fact]
+    public async Task SendObdRequestAsync_NativeErrorWithoutTerminalStatusTimesOutAndCancels()
+    {
+        var api = new FakePduApi { EmitTimeout = true };
+        api.Events.Enqueue(new(0x1302, FakePduApi.CopHandle, 0, 0x103, 0x133, []));
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.SendObdRequestAsync(new ObdIIRequest(0x01, 0x00), TimeSpan.FromMilliseconds(150));
+
+        Assert.False(result.Success);
+        Assert.Contains("Tidsgräns", result.Message, StringComparison.Ordinal);
+        Assert.Contains("0x00000103, extra 0x00000133", result.Message, StringComparison.Ordinal);
+        Assert.Equal(FakePduApi.CopHandle, Assert.Single(api.Cancelled));
+    }
+
+    [Fact]
+    public async Task SendUdsRequestAsync_CancellationDuringTerminalEventDoesNotCancelFinishedPrimitive()
+    {
+        using var cts = new CancellationTokenSource();
+        var api = new FakePduApi { NextResponse = [0x62, 0xF1, 0x90, 0x41] };
+        api.OnEventRead = item =>
+        {
+            if (item.Status == 0x8012)
+            {
+                cts.Cancel();
+            }
+        };
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.SendUdsRequestAsync(0x7E0, [0x22, 0xF1, 0x90], cancellationToken: cts.Token);
+
+        Assert.False(result.Success);
+        Assert.Contains("avbröts", result.Message, StringComparison.Ordinal);
+        Assert.Empty(api.Cancelled);
+        Assert.False(session.HasVerifiedEcuResponse);
+    }
+
+    [Fact]
+    public async Task SendUdsRequestAsync_TimeoutWhileWaitingForSessionDoesNotStartAnotherPrimitive()
+    {
+        using var cts = new CancellationTokenSource();
+        var api = new FakePduApi { EmitTimeout = true };
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+        var first = session.SendUdsRequestAsync(0x7E0, [0x22, 0xF1, 0x90], cancellationToken: cts.Token);
+
+        var second = await session.SendUdsRequestAsync(0x7E0, [0x22, 0xF1, 0x90], TimeSpan.FromMilliseconds(25));
+        cts.Cancel();
+        await first;
+
+        Assert.False(second.Success);
+        Assert.Contains("före sändning", second.Message, StringComparison.Ordinal);
+        Assert.Single(api.Sent);
+        Assert.Equal(FakePduApi.CopHandle, Assert.Single(api.Cancelled));
     }
 
     [Fact]

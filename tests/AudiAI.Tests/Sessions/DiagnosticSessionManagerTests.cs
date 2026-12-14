@@ -5,8 +5,10 @@ using System.Text;
 using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Sessions;
+using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
 using AudiAI.Tests.Pdu;
+using Moq;
 using Xunit;
 
 namespace AudiAI.Tests.Sessions;
@@ -270,6 +272,77 @@ public sealed class DiagnosticSessionManagerTests
         Assert.Contains("PDUGetLastError", exception.Message, StringComparison.Ordinal);
         Assert.True(api.IsDisposed);
     }
+
+    [Fact]
+    public async Task Manager_RejectsAmbiguousVasModulesBeforeConnectingOrFallingBack()
+    {
+        var api = new FakePduApi();
+        api.Modules.Add(api.Modules[0] with { HMod = FakePduApi.HMod + 1 });
+        using var fallbackListener = new TcpListener(IPAddress.Loopback, 0);
+        fallbackListener.Start();
+        var manager = new DiagnosticSessionManager(
+            new FakeDiscoveryService(VasDescriptor()), "unused", (_, _) => throw new InvalidOperationException(),
+            vasHost: "127.0.0.1", vasPort: ((IPEndPoint)fallbackListener.LocalEndpoint).Port, pduApiFactory: () => api);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => manager.OpenSession("vas6154"));
+
+        Assert.Contains("Flera tillgängliga VAS 6154-moduler", error.Message, StringComparison.Ordinal);
+        Assert.Equal(new[] { "Construct", "GetModules", "Destruct", "Dispose" }, api.Calls);
+        Assert.False(fallbackListener.Pending());
+    }
+
+    [Fact]
+    public async Task Manager_ReplacesClosedDpuSessionAfterFailedPrimitiveCancellation()
+    {
+        var firstApi = new FakePduApi { EmitTimeout = true, EmptyEventResult = 0x11, CancelResult = 0x60 };
+        var secondApi = new FakePduApi { NextResponse = [0x41, 0x00, 0x80, 0, 0, 0] };
+        var apis = new Queue<FakePduApi>([firstApi, secondApi]);
+        var manager = new DiagnosticSessionManager(
+            new FakeDiscoveryService(VasDescriptor()), "unused", (_, _) => throw new InvalidOperationException(),
+            pduApiFactory: () => apis.Dequeue());
+        var first = await manager.OpenSession("vas6154");
+        var request = new AudiAI.Core.ObdII.ObdIIRequest(0x01, 0x00);
+
+        Assert.False((await manager.SendObdRequestAsync("vas6154", request)).Success);
+        Assert.False(first.IsOpen);
+        var second = await manager.OpenSession("vas6154");
+
+        Assert.NotSame(first, second);
+        Assert.True(firstApi.IsDisposed);
+        Assert.True(second.IsOpen);
+        Assert.True((await manager.SendObdRequestAsync("vas6154", request)).Success);
+        await manager.CloseSession("vas6154");
+        Assert.True(secondApi.IsDisposed);
+    }
+
+    [Fact]
+    public async Task Manager_ConcurrentVasOpensUseOneNativeSession()
+    {
+        var discoveryResult = new TaskCompletionSource<IReadOnlyList<DiagnosticInterfaceDescriptor>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var discovery = new Mock<IInterfaceDiscoveryService>();
+        discovery.Setup(service => service.DiscoverAsync(It.IsAny<CancellationToken>())).Returns(discoveryResult.Task);
+        var api = new FakePduApi();
+        var manager = new DiagnosticSessionManager(
+            discovery.Object, "unused", (_, _) => throw new InvalidOperationException(), pduApiFactory: () => api);
+
+        var first = manager.OpenSession("vas6154");
+        var second = manager.OpenSession("vas6154");
+        discoveryResult.SetResult([VasDescriptor()]);
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(await first, await second);
+        discovery.Verify(service => service.DiscoverAsync(It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Single(api.Calls, call => call == "Construct");
+        await manager.CloseSession("vas6154");
+    }
+
+    private static DiagnosticInterfaceDescriptor VasDescriptor() => new()
+    {
+        Id = "vas6154",
+        DisplayName = "VAS 6154",
+        Technology = "VAS 6154",
+    };
 
     private static (BridgeClient Client, Task ServerTask) CreateBridgeChain()
     {

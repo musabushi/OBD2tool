@@ -12,3 +12,13 @@
 **Obekräftad.** Giltiga ECU-svar hela vägen från appen, övriga 6154-varianter samt andra DLL- eller firmwareversioner. Se [verifieringsnivåer](hardware-validation.md).
 
 [Uppföljande USB-prov med VW:s OBD-profil](vas6154-obd-profile-2026-12-13.md) nådde COMM_STARTED. Mode 01 PID 00 saknade verifierat ECU-svar. Omläsningen gav D-PDU-händelse `0x104/0x131`. [Provplan för Fas 1A](vas6154-hardware-test-plan.md)
+
+## Gränser vid fler fordonsplattformar
+
+| Kodväg | Nuvarande avgränsning |
+|---|---|
+| D-PDU ISO-TP | Sessionshanteraren väljer en fysisk normaladresserad 11-bitars VW-profil på DLC 6/14 med ett URID och MDF:s motorpar. Val av en annan ECU kräver belagt buss- och protokollval, resurs, adresseringsformat och både sänd- och svarsadress. Open/URID bekräftar länkens konfiguration. |
+| Rå CAN och J2534 | `IsoTpFraming` och den enkla assembleraren ligger utanför den ordinarie D-PDU-vägen. D-PDU och J2534 ISO15765 tillhandahåller redan applikationspayload. Rå-CAN-kvalificering kräver verifierad källfiltrering, följdnummer och flow control. Bryggans befintliga J2534-UDS-rutt använder `request + 8` och ska inte återanvändas som generell VAG-adressering. |
+| KWP2000 över VW TP 2.0 | Den separata proben låser till VW OS 34.0.0, MDF-protokoll 100, DLC 6/14, logisk adress 01 och kontrollerade INIT- och URID-värden. VW API sköter TP-kanalen. ODIS har verifierat protokollet på testfordonet. DiagCore behöver OS/MDF- och ECU-specifika belägg före bredare stöd. |
+
+Den tidigare provnotens BGU-uppgift och ODIS-rapportens BSE/SIMOS71 behöver hållas isär vid val av definition. Transportval ska grundas på observerad ECU och versionsbunden profil. Den statiska UDS-katalogen märker sina adressförslag som obekräftade. En framtida skanning över flera styrenheter behöver verifierade rutter per fordonsprofil. [UDS-katalog](../../src/AudiAI.Vehicle/UdsCatalogue.cs) · [ECU-adressering](ecu-addressing.md) · [KWP2000](kwp2000-reference.md) · [J2534](j2534-reference.md)

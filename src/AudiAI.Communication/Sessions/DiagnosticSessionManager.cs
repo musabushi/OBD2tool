@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -27,7 +28,8 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
     private readonly int _vasPort;
     private readonly Func<IPduApi?>? _pduApiFactory;
     private readonly Action<string>? _pduLog;
-    private readonly Dictionary<string, IDiagnosticSession> _sessions = new();
+    private readonly ConcurrentDictionary<string, IDiagnosticSession> _sessions = new();
+    private readonly SemaphoreSlim _sessionGate = new(1, 1);
 
     public DiagnosticSessionManager(
         IInterfaceDiscoveryService discovery,
@@ -60,20 +62,22 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
             throw new ArgumentException("Interface id is required.", nameof(interfaceId));
         }
 
-        // Return the existing session for this interface; never open twice.
-        if (_sessions.TryGetValue(interfaceId, out var existing))
+        await _sessionGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await OpenSessionCoreAsync(interfaceId, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _sessionGate.Release();
+        }
+    }
+
+    private async Task<IDiagnosticSession> OpenSessionCoreAsync(string interfaceId, CancellationToken ct)
+    {
+        if (await GetExistingSessionAsync(interfaceId).ConfigureAwait(false) is { } existing)
         {
             return existing;
-        }
-
-        // One interface at a time: the cables must never be mixed, and the UI presents a single
-        // conscious choice. Opening a second interface is rejected instead of silently stacking.
-        if (_sessions.Count > 0)
-        {
-            var activeInterfaceId = _sessions.Keys.First();
-            throw new InvalidOperationException(
-                $"A session is already open for interface '{activeInterfaceId}'. " +
-                $"Close it before opening '{interfaceId}'.");
         }
 
         var interfaces = await GetAvailableInterfaces(ct);
@@ -111,13 +115,11 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
                 }
 
                 pduError = pduResult.Message;
-                var moduleWasConnected = pduSession.ModuleConnected;
+                var blockFallback = pduSession.ModuleConnected || pduSession.AmbiguousModuleSelection;
                 await pduSession.DisposeAsync().ConfigureAwait(false);
 
-                // Once the module was connected, the cable is present and a failure is a real
-                // D-PDU error (for example a refused ComLogicalLink). Falling back to another
-                // transport would hide it and cannot fix the API call.
-                if (moduleWasConnected)
+                // Preserve errors on the selected module, and require an unambiguous adapter.
+                if (blockFallback)
                 {
                     throw new InvalidOperationException(
                         $"Failed to open session for interface '{interfaceId}': {pduError}");
@@ -227,20 +229,23 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
             throw new ArgumentException("USB device path is required.", nameof(usbDevicePath));
         }
 
-        // Return the existing session for this interface; never open twice.
-        if (_sessions.TryGetValue(interfaceId, out var existing))
+        await _sessionGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await OpenUsbSessionCoreAsync(interfaceId, usbDevicePath, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _sessionGate.Release();
+        }
+    }
+
+    private async Task<IDiagnosticSession> OpenUsbSessionCoreAsync(
+        string interfaceId, string usbDevicePath, CancellationToken ct)
+    {
+        if (await GetExistingSessionAsync(interfaceId).ConfigureAwait(false) is { } existing)
         {
             return existing;
-        }
-
-        // One interface at a time: the cables must never be mixed, and the UI presents a single
-        // conscious choice. Opening a second interface is rejected instead of silently stacking.
-        if (_sessions.Count > 0)
-        {
-            var activeInterfaceId = _sessions.Keys.First();
-            throw new InvalidOperationException(
-                $"A session is already open for interface '{activeInterfaceId}'. " +
-                $"Close it before opening '{interfaceId}'.");
         }
 
         var interfaces = await GetAvailableInterfaces(ct);
@@ -267,6 +272,30 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         return session;
     }
 
+    // Called with the lifecycle gate held. A failed D-PDU cancellation can close a tracked session.
+    private async ValueTask<IDiagnosticSession?> GetExistingSessionAsync(string interfaceId)
+    {
+        if (_sessions.TryGetValue(interfaceId, out var session))
+        {
+            if (session.IsOpen)
+            {
+                return session;
+            }
+
+            _sessions.TryRemove(interfaceId, out _);
+            await session.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (_sessions.Keys.FirstOrDefault() is { } activeInterfaceId)
+        {
+            throw new InvalidOperationException(
+                $"A session is already open for interface '{activeInterfaceId}'. " +
+                $"Close it before opening '{interfaceId}'.");
+        }
+
+        return null;
+    }
+
     public async Task CloseSession(string interfaceId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(interfaceId))
@@ -274,17 +303,24 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
             throw new ArgumentException("Interface id is required.", nameof(interfaceId));
         }
 
-        if (_sessions.TryGetValue(interfaceId, out var session))
+        await _sessionGate.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            try
+            if (_sessions.TryRemove(interfaceId, out var session))
             {
-                await session.CloseAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    await session.CloseAsync(ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    await session.DisposeAsync().ConfigureAwait(false);
+                }
             }
-            finally
-            {
-                await session.DisposeAsync().ConfigureAwait(false);
-                _sessions.Remove(interfaceId);
-            }
+        }
+        finally
+        {
+            _sessionGate.Release();
         }
     }
 
