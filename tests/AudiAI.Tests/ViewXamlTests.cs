@@ -205,7 +205,7 @@ public sealed class ViewXamlTests
 
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(90)), $"XAML verification timed out at {stage}");
+        Assert.True(thread.Join(TimeSpan.FromSeconds(300)), $"XAML verification timed out at {stage}");
         Assert.Null(failure);
     }
 

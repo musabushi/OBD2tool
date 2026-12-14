@@ -462,6 +462,66 @@
   <data name="LiveData_ChartInfo" xml:space="preserve">
     <value>Historik från live-läsningar (max 120 punkter, ca 4 min vid 2 s). Inga påhittade punkter.</value>
   </data>
+  <data name="LiveData_ChartBackground" xml:space="preserve">
+    <value>Diagram</value>
+  </data>
+  <data name="LiveData_SensorSearch" xml:space="preserve">
+    <value>Sök sensor…</value>
+  </data>
+  <data name="LiveData_SimulatedBanner" xml:space="preserve">
+    <value>Simulerad data — genererad, ej uppmätt</value>
+  </data>
+  <data name="LiveData_Gap" xml:space="preserve">
+    <value>Data saknas</value>
+  </data>
+  <data name="LiveData_ChartPaused" xml:space="preserve">
+    <value>Graf pausad</value>
+  </data>
+  <data name="LiveData_PauseChart" xml:space="preserve">
+    <value>Pausa graf</value>
+  </data>
+  <data name="LiveData_ResumeChart" xml:space="preserve">
+    <value>Fortsätt graf</value>
+  </data>
+  <data name="LiveData_ProvenanceMeasured" xml:space="preserve">
+    <value>Uppmätt</value>
+  </data>
+  <data name="LiveData_ProvenanceSimulated" xml:space="preserve">
+    <value>Simulerad</value>
+  </data>
+  <data name="LiveData_ProvenanceUnknown" xml:space="preserve">
+    <value>Okänd</value>
+  </data>
+  <data name="LiveData_ChartValueAxis" xml:space="preserve">
+    <value>Värde ({0})</value>
+  </data>
+  <data name="LiveData_Measurements" xml:space="preserve">
+    <value>MÄTVÄRDEN</value>
+  </data>
+  <data name="LiveData_LegendTitle" xml:space="preserve">
+    <value>Legend</value>
+  </data>
+  <data name="LiveData_MetricTotal" xml:space="preserve">
+    <value>Totalt</value>
+  </data>
+  <data name="LiveData_MetricLive" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveData_MetricUnsupported" xml:space="preserve">
+    <value>Stöds ej</value>
+  </data>
+  <data name="LiveData_MetricNoValue" xml:space="preserve">
+    <value>Inget värde</value>
+  </data>
+  <data name="LiveData_NoHistory" xml:space="preserve">
+    <value>Ingen historik att visa</value>
+  </data>
+  <data name="LiveData_Protocol" xml:space="preserve">
+    <value>Protokoll</value>
+  </data>
+  <data name="LiveData_Interval" xml:space="preserve">
+    <value>Intervall: {0} s</value>
+  </data>
 
   <!-- Auto Scan -->
   <data name="AutoScan_Title" xml:space="preserve">
@@ -1801,4 +1861,16 @@
   <data name="Gauge_Unavailable"><value>Ej tillgänglig</value></data>
   <data name="Gauge_WarningRange"><value>Varningsområde</value></data>
   <data name="Gauge_CriticalRange"><value>Kritiskt område</value></data>
+
+  <!-- LiveData Task 4 additions -->
+  <data name="LiveData_ChartBackground"><value>Diagram</value></data>
+  <data name="LiveData_SensorSearch"><value>Sök sensor…</value></data>
+  <data name="LiveData_SimulatedBanner"><value>Simulerad data — genererad, ej uppmätt</value></data>
+  <data name="LiveData_Gap"><value>Data saknas</value></data>
+  <data name="LiveData_ProvenanceMeasured"><value>Uppmätt</value></data>
+  <data name="LiveData_ProvenanceSimulated"><value>Simulerad</value></data>
+  <data name="LiveData_ProvenanceUnknown"><value>Okänd</value></data>
+  <data name="LiveData_MetricMeasured"><value>{0} uppmätta</value></data>
+  <data name="LiveData_MetricSimulated"><value>{0} simulerade</value></data>
+  <data name="LiveData_ChartTimeAxis"><value>Tid (lokal)</value></data>
 </root>

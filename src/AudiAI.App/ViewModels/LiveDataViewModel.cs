@@ -10,7 +10,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
+using LiveChartsCore.Measure;
 using LiveChartsCore.SkiaSharpView;
+using LiveChartsCore.SkiaSharpView.Painting;
+using LiveChartsCore.SkiaSharpView.Painting.Effects;
+using SkiaSharp;
 
 namespace AudiAI.App.ViewModels;
 
@@ -34,6 +38,7 @@ public sealed partial class LiveDataViewModel : ObservableObject
     private bool _sessionStateKnown;
     private bool _sessionOpen;
     private bool _sessionSimulated;
+    private Guid _currentSessionId = Guid.Empty;
 
     public LiveDataViewModel(
         LiveDataService service,
@@ -46,6 +51,10 @@ public sealed partial class LiveDataViewModel : ObservableObject
 
         Tiles = new ObservableCollection<LiveSensorTile>(_sensors.Select(s => new LiveSensorTile(s, Text)));
 
+        // Lazy-initialized session-scoped telemetry series per sensor
+        // Created on first access to avoid overhead for sensors that aren't viewed
+        SeriesBySensor = new Dictionary<string, TelemetrySeriesViewModel>(StringComparer.Ordinal);
+
         ChartXAxes =
         [
             new Axis
@@ -53,7 +62,9 @@ public sealed partial class LiveDataViewModel : ObservableObject
                 Labeler = value => _chartOrigin is { } origin
                     ? origin.AddSeconds(value).ToLocalTime().ToString("HH:mm:ss", Text.CurrentCulture)
                     : string.Empty,
-                MinStep = 1
+                MinStep = 1,
+                LabelsPaint = new SolidColorPaint(),
+                SeparatorsPaint = new SolidColorPaint()
             }
         ];
 
@@ -99,17 +110,20 @@ public sealed partial class LiveDataViewModel : ObservableObject
     /// <summary>One tile per polled sensor.</summary>
     public ObservableCollection<LiveSensorTile> Tiles { get; }
 
+    /// <summary>Session-scoped bounded telemetry series per sensor key.</summary>
+    public Dictionary<string, TelemetrySeriesViewModel> SeriesBySensor { get; }
+
     [ObservableProperty]
     private LiveSensorTile? selectedTile;
 
-    /// <summary>The selected sensor's history as one line series; empty without live points.</summary>
+    /// <summary>The selected sensor's history as provenance-styled line series; empty without live points.</summary>
     public ObservableCollection<ISeries> ChartSeries { get; } = [];
 
     /// <summary>Time axis: X is seconds since the first point, labelled as local wall-clock time.</summary>
     public Axis[] ChartXAxes { get; }
 
-    /// <summary>Value axis: named after the selected sensor's unit.</summary>
-    public Axis[] ChartYAxes { get; }
+    /// <summary>Value axes: one per unit category (temperature, pressure, voltage, rpm, other).</summary>
+    public Axis[] ChartYAxes { get; private set; }
 
     [ObservableProperty]
     private bool isPolling;
@@ -120,6 +134,17 @@ public sealed partial class LiveDataViewModel : ObservableObject
 
     [ObservableProperty]
     private string statusText = string.Empty;
+
+    /// <summary>Search text for filtering sensor tiles.</summary>
+    [ObservableProperty]
+    private string sensorSearchText = string.Empty;
+
+    /// <summary>Filtered tiles for display (based on search text).</summary>
+    public IEnumerable<LiveSensorTile> FilteredTiles =>
+        string.IsNullOrWhiteSpace(SensorSearchText)
+            ? Tiles
+            : Tiles.Where(t => t.DisplayName.Contains(SensorSearchText, StringComparison.OrdinalIgnoreCase)
+                            || t.Key.Contains(SensorSearchText, StringComparison.OrdinalIgnoreCase));
 
     public string ChartPauseLabel => IsChartPaused ? Text["LiveData_ResumeChart"] : Text["LiveData_PauseChart"];
 
@@ -137,9 +162,12 @@ public sealed partial class LiveDataViewModel : ObservableObject
     public int SensorCount => Tiles.Count;
 
     /// <summary>True while the selected sensor has no live history to draw.</summary>
-    public bool ShowChartEmpty => SelectedTile is not { } tile || tile.History.Count == 0;
+    public bool ShowChartEmpty => SelectedTile is not { } tile || !SeriesBySensor.TryGetValue(tile.Key, out var series) || series.Points.Count == 0;
 
     public bool CanPoll => true;
+
+    /// <summary>True when the current session is the built-in simulator.</summary>
+    public bool IsSimulatedSession => _sessionStateKnown && _sessionSimulated;
 
     /// <summary>Called when the page is shown; performs one attach-only refresh.</summary>
     public async Task RefreshStateAsync() => await RefreshAsync();
@@ -166,6 +194,10 @@ public sealed partial class LiveDataViewModel : ObservableObject
     private void ToggleChartPause()
     {
         IsChartPaused = !IsChartPaused;
+        if (SelectedTile is { } tile && SeriesBySensor.TryGetValue(tile.Key, out var series))
+        {
+            series.IsPaused = IsChartPaused;
+        }
         if (!IsChartPaused)
         {
             RebuildChart();
@@ -180,9 +212,6 @@ public sealed partial class LiveDataViewModel : ObservableObject
     }
 
     internal DiagnosticWorkspace? Workspace { private get; set; }
-
-    /// <summary>True when the current session is the built-in simulator.</summary>
-    public bool IsSimulatedSession => _sessionStateKnown && _sessionSimulated;
 
     /// <summary>
     /// Tells the page whether a session is open, so a disconnected page never reads and
@@ -201,12 +230,45 @@ public sealed partial class LiveDataViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSimulatedSession));
     }
 
+    /// <summary>
+    /// Called when a new diagnostic session starts (vehicle/profile change).
+    /// Clears all session-scoped buffers and associates them with the new session ID.
+    /// </summary>
+    internal void OnSessionStarted(Guid sessionId, bool simulated)
+    {
+        _currentSessionId = sessionId;
+        _sessionSimulated = simulated;
+        _sessionOpen = true;
+        _sessionStateKnown = true;
+
+        foreach (var series in SeriesBySensor.Values)
+        {
+            series.Clear(sessionId);
+        }
+
+        _chartOrigin = null;
+        _lastReadAt = null;
+        _lastReadDisconnected = true;
+
+        foreach (var tile in Tiles)
+        {
+            tile.History.Clear();
+            tile.Reset();
+        }
+
+        StatusText = Text["FaultCodes_Disconnected"];
+        RebuildChart();
+        NotifyPresentationChanged();
+        OnPropertyChanged(nameof(IsSimulatedSession));
+    }
+
     internal void NotifyPresentationChanged()
     {
         OnPropertyChanged(nameof(LiveCount));
         OnPropertyChanged(nameof(UnsupportedCount));
         OnPropertyChanged(nameof(NoValueCount));
         OnPropertyChanged(nameof(ShowChartEmpty));
+        OnPropertyChanged(nameof(FilteredTiles));
     }
 
     internal void ResetWorkspace()
@@ -215,10 +277,17 @@ public sealed partial class LiveDataViewModel : ObservableObject
         _chartOrigin = null;
         _lastReadAt = null;
         _lastReadDisconnected = true;
+        _currentSessionId = Guid.Empty;
+
         foreach (var tile in Tiles)
         {
             tile.History.Clear();
             tile.Reset();
+        }
+
+        foreach (var series in SeriesBySensor.Values)
+        {
+            series.Clear(Guid.Empty);
         }
 
         StatusText = Text["FaultCodes_Disconnected"];
@@ -282,6 +351,18 @@ public sealed partial class LiveDataViewModel : ObservableObject
             if (reading.Status == ReadingStatus.Live && reading.Value is { } numeric)
             {
                 tile.AppendHistory(reading.ReadAtUtc, numeric);
+
+                // Also add to session-scoped telemetry series with provenance (create on demand)
+                var provenance = _sessionSimulated
+                    ? MeasurementProvenance.Simulated
+                    : MeasurementProvenance.PhysicallyVerified;
+                if (!SeriesBySensor.TryGetValue(tile.Key, out var series))
+                {
+                    series = new TelemetrySeriesViewModel(tile.Key, tile.DisplayName, tile.Unit);
+                    SeriesBySensor[tile.Key] = series;
+                }
+                series.AddPoint(new TelemetryPoint(reading.ReadAtUtc, numeric, provenance, _currentSessionId));
+
                 if (ReferenceEquals(tile, SelectedTile))
                 {
                     selectedUpdated = true;
@@ -310,7 +391,13 @@ public sealed partial class LiveDataViewModel : ObservableObject
         UpdateAxisName();
         OnPropertyChanged(nameof(ChartValueAxisLabel));
         OnPropertyChanged(nameof(ShowChartEmpty));
+        OnPropertyChanged(nameof(FilteredTiles));
         RebuildChart();
+    }
+
+    partial void OnSensorSearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(FilteredTiles));
     }
 
     private string AxisName() => Text.GetString("LiveData_ChartValueAxis", SelectedTile?.Unit ?? string.Empty);
@@ -323,7 +410,11 @@ public sealed partial class LiveDataViewModel : ObservableObject
         }
     }
 
-    /// <summary>Rebuilds the chart series from the selected tile's live history only.</summary>
+    /// <summary>
+    /// Rebuilds the chart series from the selected tile's session-scoped telemetry series.
+    /// Creates separate LineSeries per provenance (measured solid, simulated dashed).
+    /// Builds multi-axis Y axes grouped by unit category.
+    /// </summary>
     private void RebuildChart()
     {
         if (IsChartPaused)
@@ -334,26 +425,157 @@ public sealed partial class LiveDataViewModel : ObservableObject
         ChartSeries.Clear();
 
         var tile = SelectedTile;
-        if (tile is null || tile.History.Count == 0)
+        if (tile is null || !SeriesBySensor.TryGetValue(tile.Key, out var series) || series.Points.Count == 0)
         {
             _chartOrigin = null;
+            BuildMultiAxisYAxes();
             return;
         }
 
-        var origin = tile.History.Peek().Utc;
+        // Determine chart origin from first non-gap point
+        var firstPoint = series.Points.ToList().FirstOrDefault(p => p is not null);
+        if (firstPoint is null)
+        {
+            _chartOrigin = null;
+            BuildMultiAxisYAxes();
+            return;
+        }
+
+        var origin = firstPoint.Timestamp;
         _chartOrigin = origin;
 
-        var points = tile.History
-            .Select(point => new ObservablePoint((point.Utc - origin).TotalSeconds, point.Value))
-            .ToList();
+        // Group points by provenance
+        var pointsByProvenance = series.Points
+            .ToList()
+            .Where(p => p is not null)
+            .GroupBy(p => p!.Provenance)
+            .ToDictionary(g => g.Key, g => g.Select(p => p!).ToList());
 
-        ChartSeries.Add(new LineSeries<ObservablePoint>
+        // Measured (PhysicallyVerified) series: solid orange
+        if (pointsByProvenance.TryGetValue(MeasurementProvenance.PhysicallyVerified, out var measuredPoints) && measuredPoints.Count > 0)
         {
-            Name = tile.DisplayName,
-            Values = points,
-            GeometrySize = 4,
-            LineSmoothness = 0
+            var points = measuredPoints
+                .Select(p => new ObservablePoint((p.Timestamp - origin).TotalSeconds, p.Value))
+                .ToList();
+
+            ChartSeries.Add(new LineSeries<ObservablePoint>
+            {
+                Name = $"{tile.DisplayName} ({Text["LiveData_ProvenanceMeasured"]})",
+                Values = points,
+                GeometrySize = 4,
+                LineSmoothness = 0,
+                Stroke = new SolidColorPaint(new SKColor(255, 121, 0)) { StrokeThickness = 2 },
+                Fill = null,
+                GeometryStroke = new SolidColorPaint(new SKColor(255, 121, 0)) { StrokeThickness = 2 },
+                GeometryFill = new SolidColorPaint(new SKColor(255, 121, 0)),
+                IsHoverable = true
+            });
+        }
+
+        // Simulated series: dashed cyan
+        if (pointsByProvenance.TryGetValue(MeasurementProvenance.Simulated, out var simulatedPoints) && simulatedPoints.Count > 0)
+        {
+            var points = simulatedPoints
+                .Select(p => new ObservablePoint((p.Timestamp - origin).TotalSeconds, p.Value))
+                .ToList();
+
+            var dashPaint = new SolidColorPaint(new SKColor(0, 217, 245)) { StrokeThickness = 2, PathEffect = new DashEffect(new float[] { 6, 4 }, 0) };
+
+            ChartSeries.Add(new LineSeries<ObservablePoint>
+            {
+                Name = $"{tile.DisplayName} ({Text["LiveData_ProvenanceSimulated"]})",
+                Values = points,
+                GeometrySize = 4,
+                LineSmoothness = 0,
+                Stroke = dashPaint,
+                Fill = null,
+                GeometryStroke = new SolidColorPaint(new SKColor(0, 217, 245)) { StrokeThickness = 2 },
+                GeometryFill = new SolidColorPaint(new SKColor(0, 217, 245)),
+                IsHoverable = true
+            });
+        }
+
+        // Unknown provenance series: muted
+        if (pointsByProvenance.TryGetValue(MeasurementProvenance.UnknownProvenance, out var unknownPoints) && unknownPoints.Count > 0)
+        {
+            var points = unknownPoints
+                .Select(p => new ObservablePoint((p.Timestamp - origin).TotalSeconds, p.Value))
+                .ToList();
+
+            ChartSeries.Add(new LineSeries<ObservablePoint>
+            {
+                Name = $"{tile.DisplayName} ({Text["LiveData_ProvenanceUnknown"]})",
+                Values = points,
+                GeometrySize = 4,
+                LineSmoothness = 0,
+                Stroke = new SolidColorPaint(SKColors.Gray) { StrokeThickness = 2 },
+                Fill = null,
+                GeometryStroke = new SolidColorPaint(SKColors.Gray) { StrokeThickness = 2 },
+                GeometryFill = new SolidColorPaint(SKColors.Gray),
+                IsHoverable = true
+            });
+        }
+
+        BuildMultiAxisYAxes();
+    }
+
+    /// <summary>
+    /// Builds Y axes grouped by unit category: temperature, pressure, voltage, rpm, other.
+    /// Only the axis relevant to the selected sensor is visible/active.
+    /// </summary>
+    private void BuildMultiAxisYAxes()
+    {
+        var tile = SelectedTile;
+        if (tile is null)
+        {
+            ChartYAxes = [new Axis { Name = AxisName() }];
+            return;
+        }
+
+        var unitCategory = GetUnitCategory(tile.Unit);
+        var axes = new List<Axis>();
+
+        // Primary axis for the selected sensor's unit category
+        axes.Add(new Axis
+        {
+            Name = AxisName(),
+            UnitWidth = GetUnitWidth(unitCategory),
+            LabelsPaint = new SolidColorPaint(),
+            SeparatorsPaint = new SolidColorPaint(),
+            Position = AxisPosition.Start
         });
+
+        ChartYAxes = axes.ToArray();
+    }
+
+    private static UnitCategory GetUnitCategory(string unit)
+    {
+        return unit.ToLowerInvariant() switch
+        {
+            var u when u.Contains("°c") || u.Contains("°f") || u.Contains("temp") => UnitCategory.Temperature,
+            var u when u.Contains("kpa") || u.Contains("bar") || u.Contains("psi") || u.Contains("pressure") => UnitCategory.Pressure,
+            var u when u.Contains("v") && !u.Contains("rpm") => UnitCategory.Voltage,
+            var u when u.Contains("rpm") || u.Contains("tr/min") => UnitCategory.Rpm,
+            _ => UnitCategory.Other
+        };
+    }
+
+    private static double GetUnitWidth(UnitCategory category) => category switch
+    {
+        UnitCategory.Temperature => 40,
+        UnitCategory.Pressure => 50,
+        UnitCategory.Voltage => 30,
+        UnitCategory.Rpm => 1000,
+        _ => 10
+    };
+
+    private enum UnitCategory
+    {
+        Temperature,
+        Pressure,
+        Voltage,
+        Rpm,
+        Other
     }
 
     private async Task OnTimerTickAsync()

@@ -462,6 +462,66 @@
   <data name="LiveData_ChartInfo" xml:space="preserve">
     <value>History from live readings (max 120 points, ~4 min at 2 s). No fabricated points.</value>
   </data>
+  <data name="LiveData_ChartBackground" xml:space="preserve">
+    <value>Chart</value>
+  </data>
+  <data name="LiveData_SensorSearch" xml:space="preserve">
+    <value>Search sensor…</value>
+  </data>
+  <data name="LiveData_SimulatedBanner" xml:space="preserve">
+    <value>Simulated data — generated, not measured</value>
+  </data>
+  <data name="LiveData_Gap" xml:space="preserve">
+    <value>Data missing</value>
+  </data>
+  <data name="LiveData_ChartPaused" xml:space="preserve">
+    <value>Chart paused</value>
+  </data>
+  <data name="LiveData_PauseChart" xml:space="preserve">
+    <value>Pause chart</value>
+  </data>
+  <data name="LiveData_ResumeChart" xml:space="preserve">
+    <value>Resume chart</value>
+  </data>
+  <data name="LiveData_ProvenanceMeasured" xml:space="preserve">
+    <value>Measured</value>
+  </data>
+  <data name="LiveData_ProvenanceSimulated" xml:space="preserve">
+    <value>Simulated</value>
+  </data>
+  <data name="LiveData_ProvenanceUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="LiveData_ChartValueAxis" xml:space="preserve">
+    <value>Value ({0})</value>
+  </data>
+  <data name="LiveData_Measurements" xml:space="preserve">
+    <value>MEASUREMENTS</value>
+  </data>
+  <data name="LiveData_LegendTitle" xml:space="preserve">
+    <value>Legend</value>
+  </data>
+  <data name="LiveData_MetricTotal" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="LiveData_MetricLive" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveData_MetricUnsupported" xml:space="preserve">
+    <value>Unsupported</value>
+  </data>
+  <data name="LiveData_MetricNoValue" xml:space="preserve">
+    <value>No value</value>
+  </data>
+  <data name="LiveData_NoHistory" xml:space="preserve">
+    <value>No history to display</value>
+  </data>
+  <data name="LiveData_Protocol" xml:space="preserve">
+    <value>Protocol</value>
+  </data>
+  <data name="LiveData_Interval" xml:space="preserve">
+    <value>Interval: {0} s</value>
+  </data>
 
   <!-- Auto Scan -->
   <data name="AutoScan_Title" xml:space="preserve">
@@ -1801,4 +1861,16 @@
   <data name="Gauge_Unavailable"><value>Unavailable</value></data>
   <data name="Gauge_WarningRange"><value>Warning range</value></data>
   <data name="Gauge_CriticalRange"><value>Critical range</value></data>
+
+  <!-- LiveData Task 4 additions -->
+  <data name="LiveData_ChartBackground"><value>Chart</value></data>
+  <data name="LiveData_SensorSearch"><value>Search sensor…</value></data>
+  <data name="LiveData_SimulatedBanner"><value>Simulated data — generated, not measured in vehicle</value></data>
+  <data name="LiveData_Gap"><value>Missing data</value></data>
+  <data name="LiveData_ProvenanceMeasured"><value>Measured</value></data>
+  <data name="LiveData_ProvenanceSimulated"><value>Simulated</value></data>
+  <data name="LiveData_ProvenanceUnknown"><value>Unknown</value></data>
+  <data name="LiveData_MetricMeasured"><value>{0} measured</value></data>
+  <data name="LiveData_MetricSimulated"><value>{0} simulated</value></data>
+  <data name="LiveData_ChartTimeAxis"><value>Time (local)</value></data>
 </root>

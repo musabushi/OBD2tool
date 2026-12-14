@@ -74,6 +74,13 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+
+        <!-- Sensor search textbox style -->
+        <Style x:Key="SensorSearchBox" TargetType="TextBox" BasedOn="{StaticResource BaseTextBoxStyle}">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBase}" />
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -120,8 +127,8 @@
                                    Margin="18,3,0,0" />
 
                         <Border Margin="0,9,0,0" Padding="9,5" CornerRadius="6" HorizontalAlignment="Left"
-                                Background="{DynamicResource AccentSoftBrush}"
-                                BorderBrush="{DynamicResource SecondaryBrush}" BorderThickness="1"
+                                Background="{DynamicResource ChartSimulatedBannerBackgroundBrush}"
+                                BorderBrush="{DynamicResource ChartSimulatedBannerBorderBrush}" BorderThickness="1"
                                 Visibility="{Binding IsSimulatedSession, Converter={StaticResource ShowWhenTrue}}">
                             <TextBlock Text="{Binding Text[LiveData_SimulatedBanner]}" FontSize="11"
                                        Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" MaxWidth="520" />
@@ -190,7 +197,38 @@
                                    VerticalAlignment="Center" />
                     </StackPanel>
 
-                    <ItemsControl ItemsSource="{Binding Tiles}" Margin="0,10,0,0">
+                    <!-- Sensor search -->
+                    <TextBox Text="{Binding SensorSearchText, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource SensorSearchBox}"
+                             Margin="0,10,0,0"
+                             HorizontalAlignment="Left" Width="280"
+                             VerticalAlignment="Center">
+                        <TextBox.Template>
+                            <ControlTemplate TargetType="TextBox">
+                                <Border x:Name="Border" Background="{DynamicResource SurfaceBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                        CornerRadius="6" SnapsToDevicePixels="True">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="🔍" FontSize="14" VerticalAlignment="Center"
+                                                   Margin="10,0,8,0" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <ScrollViewer x:Name="PART_ContentHost" Grid.Column="1"
+                                                      Margin="0,0,10,0" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsFocused" Value="True">
+                                        <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </TextBox.Template>
+                    </TextBox>
+
+                    <ItemsControl ItemsSource="{Binding FilteredTiles}" Margin="0,10,0,0">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel />
@@ -223,7 +261,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- === Chart: only real live history === -->
+            <!-- === Chart: theme-aware, multi-axis, provenance-styled === -->
             <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,4">
                 <StackPanel>
                     <Grid>
@@ -241,7 +279,7 @@
                                        Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
 
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding Tiles}" DisplayMemberPath="DisplayName"
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding FilteredTiles}" DisplayMemberPath="DisplayName"
                                   SelectedItem="{Binding SelectedTile}" MinWidth="210" Margin="16,0,0,0"
                                   Style="{StaticResource BaseComboBoxStyle}" />
 
@@ -254,11 +292,21 @@
                         </StackPanel>
                     </Grid>
 
+                    <!-- Simulated data banner in chart section -->
+                    <Border Margin="0,6,0,0" Padding="9,5" CornerRadius="6" HorizontalAlignment="Left"
+                            Background="{DynamicResource ChartSimulatedBannerBackgroundBrush}"
+                            BorderBrush="{DynamicResource ChartSimulatedBannerBorderBrush}" BorderThickness="1"
+                            Visibility="{Binding IsSimulatedSession, Converter={StaticResource ShowWhenTrue}}">
+                        <TextBlock Text="{Binding Text[LiveData_SimulatedBanner]}" FontSize="11"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" MaxWidth="520" />
+                    </Border>
+
                     <Grid Margin="0,10,0,0">
                         <lvc:CartesianChart Series="{Binding ChartSeries}"
                                             XAxes="{Binding ChartXAxes}"
                                             YAxes="{Binding ChartYAxes}"
-                                            Height="270" />
+                                            Height="270"
+                                            Background="{DynamicResource ChartBackgroundBrush}" />
                         <TextBlock Text="{Binding Text[LiveData_NoHistory]}" Style="{StaticResource CaptionStyle}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    Visibility="{Binding ShowChartEmpty, Converter={StaticResource ShowWhenTrue}}" />
