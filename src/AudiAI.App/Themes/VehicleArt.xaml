@@ -3,18 +3,18 @@
 
     <!--
         DiagCore AI vehicle visualization: an original, brand-neutral three-quarter
-        grand-tourer silhouette. Vector-only, so it stays sharp at every scale and
-        carries no manufacturer cues. 1200 x 620 design canvas.
+        grand-tourer silhouette with premium metallic finish. Vector-only, so it stays
+        sharp at every scale and carries no manufacturer cues. 1200 x 620 design canvas.
     -->
     <DrawingImage x:Key="VehicleSilhouetteImage">
         <DrawingImage.Drawing>
             <DrawingGroup>
 
-                <!-- Studio floor -->
+                <!-- Studio floor reflection -->
                 <GeometryDrawing>
                     <GeometryDrawing.Brush>
                         <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-                            <GradientStop Color="#66000000" Offset="0" />
+                            <GradientStop Color="#44000000" Offset="0" />
                             <GradientStop Color="#00000000" Offset="1" />
                         </RadialGradientBrush>
                     </GeometryDrawing.Brush>
@@ -23,22 +23,26 @@
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
 
-                <!-- === Rear wheel === -->
+                <!-- === Rear wheel (farther, smaller) === -->
+                <!-- Tire outer -->
                 <GeometryDrawing Brush="#080D11">
                     <GeometryDrawing.Geometry>
                         <EllipseGeometry Center="863,470" RadiusX="88" RadiusY="88" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Tire sidewall -->
                 <GeometryDrawing Brush="#101920">
                     <GeometryDrawing.Geometry>
                         <EllipseGeometry Center="863,470" RadiusX="76" RadiusY="76" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Wheel barrel -->
                 <GeometryDrawing Brush="#26333C">
                     <GeometryDrawing.Geometry>
                         <EllipseGeometry Center="863,470" RadiusX="50" RadiusY="50" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Rim face gradient -->
                 <GeometryDrawing>
                     <GeometryDrawing.Brush>
                         <RadialGradientBrush Center="0.4,0.35" GradientOrigin="0.4,0.35" RadiusX="0.7" RadiusY="0.7">
@@ -50,6 +54,7 @@
                         <EllipseGeometry Center="863,470" RadiusX="60" RadiusY="60" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Rim outer edge -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#93A5B0" Thickness="2" />
@@ -58,6 +63,7 @@
                         <EllipseGeometry Center="863,470" RadiusX="60" RadiusY="60" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- 5-spoke design -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#6B7C87" Thickness="4" StartLineCap="Round" EndLineCap="Round" />
@@ -66,6 +72,7 @@
                         <PathGeometry Figures="M 863,456 L 863,410 M 849.7,465.7 L 805.9,451.4 M 854.8,481.3 L 827.7,518.5 M 871.2,481.3 L 898.3,518.5 M 876.3,465.7 L 920.1,451.4" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Center cap -->
                 <GeometryDrawing Brush="#0A1116">
                     <GeometryDrawing.Geometry>
                         <EllipseGeometry Center="863,470" RadiusX="18" RadiusY="18" />
@@ -86,21 +93,25 @@
                 </GeometryDrawing>
 
                 <!-- === Front wheel (nearer, larger) === -->
+                <!-- Tire outer -->
                 <GeometryDrawing Brush="#080D11">
                     <GeometryDrawing.Geometry>
                         <EllipseGeometry Center="330,476" RadiusX="98" RadiusY="98" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Tire sidewall -->
                 <GeometryDrawing Brush="#101920">
                     <GeometryDrawing.Geometry>
                         <EllipseGeometry Center="330,476" RadiusX="84" RadiusY="84" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Wheel barrel -->
                 <GeometryDrawing Brush="#2A3740">
                     <GeometryDrawing.Geometry>
                         <EllipseGeometry Center="330,476" RadiusX="56" RadiusY="56" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Rim face gradient -->
                 <GeometryDrawing>
                     <GeometryDrawing.Brush>
                         <RadialGradientBrush Center="0.4,0.35" GradientOrigin="0.4,0.35" RadiusX="0.7" RadiusY="0.7">
@@ -112,6 +123,7 @@
                         <EllipseGeometry Center="330,476" RadiusX="68" RadiusY="68" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Rim outer edge -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#A3B4BF" Thickness="2.5" />
@@ -120,6 +132,7 @@
                         <EllipseGeometry Center="330,476" RadiusX="68" RadiusY="68" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- 5-spoke design -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#7A8B96" Thickness="5" StartLineCap="Round" EndLineCap="Round" />
@@ -128,7 +141,7 @@
                         <PathGeometry Figures="M 330,460 L 330,408 M 314.8,471.1 L 265.3,455 M 320.6,488.9 L 290,531 M 339.4,488.9 L 370,531 M 345.2,471.1 L 394.7,455" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
-                <!-- Brake caliper -->
+                <!-- Brake caliper (orange accent) -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#FF7900" Thickness="6" StartLineCap="Round" EndLineCap="Round" />
@@ -137,6 +150,7 @@
                         <PathGeometry Figures="M 397,458 A 76 76 0 0 1 397,494" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Center cap -->
                 <GeometryDrawing Brush="#0A1116">
                     <GeometryDrawing.Geometry>
                         <EllipseGeometry Center="330,476" RadiusX="20" RadiusY="20" />
@@ -156,24 +170,25 @@
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
 
-                <!-- === Body === -->
+                <!-- === Body - Premium dark metallic with layered gradients per spec === -->
+                <!-- Main body panel: #1A252F → #0D151C → #080D11 -->
                 <GeometryDrawing>
                     <GeometryDrawing.Brush>
                         <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.85,1">
-                            <GradientStop Color="#465B69" Offset="0" />
-                            <GradientStop Color="#22323D" Offset="0.4" />
-                            <GradientStop Color="#0A1116" Offset="1" />
+                            <GradientStop Color="#1A252F" Offset="0" />
+                            <GradientStop Color="#0D151C" Offset="0.55" />
+                            <GradientStop Color="#080D11" Offset="1" />
                         </LinearGradientBrush>
                     </GeometryDrawing.Brush>
                     <GeometryDrawing.Pen>
-                        <Pen Brush="#4A5D6A" Thickness="2" />
+                        <Pen Brush="#4A5D6A" Thickness="1.5" />
                     </GeometryDrawing.Pen>
                     <GeometryDrawing.Geometry>
                         <PathGeometry Figures="M 168,424 C 148,414 140,392 148,372 L 196,338 C 268,322 320,304 372,286 L 432,252 C 480,222 520,208 596,204 L 700,202 C 764,204 806,218 846,246 L 926,300 C 992,314 1024,332 1032,364 L 1036,418 C 1036,438 1024,448 1002,450 L 946,452 A 84 84 0 0 0 780,452 L 413,452 A 84 84 0 0 0 247,452 L 206,452 C 186,452 172,442 168,424 Z" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
 
-                <!-- Rear haunch and front fender flares -->
+                <!-- Upper body highlight (shoulder line) -->
                 <GeometryDrawing>
                     <GeometryDrawing.Brush>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -209,11 +224,13 @@
                         <PathGeometry Figures="M 150,376 L 208,344 L 232,430 L 166,438 Z" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Grille opening -->
                 <GeometryDrawing Brush="#05080B">
                     <GeometryDrawing.Geometry>
                         <PathGeometry Figures="M 158,392 L 212,362 L 218,392 L 162,418 Z" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Grille slats -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#2A3A45" Thickness="3" />
@@ -222,6 +239,7 @@
                         <PathGeometry Figures="M 162,400 L 217,373 M 163,414 L 219,388" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Headlamp (cyan technical accent) -->
                 <GeometryDrawing>
                     <GeometryDrawing.Brush>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -234,6 +252,7 @@
                         <PathGeometry Figures="M 196,344 L 240,331 L 243,339 L 200,352 Z M 201,356 L 237,348 L 240,356 L 204,364 Z" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Headlamp LED strip (orange accent) -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#FF7900" Thickness="3" StartLineCap="Round" EndLineCap="Round" />
@@ -258,6 +277,7 @@
                         <PathGeometry Figures="M 410,300 C 458,254 506,228 574,220 L 716,220 C 782,228 822,252 862,294 L 890,324 L 424,324 Z" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
+                <!-- Greenhouse cyan technical edge -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#7700D9F5" Thickness="2" />
@@ -280,7 +300,7 @@
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
 
-                <!-- Shoulder highlight -->
+                <!-- Shoulder highlight (body line) -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#59FFFFFF" Thickness="2" StartLineCap="Round" EndLineCap="Round" />
@@ -308,7 +328,7 @@
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
 
-                <!-- Rocker accent -->
+                <!-- Rocker accent (orange) -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#CCFF7900" Thickness="4" StartLineCap="Round" EndLineCap="Round" />
@@ -318,7 +338,7 @@
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
 
-                <!-- Rear lamp -->
+                <!-- Rear lamp (orange) -->
                 <GeometryDrawing>
                     <GeometryDrawing.Pen>
                         <Pen Brush="#FFB020" Thickness="5" StartLineCap="Round" EndLineCap="Round" />
@@ -343,6 +363,29 @@
                     </GeometryDrawing.Pen>
                     <GeometryDrawing.Geometry>
                         <PathGeometry Figures="M 640,322 C 636,362 634,398 636,438 M 838,296 C 846,344 848,398 846,438" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+
+                <!-- Front fender vent (technical detail) -->
+                <GeometryDrawing>
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#44FFFFFF" Thickness="1.5" StartLineCap="Round" EndLineCap="Round" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <PathGeometry Figures="M 260,370 L 280,370 M 265,378 L 285,378 M 270,386 L 290,386" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+
+                <!-- Exhaust tips -->
+                <GeometryDrawing>
+                    <GeometryDrawing.Brush>
+                        <RadialGradientBrush Center="0.5,0.3" GradientOrigin="0.5,0.3" RadiusX="0.7" RadiusY="0.7">
+                            <GradientStop Color="#4A5D6A" Offset="0" />
+                            <GradientStop Color="#1A2830" Offset="1" />
+                        </RadialGradientBrush>
+                    </GeometryDrawing.Brush>
+                    <GeometryDrawing.Geometry>
+                        <PathGeometry Figures="M 1008,424 L 1028,424 L 1026,440 L 1010,440 Z M 1008,444 L 1028,444 L 1026,460 L 1010,460 Z" />
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>
 
