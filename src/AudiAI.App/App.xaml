@@ -30,6 +30,9 @@
             <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
                 <views:DashboardView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:VehicleSelectionViewModel}">
+                <views:VehicleSelectionView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:VehicleViewModel}">
                 <views:VehicleView />
             </DataTemplate>

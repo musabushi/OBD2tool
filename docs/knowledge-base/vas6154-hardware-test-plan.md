@@ -2,7 +2,7 @@
 
 **Fysiskt verifierat i tidigare DiagCore-prov.** VW OS 34.0.0 x64 öppnade modulen och ISO-TP-länken och accepterade den fysiska URID-tabellen. Ett separat prov nådde `COMM_STARTED` med VW:s funktionella OBD-profil. Båda läsvägarna saknar verifierat `41 00`. Den effektiva CAN-trafiken fastställdes inte. [Fysisk ISO-TP-länk](vas6154-usb-validation-2026-12-13.md) · [VW:s funktionella OBD-profil](vas6154-obd-profile-2026-12-13.md)
 
-**Fysiskt verifierat i ODIS.** Referenssessionen för testfordonet identifierade motorstyrdon 01 via KWP2000/TP20, med BSE och SIMOS71 i rapporten. Den äldre provnotens BGU-uppgift och appens BGU-standardprofil räcker inte för motoridentifiering. Nästa prov utgår från den observerade ECU-varianten. [ODIS-underlag och TP 2.0-profil](kwp2000-reference.md)
+**Fysiskt verifierat i ODIS.** Referenssessionen för testfordonet identifierade motorstyrdon 01 via KWP2000/TP20, med BSE och SIMOS71 i rapporten. Den äldre provnotens BGU-uppgift och appens BGU-katalogprofil räcker inte för motoridentifiering. Nästa prov utgår från den observerade ECU-varianten. [ODIS-underlag och TP 2.0-profil](kwp2000-reference.md)
 
 ## Nästa prov på referensfordonet
 

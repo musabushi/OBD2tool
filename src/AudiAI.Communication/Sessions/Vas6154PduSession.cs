@@ -60,6 +60,9 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
 
     public bool IsOpen => !_disposed && _connected;
 
+    /// <summary>D-PDU sessions are always physical hardware.</summary>
+    public bool IsSimulated => false;
+
     public UdsReadRoute? UdsReadRoute => IsOpen
         ? new((int)_address.Request, (int)_address.Response, "D-PDU · ISO-TP")
         : null;

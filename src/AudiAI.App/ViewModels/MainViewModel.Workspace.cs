@@ -60,6 +60,13 @@ public sealed partial class MainViewModel
     private void NavigateTo(string key) => Navigate(Pages.FirstOrDefault(page => page.Key == key));
 
     [RelayCommand]
+    private void OpenVehicleSelection(string? tab)
+    {
+        _vehicleSelection.IsIdentifyTabSelected = tab != "catalog";
+        NavigateTo("vehicleselection");
+    }
+
+    [RelayCommand]
     private void ToggleTheme()
     {
         IsLightTheme = !IsLightTheme;
@@ -100,8 +107,9 @@ public sealed partial class MainViewModel
     private void UpdateProfile()
     {
         var profile = _vehicleProfileRegistry.SelectedProfile;
-        _dashboard.Profile = profile;
-        VehicleSummary = $"{profile.Manufacturer} {profile.Model} · {profile.ModelYear} · {profile.EngineCode}";
+        VehicleSummary = profile is not null
+            ? $"{profile.Manufacturer} {profile.Model} · {profile.ModelYear} · {profile.EngineCode}"
+            : Text["Shell_NoVehicleSelected"];
     }
 
     private void ObserveInterfaces()
@@ -143,9 +151,10 @@ public sealed partial class MainViewModel
 
     private void UpdateConnectionStatus()
     {
-        var open = _interfaces.Interfaces.Where(row => row.IsConnected).ToArray();
+        var open = _interfaces.Interfaces.Where(row => row.IsConnected && !row.IsConnecting).ToArray();
         var single = open.Length == 1 ? open[0] : null;
-        HasOpenSession = open.Length > 0;
+        _workspace?.UpdateSession(single?.Descriptor.Id);
+        HasOpenSession = _workspace?.HasSession ?? open.Length > 0;
         ActiveAdapter = single?.DisplayName;
         AdapterTechnology = single?.Technology;
         IsDiscovering = _interfaces.IsBusy;
@@ -154,7 +163,8 @@ public sealed partial class MainViewModel
         SessionStatus = open.Length switch
         {
             > 1 => Text["Shell_MultipleSessions"],
-            1 => Text["Shell_LinkOpen"],
+            1 when _workspace?.IsSimulated == true => Text["VehicleSelection_SimulatorSession"],
+            1 when HasOpenSession => Text["Shell_LinkOpen"],
             _ when _interfaces.Interfaces.Any(row => row.IsConnecting) => Text["Status_Connecting"],
             _ => Text["Status_Disconnected"]
         };
