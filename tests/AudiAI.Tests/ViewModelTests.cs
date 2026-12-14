@@ -210,7 +210,11 @@ public sealed class ViewModelTests
         var viewModel = CreateMain(interfaces);
         var liveData = viewModel.Pages.First(p => p.Key == "livedata").ViewModel as LiveDataViewModel;
         Assert.NotNull(liveData);
-        await liveData!.StartPollingCommand.ExecuteAsync(null);
+
+        // The shell now gates reads on a known session state. Mark the test session open so
+        // this test keeps exercising navigation, not the disconnected presentation rule.
+        liveData!.SetSessionState(open: true, simulated: false);
+        await liveData.StartPollingCommand.ExecuteAsync(null);
         Assert.True(liveData.IsPolling);
 
         viewModel.SelectedPage = viewModel.Pages.First(p => p.Key == "livedata");

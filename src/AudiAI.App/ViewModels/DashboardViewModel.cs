@@ -6,6 +6,7 @@ using AudiAI.Communication.ObdII;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AudiAI.App.ViewModels;
 
@@ -68,6 +69,10 @@ public sealed partial class DashboardViewModel : ObservableObject
             OnPropertyChanged(nameof(VehicleTitle));
             OnPropertyChanged(nameof(VehicleSubtitle));
             OnPropertyChanged(nameof(DrivetrainTitle));
+            OnPropertyChanged(nameof(BatteryGaugeTitle));
+            OnPropertyChanged(nameof(BatteryGaugeCaption));
+            OnPropertyChanged(nameof(TelemetryEmptyText));
+            OnPropertyChanged(nameof(AssistantEmptyText));
         };
 
         _registry.PropertyChanged += (_, e) =>
@@ -75,6 +80,7 @@ public sealed partial class DashboardViewModel : ObservableObject
             if (e.PropertyName == nameof(VehicleProfileRegistry.SelectedProfile))
             {
                 OnPropertyChanged(nameof(Profile));
+                OnPropertyChanged(nameof(HasProfile));
                 OnPropertyChanged(nameof(VehicleTitle));
                 OnPropertyChanged(nameof(VehicleSubtitle));
                 OnPropertyChanged(nameof(DrivetrainTitle));
@@ -98,6 +104,9 @@ public sealed partial class DashboardViewModel : ObservableObject
     public LocalizationService Text { get; }
 
     public VehicleProfile? Profile => _registry.SelectedProfile;
+
+    /// <summary>True when the user or a scan has selected a vehicle profile.</summary>
+    public bool HasProfile => Profile is not null;
 
     [ObservableProperty]
     private int? scannedEcuCount;
@@ -128,12 +137,38 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty]
     private double batteryVoltagePercent;
 
+    /// <summary>Needle rotation for the battery gauge, 0 % = -135°, 100 % = +135°.</summary>
+    [ObservableProperty]
+    private double batteryNeedleAngle = -135;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BatteryIsFresh))]
     private BatteryVoltageStatus batteryVoltageStatus = BatteryVoltageStatus.Disconnected;
 
     /// <summary>True only while the ECU voltage is a fresh live reading.</summary>
     public bool BatteryIsFresh => BatteryVoltageStatus == BatteryVoltageStatus.Live;
+
+    /// <summary>Dial title for the ECU voltage instrument.</summary>
+    public string BatteryGaugeTitle => Text["Dashboard_EcuVoltage"];
+
+    /// <summary>Read-only provenance line under the voltage dial.</summary>
+    public string BatteryGaugeCaption => Text["Dashboard_BatterySource"];
+
+    /// <summary>Shown while no live telemetry series exists; never a fabricated curve.</summary>
+    public string TelemetryEmptyText => Text["Dashboard_TelemetryEmpty"];
+
+    /// <summary>AI rail placeholder when no assessment exists yet.</summary>
+    public string AssistantEmptyText => Text["Dashboard_AiEmpty"];
+
+    /// <summary>Collapsible AI assistant rail (presentation state only).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AssistantChevron))]
+    private bool isAssistantExpanded = true;
+
+    public string AssistantChevron => IsAssistantExpanded ? "\uE70E" : "\uE70D";
+
+    [RelayCommand]
+    private void ToggleAssistant() => IsAssistantExpanded = !IsAssistantExpanded;
 
     public string VehicleTitle => Profile is not null
         ? $"{Profile.Manufacturer} {Profile.Model}"
@@ -240,6 +275,8 @@ public sealed partial class DashboardViewModel : ObservableObject
                 BatteryVoltagePercent = 0.0;
                 break;
         }
+
+        BatteryNeedleAngle = -135 + BatteryVoltagePercent * 2.7;
     }
 
     public void Apply(IEnumerable<InterfaceRowViewModel> rows)

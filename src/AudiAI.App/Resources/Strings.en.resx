@@ -29,7 +29,7 @@
     <value>Vehicle Information</value>
   </data>
   <data name="Nav_Hardware" xml:space="preserve">
-    <value>Interfaces</value>
+    <value>Adapter &amp; connection</value>
   </data>
   <data name="Nav_FaultCodes" xml:space="preserve">
     <value>Fault Codes</value>
@@ -148,6 +148,10 @@
   <data name="Status_Unsupported" xml:space="preserve">
     <value>Unsupported</value>
   </data>
+  <data name="Status_Simulated" xml:space="preserve"><value>Simulated</value></data>
+  <data name="Status_Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Status_NotRequested" xml:space="preserve"><value>Not requested</value></data>
+  <data name="Status_Loading" xml:space="preserve"><value>Reading…</value></data>
   <data name="Battery_LowWarning" xml:space="preserve">
     <value>Low control module voltage: {0} V (below 11.8 V). Check battery and charging.</value>
   </data>
@@ -1546,7 +1550,7 @@
     <value>Read failed</value>
   </data>
   <data name="FaultCodes_Disconnected" xml:space="preserve">
-    <value>Disconnected – connect via Interfaces.</value>
+    <value>Disconnected – connect via Adapter &amp; connection.</value>
   </data>
   <data name="FaultCodes_Connected" xml:space="preserve">
     <value>Connected – reading is read-only (UDS 0x22 / 0x19 0x02).</value>
@@ -1751,4 +1755,27 @@
   <data name="VehicleSelection_ConfirmedSimulatedVin" xml:space="preserve"><value>Simulated VIN via {0} and profile confirmed</value></data>
   <data name="FaultCodes_EvidenceSource" xml:space="preserve"><value>Status and evidence come from the diagnostic response.</value></data>
   <data name="FaultCodes_RouteUnavailable" xml:space="preserve"><value>The chosen ECU has no documented read route in this session.</value></data>
+  <data name="Dashboard_ConnectAdapter" xml:space="preserve"><value>Connect adapter</value></data>
+  <data name="Dashboard_BatterySource" xml:space="preserve"><value>Mode 01 · PID 42 · read-only</value></data>
+  <data name="Dashboard_TelemetryTitle" xml:space="preserve"><value>Live telemetry</value></data>
+  <data name="Dashboard_TelemetryEmpty" xml:space="preserve"><value>No live telemetry yet. Open Live Data and start polling once a session is open – the chart only draws real answers.</value></data>
+  <data name="Dashboard_TelemetryOpen" xml:space="preserve"><value>Open Live Data</value></data>
+  <data name="Dashboard_StatusPanel" xml:space="preserve"><value>Diagnostic status</value></data>
+  <data name="Dashboard_Activity" xml:space="preserve"><value>Diagnostic activity</value></data>
+  <data name="Dashboard_Assistant" xml:space="preserve"><value>AI assistant</value></data>
+  <data name="Dashboard_ConnectGuide" xml:space="preserve"><value>Connect in three steps</value></data>
+  <data name="Dashboard_ConnectStep1" xml:space="preserve"><value>Select an interface and connect the adapter.</value></data>
+  <data name="Dashboard_ConnectStep2" xml:space="preserve"><value>Open a diagnostic session with the vehicle.</value></data>
+  <data name="Dashboard_ConnectStep3" xml:space="preserve"><value>Run Auto Scan to read ECUs and fault codes.</value></data>
+  <data name="Dashboard_VehiclePanel" xml:space="preserve"><value>Vehicle information</value></data>
+  <data name="Dashboard_EcuPanel" xml:space="preserve"><value>Control units</value></data>
+  <data name="Dashboard_Interfaces" xml:space="preserve"><value>Interfaces</value></data>
+  <data name="LiveData_SimulatedBanner" xml:space="preserve"><value>Simulator session – values are generated and never measured in the vehicle.</value></data>
+  <data name="Dashboard_TelemetryPanel" xml:space="preserve"><value>Telemetry status</value></data>
+  <data name="Dashboard_Readouts" xml:space="preserve"><value>Instrument panel</value></data>
+  <data name="Dashboard_NoLiveValue" xml:space="preserve"><value>No live reading</value></data>
+  <data name="Dashboard_LiveLink" xml:space="preserve"><value>To Live Data</value></data>
+  <data name="Dashboard_ScanLink" xml:space="preserve"><value>To Auto Scan</value></data>
+  <data name="Dashboard_TelemetryHint" xml:space="preserve"><value>Only fresh measured values become points.</value></data>
+  <data name="Dashboard_ActivityHint" xml:space="preserve"><value>Adapter, session, ECU response and fault codes.</value></data>
 </root>

@@ -40,6 +40,9 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private bool hasOpenSession;
 
+    /// <summary>True when the open session is the built-in simulator.</summary>
+    public bool IsSimulatedSession => _workspace?.IsSimulated == true;
+
     public string BatterySourceText => BatteryState == BatteryGaugeState.NoSession
         ? Text["Shell_NotAvailable"] : Text["Shell_AdapterReading"];
 
@@ -155,6 +158,8 @@ public sealed partial class MainViewModel
         var single = open.Length == 1 ? open[0] : null;
         _workspace?.UpdateSession(single?.Descriptor.Id);
         HasOpenSession = _workspace?.HasSession ?? open.Length > 0;
+        _liveData.SetSessionState(HasOpenSession, _workspace?.IsSimulated == true);
+        OnPropertyChanged(nameof(IsSimulatedSession));
         ActiveAdapter = single?.DisplayName;
         AdapterTechnology = single?.Technology;
         IsDiscovering = _interfaces.IsBusy;

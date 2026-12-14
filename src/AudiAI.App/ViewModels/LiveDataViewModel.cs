@@ -31,6 +31,9 @@ public sealed partial class LiveDataViewModel : ObservableObject
     private int _refreshing;
     private DateTimeOffset? _chartOrigin;
     private bool _lastReadDisconnected;
+    private bool _sessionStateKnown;
+    private bool _sessionOpen;
+    private bool _sessionSimulated;
 
     public LiveDataViewModel(
         LiveDataService service,
@@ -178,6 +181,34 @@ public sealed partial class LiveDataViewModel : ObservableObject
 
     internal DiagnosticWorkspace? Workspace { private get; set; }
 
+    /// <summary>True when the current session is the built-in simulator.</summary>
+    public bool IsSimulatedSession => _sessionStateKnown && _sessionSimulated;
+
+    /// <summary>
+    /// Tells the page whether a session is open, so a disconnected page never reads and
+    /// never paints communication errors. Presentation-only: no transport behaviour changes.
+    /// </summary>
+    internal void SetSessionState(bool open, bool simulated)
+    {
+        _sessionStateKnown = true;
+        if (_sessionOpen == open && _sessionSimulated == simulated)
+        {
+            return;
+        }
+
+        _sessionOpen = open;
+        _sessionSimulated = simulated;
+        OnPropertyChanged(nameof(IsSimulatedSession));
+    }
+
+    internal void NotifyPresentationChanged()
+    {
+        OnPropertyChanged(nameof(LiveCount));
+        OnPropertyChanged(nameof(UnsupportedCount));
+        OnPropertyChanged(nameof(NoValueCount));
+        OnPropertyChanged(nameof(ShowChartEmpty));
+    }
+
     internal void ResetWorkspace()
     {
         StopPolling();
@@ -187,25 +218,34 @@ public sealed partial class LiveDataViewModel : ObservableObject
         foreach (var tile in Tiles)
         {
             tile.History.Clear();
-            tile.Apply(LiveSensorReading.FromSensor(tile.Sensor, ReadingStatus.Disconnected, null, string.Empty), "–");
+            tile.Reset();
         }
 
         StatusText = Text["FaultCodes_Disconnected"];
         RebuildChart();
-        OnPropertyChanged(nameof(LiveCount));
-        OnPropertyChanged(nameof(UnsupportedCount));
-        OnPropertyChanged(nameof(NoValueCount));
-        OnPropertyChanged(nameof(ShowChartEmpty));
+        NotifyPresentationChanged();
     }
 
     /// <summary>Reads all sensors once and repaints the tiles. Safe to call any time.</summary>
     public async Task RefreshAsync()
     {
+        // The shell has told us the session is closed: do not read, do not paint errors.
+        if (_sessionStateKnown && !_sessionOpen)
+        {
+            ResetWorkspace();
+            return;
+        }
+
         var work = Workspace?.Capture() ?? default;
         if (Workspace is not null && work.Session is null)
         {
             ResetWorkspace();
             return;
+        }
+
+        foreach (var tile in Tiles)
+        {
+            tile.MarkLoading();
         }
 
         IReadOnlyList<LiveSensorReading> readings;
@@ -248,7 +288,7 @@ public sealed partial class LiveDataViewModel : ObservableObject
                 }
             }
 
-            tile.Apply(reading, valueText);
+            tile.Apply(reading, valueText, _sessionSimulated);
         }
 
         if (selectedUpdated)
@@ -256,16 +296,13 @@ public sealed partial class LiveDataViewModel : ObservableObject
             RebuildChart();
         }
 
-        _lastReadAt = DateTimeOffset.Now;
-        _lastReadDisconnected = readings.Count > 0
-            && readings.All(r => r.Status == ReadingStatus.Disconnected);
+        var liveReadings = readings.Count(reading => reading.Status == ReadingStatus.Live);
+        _lastReadAt = liveReadings > 0 ? DateTimeOffset.Now : null;
+        _lastReadDisconnected = liveReadings == 0;
         StatusText = _lastReadDisconnected
             ? Text["FaultCodes_Disconnected"]
-            : Text.GetString("LiveData_Updated", _lastReadAt.Value.ToLocalTime().ToString("HH:mm:ss", Text.CurrentCulture));
-        OnPropertyChanged(nameof(LiveCount));
-        OnPropertyChanged(nameof(UnsupportedCount));
-        OnPropertyChanged(nameof(NoValueCount));
-        OnPropertyChanged(nameof(ShowChartEmpty));
+            : Text.GetString("LiveData_Updated", _lastReadAt!.Value.ToLocalTime().ToString("HH:mm:ss", Text.CurrentCulture));
+        NotifyPresentationChanged();
     }
 
     partial void OnSelectedTileChanged(LiveSensorTile? value)
