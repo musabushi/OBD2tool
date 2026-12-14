@@ -1778,4 +1778,19 @@
   <data name="Dashboard_ScanLink" xml:space="preserve"><value>To Auto Scan</value></data>
   <data name="Dashboard_TelemetryHint" xml:space="preserve"><value>Only fresh measured values become points.</value></data>
   <data name="Dashboard_ActivityHint" xml:space="preserve"><value>Adapter, session, ECU response and fault codes.</value></data>
+
+  <!-- ECU Topology -->
+  <data name="EcuTopology_Title" xml:space="preserve"><value>ECU TOPOLOGY</value></data>
+  <data name="EcuTopology_Empty" xml:space="preserve"><value>No ECU topology available — run Auto Scan to discover control units</value></data>
+  <data name="EcuTopology_LogicalAddress" xml:space="preserve"><value>Logical address</value></data>
+  <data name="EcuTopology_CanRequestId" xml:space="preserve"><value>CAN request</value></data>
+  <data name="EcuTopology_CanResponseId" xml:space="preserve"><value>CAN response</value></data>
+  <data name="EcuTopology_Protocol" xml:space="preserve"><value>Protocol</value></data>
+  <data name="EcuTopology_VerificationCatalogue" xml:space="preserve"><value>Catalogue</value></data>
+  <data name="EcuTopology_VerificationDiscovered" xml:space="preserve"><value>Discovered</value></data>
+  <data name="EcuTopology_VerificationVerified" xml:space="preserve"><value>Verified</value></data>
+  <data name="EcuTopology_VerificationSimulated" xml:space="preserve"><value>Simulated</value></data>
+  <data name="EcuTopology_DetailVin" xml:space="preserve"><value>VIN</value></data>
+  <data name="EcuTopology_DetailDtcs" xml:space="preserve"><value>Fault codes</value></data>
+  <data name="EcuTopology_DetailEvidence" xml:space="preserve"><value>Communication evidence</value></data>
 </root>

@@ -1778,4 +1778,19 @@
   <data name="Dashboard_ScanLink" xml:space="preserve"><value>Till Auto Scan</value></data>
   <data name="Dashboard_TelemetryHint" xml:space="preserve"><value>Endast färska mätvärden blir punkter.</value></data>
   <data name="Dashboard_ActivityHint" xml:space="preserve"><value>Adapter, session, ECU-svar och felkoder.</value></data>
+
+  <!-- ECU Topology -->
+  <data name="EcuTopology_Title" xml:space="preserve"><value>ECU-TOPOLOGI</value></data>
+  <data name="EcuTopology_Empty" xml:space="preserve"><value>Ingen ECU-topologi tillgänglig — kör Auto Scan för att upptäcka styrenheter</value></data>
+  <data name="EcuTopology_LogicalAddress" xml:space="preserve"><value>Logisk adress</value></data>
+  <data name="EcuTopology_CanRequestId" xml:space="preserve"><value>CAN begäran</value></data>
+  <data name="EcuTopology_CanResponseId" xml:space="preserve"><value>CAN svar</value></data>
+  <data name="EcuTopology_Protocol" xml:space="preserve"><value>Protokoll</value></data>
+  <data name="EcuTopology_VerificationCatalogue" xml:space="preserve"><value>Katalog</value></data>
+  <data name="EcuTopology_VerificationDiscovered" xml:space="preserve"><value>Upptäckt</value></data>
+  <data name="EcuTopology_VerificationVerified" xml:space="preserve"><value>Verifierad</value></data>
+  <data name="EcuTopology_VerificationSimulated" xml:space="preserve"><value>Simulerad</value></data>
+  <data name="EcuTopology_DetailVin" xml:space="preserve"><value>VIN</value></data>
+  <data name="EcuTopology_DetailDtcs" xml:space="preserve"><value>Felkoder</value></data>
+  <data name="EcuTopology_DetailEvidence" xml:space="preserve"><value>Kommunikationsbevis</value></data>
 </root>

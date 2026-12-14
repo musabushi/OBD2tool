@@ -27,6 +27,8 @@
             <conv:MilToBrushConverter x:Key="MilToBrush" />
             <conv:MilToTooltipConverter x:Key="MilToTooltip" />
             <conv:MilToTextConverter x:Key="MilToText" />
+            <conv:ResourceKeyToBrushConverter x:Key="ResourceKeyToBrushConverter" />
+            <conv:InverseBoolToVisConverter x:Key="InverseBoolToVisConverter" />
 
             <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
                 <views:DashboardView />
