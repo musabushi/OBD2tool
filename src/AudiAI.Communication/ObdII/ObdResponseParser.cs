@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using AudiAI.Core.ObdII;
 
@@ -9,6 +10,24 @@ namespace AudiAI.Communication.ObdII;
 /// </summary>
 internal static class ObdResponseParser
 {
+    internal static bool MatchesCanDtcResponse(byte mode, ReadOnlySpan<byte> payload) =>
+        payload.Length >= 2 && payload[0] == (mode | 0x40) && payload.Length == 2 + payload[1] * 2;
+
+    internal static ObdIIResult ParseCanDtcs(byte[] payload, byte mode)
+    {
+        if (payload is [0x7F, var service, var code] && service == mode)
+        {
+            return NegativeResponse(code, service);
+        }
+        if (!MatchesCanDtcResponse(mode, payload))
+        {
+            return ObdIIResult.Failed("Ogiltig tjänst, längd eller DTC-antal i OBD-svaret.",
+                DiagnosticReadFailure.InvalidResponse);
+        }
+
+        return ObdIIResult.Ok(new ObdIIResponse(payload[0], 0, payload[2..]) { DtcCount = payload[1] });
+    }
+
     internal static ObdIIResult Parse(IReadOnlyList<byte> payload, byte requestMode)
     {
         if (payload.Count < 2)
@@ -20,7 +39,7 @@ internal static class ObdResponseParser
         {
             if (payload.Count >= 3)
             {
-                return ObdIIResult.NotSupported($"NRC 0x{payload[2]:X2} for service 0x{payload[1]:X2}.");
+                return NegativeResponse(payload[2], payload[1]);
             }
 
             return ObdIIResult.NotSupported("Negative response without NRC.");
@@ -40,5 +59,13 @@ internal static class ObdResponseParser
         }
 
         return ObdIIResult.Ok(new ObdIIResponse(payload[0], payload[1], data));
+    }
+
+    private static ObdIIResult NegativeResponse(byte code, byte service)
+    {
+        var message = $"NRC 0x{code:X2} for service 0x{service:X2}.";
+        return code is 0x11 or 0x12
+            ? ObdIIResult.NotSupported(message)
+            : ObdIIResult.Failed(message, DiagnosticReadFailure.NegativeResponse);
     }
 }

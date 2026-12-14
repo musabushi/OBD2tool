@@ -281,7 +281,38 @@ public sealed class LiveDataService
 
             if (!result.Success || result.Response is null)
             {
-                return ClassifyFailure<IReadOnlyList<DtcRecord>>(firstBlock: true, result.Message);
+                return result.Failure switch
+                {
+                    DiagnosticReadFailure.Unsupported => ReadResult<IReadOnlyList<DtcRecord>>.Unsupported(result.Message),
+                    DiagnosticReadFailure.NoResponse => ReadResult<IReadOnlyList<DtcRecord>>.NoResponse(result.Message),
+                    _ => ClassifyFailure<IReadOnlyList<DtcRecord>>(firstBlock: true, result.Message),
+                };
+            }
+
+            if (result.Response.Mode != (mode | 0x40))
+            {
+                return ReadResult<IReadOnlyList<DtcRecord>>.Error("OBD-svaret gäller en annan felkodstjänst.");
+            }
+            if (result.Response.DtcCount is { } count)
+            {
+                if (result.Response.Data.Count != count * 2)
+                {
+                    return ReadResult<IReadOnlyList<DtcRecord>>.Error("DTC-antalet matchar inte OBD-svarets längd.");
+                }
+
+                var status = mode == ObdIIMode.ShowConfirmedDTCs ? DtcStatus.Stored : DtcStatus.Pending;
+                var timestamp = DateTimeOffset.UtcNow;
+                var dtcs = new DtcRecord[count];
+                for (var index = 0; index < count; index++)
+                {
+                    dtcs[index] = new DtcRecord
+                    {
+                        Code = ObdIIProtocol.DecodeDtc(result.Response.Data[index * 2], result.Response.Data[index * 2 + 1]),
+                        Status = status,
+                        DetectedUtc = timestamp,
+                    };
+                }
+                return ReadResult<IReadOnlyList<DtcRecord>>.Live(dtcs) with { CorrelatedResponse = true };
             }
 
             return ReadResult<IReadOnlyList<DtcRecord>>.Live(ParseDtcs(result.Response.Data));

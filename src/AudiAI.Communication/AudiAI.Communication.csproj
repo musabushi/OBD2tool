@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AudiAI.Tests" />
+    <InternalsVisibleTo Include="VasObdIITest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AudiAI.Core\AudiAI.Core.csproj" />

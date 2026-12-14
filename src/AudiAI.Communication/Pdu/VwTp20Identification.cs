@@ -110,11 +110,13 @@ public static class VwTp20Identification
             cleanup.Push(("PDUModuleDisconnect", () => api.ModuleDisconnect(module)));
             Check(api.GetStatus(module, HandleUndefined, HandleUndefined, out var state, out _), "PDUGetStatus");
             if (state != ModuleStatusReady) throw new IOException($"VAS-status 0x{state:X8}");
-            var protocol = Resolve(ObjectTypeProtocol, Protocol);
-            if (protocol != 100) throw new NotSupportedException("Okänd VW TP 2.0-profil.");
-            Check(api.CreateComLogicalLink(module, Resolve(ObjectTypeBusType, BusTypeCan), protocol,
-                [new(6, Resolve(ObjectTypePinType, PinTypeHigh)), new(14, Resolve(ObjectTypePinType, PinTypeLow))],
-                IdUndefined, out link), "PDUCreateComLogicalLink");
+            var discovered = PduResourceProfile.VwTp20.FindSingle(api, module, token);
+            if (!discovered.Success) throw new IOException(discovered.Message);
+            var resource = discovered.Value!;
+            if (resource.ProtocolId != 100) throw new NotSupportedException("Okänd VW TP 2.0-profil.");
+            CheckBudget();
+            Check(api.CreateComLogicalLink(module, resource.BusTypeId, resource.ProtocolId, resource.Pins,
+                resource.ResourceId, out link), "PDUCreateComLogicalLink");
             cleanup.Push(("PDUDestroyComLogicalLink", () => api.DestroyComLogicalLink(module, link)));
 
             foreach (var (name, expected) in new (string, uint)[] { ("DestAddr", 1), ("TesterAddr", 0) })

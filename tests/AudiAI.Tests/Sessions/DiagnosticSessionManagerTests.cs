@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
+using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
@@ -291,10 +292,17 @@ public sealed class DiagnosticSessionManagerTests
         Assert.False(fallbackListener.Pending());
     }
 
-    [Fact]
-    public async Task Manager_ReplacesClosedDpuSessionAfterFailedPrimitiveCancellation()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Manager_ReplacesClosedDpuSessionAfterCancellationWithoutTerminalStatus(bool cancelAccepted)
     {
-        var firstApi = new FakePduApi { EmitTimeout = true, EmptyEventResult = 0x11, CancelResult = 0x60 };
+        var firstApi = new FakePduApi
+        {
+            EmitTimeout = true,
+            EmptyEventResult = cancelAccepted ? 0x71u : 0x11u,
+            CancelResult = cancelAccepted ? 0u : 0x60u,
+        };
         var secondApi = new FakePduApi { NextResponse = [0x41, 0x00, 0x80, 0, 0, 0] };
         var apis = new Queue<FakePduApi>([firstApi, secondApi]);
         var manager = new DiagnosticSessionManager(
@@ -303,7 +311,7 @@ public sealed class DiagnosticSessionManagerTests
         var first = await manager.OpenSession("vas6154");
         var request = new AudiAI.Core.ObdII.ObdIIRequest(0x01, 0x00);
 
-        Assert.False((await manager.SendObdRequestAsync("vas6154", request)).Success);
+        Assert.False((await manager.SendObdRequestAsync("vas6154", request, TimeSpan.FromMilliseconds(35))).Success);
         Assert.False(first.IsOpen);
         var second = await manager.OpenSession("vas6154");
 
@@ -313,6 +321,38 @@ public sealed class DiagnosticSessionManagerTests
         Assert.True((await manager.SendObdRequestAsync("vas6154", request)).Success);
         await manager.CloseSession("vas6154");
         Assert.True(secondApi.IsDisposed);
+    }
+
+    [Fact]
+    public async Task Manager_ExposesCorrelatedDtcReadsThroughLiveDataService()
+    {
+        var api = new FakePduApi { NextResponse = [0x43, 0x01, 0x03, 0x00] };
+        var manager = new DiagnosticSessionManager(
+            new FakeDiscoveryService(VasDescriptor()), "unused", (_, _) => throw new InvalidOperationException(),
+            pduApiFactory: () => api);
+        await manager.OpenSession("vas6154");
+        try
+        {
+            var service = new LiveDataService(new SessionObdIIClient(manager));
+            var stored = await service.ReadConfirmedDtcsAsync();
+            api.NextResponse = [0x47, 0x00];
+            var pending = await service.ReadPendingDtcsAsync();
+
+            var fault = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<DtcRecord>>(stored.Value));
+            Assert.Equal(ReadingStatus.Live, stored.Status);
+            Assert.True(stored.CorrelatedResponse);
+            Assert.Equal("P0300", fault.Code);
+            Assert.Equal(DtcStatus.Stored, fault.Status);
+            Assert.Equal(ReadingStatus.Live, pending.Status);
+            Assert.True(pending.CorrelatedResponse);
+            Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<DtcRecord>>(pending.Value));
+            Assert.Collection(api.Sent, storedRequest => Assert.Equal(new byte[] { 0x03 }, storedRequest),
+                pendingRequest => Assert.Equal(new byte[] { 0x07 }, pendingRequest));
+        }
+        finally
+        {
+            await manager.CloseSession("vas6154");
+        }
     }
 
     [Fact]

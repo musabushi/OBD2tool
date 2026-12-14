@@ -30,6 +30,7 @@ internal sealed class FakePduApi : ITp20PduApi
     public const uint CopHandle = 0x2001;
     public const uint HMod = 0x1000_0001;
     public const uint CllHandle = 0x3001;
+    public const uint ResourceId = 0x4017;
 
     public List<string> Calls { get; } = [];
 
@@ -60,6 +61,7 @@ internal sealed class FakePduApi : ITp20PduApi
     public uint? ResponseIdentifierOverride { get; set; }
     public uint EmptyEventResult { get; set; } = PduConstants.ErrEventQueueEmpty;
     public uint CancelResult { get; set; }
+    public Action<uint>? OnCancel { get; set; }
     public uint DisconnectResult { get; set; }
     public uint LastErrorLink { get; private set; }
     public Action? OnModuleConnect { get; set; }
@@ -98,10 +100,15 @@ internal sealed class FakePduApi : ITp20PduApi
     public List<(int CanId, int ResponseCanId)> RequestedCanIds { get; } = [];
 
     public List<PduPin> CreatedPins { get; } = [];
+    public List<(uint Module, uint Bus, uint Protocol, PduPin[] Pins)> ResourceQueries { get; } = [];
+    public OperationResult<IReadOnlyList<uint>> Resources { get; set; } =
+        OperationResult<IReadOnlyList<uint>>.Ok([ResourceId]);
+    public uint CreatedResourceId { get; private set; }
 
     public List<uint> Cancelled { get; } = [];
 
     private uint _activeResponseId;
+    private uint _nextCopHandle = CopHandle;
     private bool _disposed;
 
     public uint Construct()
@@ -147,6 +154,14 @@ internal sealed class FakePduApi : ITp20PduApi
         return 0xC0DE_0001;
     }
 
+    public OperationResult<IReadOnlyList<uint>> GetResourceIds(
+        uint hMod, uint busTypeId, uint protocolId, IReadOnlyList<PduPin> pins)
+    {
+        Calls.Add("GetResourceIds");
+        ResourceQueries.Add((hMod, busTypeId, protocolId, [.. pins]));
+        return Resources;
+    }
+
     public uint CreateComLogicalLink(
         uint hMod,
         uint busTypeId,
@@ -156,6 +171,7 @@ internal sealed class FakePduApi : ITp20PduApi
         out uint cllHandle)
     {
         Calls.Add($"CreateComLogicalLink:bus=0x{busTypeId:X} proto=0x{protocolId:X}");
+        CreatedResourceId = resourceId;
         CreatedPins.Clear();
         CreatedPins.AddRange(pins);
         cllHandle = CllHandle;
@@ -245,7 +261,7 @@ internal sealed class FakePduApi : ITp20PduApi
         Sent.Add(data);
         ExpectedResponseIds.Add(responseIdentifier);
         OnStartSendReceive?.Invoke();
-        copHandle = CopHandle;
+        copHandle = _nextCopHandle++;
 
         if (StartSendReceiveFails)
         {
@@ -261,7 +277,7 @@ internal sealed class FakePduApi : ITp20PduApi
         {
             Events.Enqueue(new PduEvent(
                 PduConstants.ItemTypeResult,
-                CopHandle,
+                copHandle,
                 0,
                 0,
                 0,
@@ -269,7 +285,7 @@ internal sealed class FakePduApi : ITp20PduApi
                 ResponseIdentifierOverride ?? _activeResponseId));
         }
 
-        Events.Enqueue(new PduEvent(PduConstants.ItemTypeStatus, CopHandle, PduConstants.CoPStatusFinished, 0, 0, []));
+        Events.Enqueue(new PduEvent(PduConstants.ItemTypeStatus, copHandle, PduConstants.CoPStatusFinished, 0, 0, []));
         return PduConstants.StatusNoError;
     }
 
@@ -289,6 +305,7 @@ internal sealed class FakePduApi : ITp20PduApi
     {
         Calls.Add("CancelComPrimitive");
         Cancelled.Add(copHandle);
+        OnCancel?.Invoke(copHandle);
         return CancelResult;
     }
 

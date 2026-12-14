@@ -12,6 +12,7 @@ internal static class PduConstants
     internal const uint ItemTypeStatus = 0x1301;
     internal const uint ItemTypeError = 0x1302;
     internal const uint ItemTypeInfo = 0x1303;
+    internal const uint ItemTypeResourceId = 0x1400;
     internal const uint ItemTypeModuleId = 0x1600;
     internal const uint ItemTypeUniqueResponseTable = 0x1700;
 
@@ -45,7 +46,9 @@ internal static class PduConstants
 
     // Error codes used by the session (T_PDU_ERROR).
     internal const uint ErrFunctionFailed = 0x00000001;
+    internal const uint ErrInvalidHandle = 0x00000060;
     internal const uint ErrEventQueueEmpty = 0x00000071;
+    internal const uint EventReceiveTimeout = 0x00000103;
 
     // Reserved handle/id values
     internal const uint IdUndefined = 0xFFFFFFFE;

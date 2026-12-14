@@ -59,6 +59,11 @@ public interface IPduApi : IDisposable
 
     uint GetObjectId(uint objectType, string shortName, out uint objectId);
 
+    /// <summary>Returns the selected module's resource IDs for an exact bus, protocol and DLC pin tuple.</summary>
+    OperationResult<IReadOnlyList<uint>> GetResourceIds(
+        uint hMod, uint busTypeId, uint protocolId, IReadOnlyList<PduPin> pins) =>
+        OperationResult<IReadOnlyList<uint>>.NotSupported("PDUGetResourceIds stöds inte av detta D-PDU API.");
+
     uint CreateComLogicalLink(
         uint hMod,
         uint busTypeId,

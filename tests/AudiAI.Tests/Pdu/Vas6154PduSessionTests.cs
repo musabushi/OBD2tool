@@ -17,6 +17,134 @@ namespace AudiAI.Tests.Pdu;
 /// </summary>
 public sealed class Vas6154PduSessionTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConfiguredReadServices_AllowOnlyTheSelectedServiceFamily(bool obd)
+    {
+        var api = new FakePduApi
+        {
+            NextResponse = obd ? [0x41, 0x00, 0x80, 0, 0, 0] : [0x62, 0xF1, 0x90, 0x41],
+        };
+        await using var session = new Vas6154PduSession(api, services: obd ? PduIsoTpServices.Obd : PduIsoTpServices.Uds);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var obdResult = await session.SendObdRequestAsync(new ObdIIRequest(0x01, 0x00));
+        var udsResult = await session.SendUdsRequestAsync(0x7E0, [0x22, 0xF1, 0x90]);
+
+        Assert.Equal(obd, obdResult.Success);
+        Assert.Equal(!obd, udsResult.Success);
+        Assert.Equal(!obd, session.UdsReadRoute is not null);
+        Assert.Single(api.Sent);
+    }
+
+    [Theory]
+    [InlineData(0, "Ingen D-PDU-resurs")]
+    [InlineData(2, "Tvetydigt D-PDU-resursval")]
+    public async Task OpenAsync_RejectsMissingOrAmbiguousResource(int count, string message)
+    {
+        var api = new FakePduApi
+        {
+            Resources = AudiAI.Core.Abstractions.OperationResult<IReadOnlyList<uint>>.Ok(
+                count == 0 ? [] : [0x4001, 0x4002]),
+        };
+        await using var session = new Vas6154PduSession(api);
+
+        var result = await session.OpenAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains(message, result.Message, StringComparison.Ordinal);
+        Assert.Equal(0u, api.CreatedResourceId);
+        Assert.Empty(api.Sent);
+        Assert.Equal(new[] { "ModuleDisconnect", "Destruct" }, api.Calls.TakeLast(2));
+    }
+
+    [Fact]
+    public async Task OpenAsync_DiscoveryFailurePreservesNativeError()
+    {
+        var api = new FakePduApi
+        {
+            Resources = AudiAI.Core.Abstractions.OperationResult<IReadOnlyList<uint>>.Failed(
+                "PDUGetResourceIds misslyckades (0x00000050)."),
+            LastErrorCode = 0x103,
+            LastErrorExtraInfo = 0x133,
+        };
+        await using var session = new Vas6154PduSession(api);
+
+        var result = await session.OpenAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains("0x00000050", result.Message, StringComparison.Ordinal);
+        Assert.Contains("0x00000133", result.Message, StringComparison.Ordinal);
+        Assert.Equal(0u, api.CreatedResourceId);
+    }
+
+    [Theory]
+    [InlineData(0x03, "4300", 0, false)]
+    [InlineData(0x07, "47010300", 1, true)]
+    [InlineData(0x03, "430203000123", 2, true)]
+    public async Task SendObdRequestAsync_DtcReadUsesNoPidAndValidatesCount(byte mode, string hex, byte count, bool pidLess)
+    {
+        var body = Convert.FromHexString(hex);
+        var api = new FakePduApi { NextResponse = body };
+        await using var session = new Vas6154PduSession(api, physicalAddress: (0x712, 0x756));
+        Assert.True((await session.OpenAsync()).Success);
+
+        var response = await session.SendObdRequestAsync(pidLess ? new ObdIIRequest(mode) : new ObdIIRequest(mode, 0));
+
+        Assert.True(response.Success, response.Message);
+        var decoded = Assert.IsType<ObdIIResponse>(response.Response);
+        Assert.Equal((byte)(mode | 0x40), decoded.Mode);
+        Assert.Equal(count, decoded.DtcCount);
+        Assert.Equal(body[2..], decoded.Data);
+        Assert.Equal(new byte[] { mode }, Assert.Single(api.Sent));
+        Assert.Equal((0x712, 0x756), Assert.Single(api.RequestedCanIds));
+        Assert.Equal(1u, Assert.Single(api.ExpectedResponseIds));
+        Assert.True(session.HasVerifiedEcuResponse);
+    }
+
+    [Theory]
+    [InlineData("43", 1u, DiagnosticReadFailure.InvalidResponse)]
+    [InlineData("430103", 1u, DiagnosticReadFailure.InvalidResponse)]
+    [InlineData("43000300", 1u, DiagnosticReadFailure.InvalidResponse)]
+    [InlineData("4700", 1u, DiagnosticReadFailure.InvalidResponse)]
+    [InlineData("4300", 2u, DiagnosticReadFailure.InvalidResponse)]
+    [InlineData("7F0311", 1u, DiagnosticReadFailure.Unsupported)]
+    [InlineData("7F0322", 1u, DiagnosticReadFailure.NegativeResponse)]
+    [InlineData(null, 1u, DiagnosticReadFailure.NoResponse)]
+    public async Task SendObdRequestAsync_DtcReadDistinguishesFailedResponses(
+        string? hex, uint urid, DiagnosticReadFailure failure)
+    {
+        var api = new FakePduApi
+        {
+            NextResponse = hex is null ? null : Convert.FromHexString(hex),
+            ResponseIdentifierOverride = urid,
+        };
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.SendObdRequestAsync(new ObdIIRequest(0x03));
+
+        Assert.False(result.Success);
+        Assert.Null(result.Response);
+        Assert.Equal(failure, result.Failure);
+        Assert.Equal(failure is DiagnosticReadFailure.Unsupported or DiagnosticReadFailure.NegativeResponse,
+            session.HasVerifiedEcuResponse);
+    }
+
+    [Theory]
+    [InlineData(0x03, 1, "")]
+    [InlineData(0x07, 0, "01")]
+    [InlineData(0x04, 0, "")]
+    public async Task SendObdRequestAsync_DtcPolicyBlocksWritingAndMalformedReads(byte mode, byte pid, string data)
+    {
+        var api = new FakePduApi();
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        Assert.False((await session.SendObdRequestAsync(new ObdIIRequest(mode, pid, Convert.FromHexString(data)))).Success);
+        Assert.Empty(api.Sent);
+    }
     [Fact]
     public async Task SendUdsRequestAsync_UnconfirmedEcuIsRejectedBeforeSending()
     {
@@ -119,6 +247,7 @@ public sealed class Vas6154PduSessionTests
                 "GetObjectId:ISO_15765_3_on_ISO_15765_2",
                 "GetObjectId:HI",
                 "GetObjectId:LOW",
+                "GetResourceIds",
                 "GetObjectId:CP_CanPhysReqId",
                 "GetObjectId:CP_CanRespUSDTId",
                 "CreateComLogicalLink:bus=0x101 proto=0x102",
@@ -131,6 +260,10 @@ public sealed class Vas6154PduSessionTests
         Assert.Equal(
             new[] { new PduPin(6, 0x0103), new PduPin(14, 0x0104) },
             api.CreatedPins);
+        Assert.Equal(FakePduApi.ResourceId, api.CreatedResourceId);
+        var query = Assert.Single(api.ResourceQueries);
+        Assert.Equal((FakePduApi.HMod, 0x0101u, 0x0102u), (query.Module, query.Bus, query.Protocol));
+        Assert.Equal(api.CreatedPins, query.Pins);
         Assert.Equal(
             new[] { (0x7E0, 0x7E8) },
             api.RequestedCanIds);
@@ -534,6 +667,104 @@ public sealed class Vas6154PduSessionTests
         Assert.Contains("avbröts", result.Message, StringComparison.Ordinal);
         Assert.Equal(FakePduApi.CopHandle, Assert.Single(api.Cancelled));
         Assert.False(session.HasVerifiedEcuResponse);
+        Assert.False(session.IsOpen);
+    }
+
+    [Theory]
+    [InlineData(0u, 0x8013u)]
+    [InlineData(0x60u, 0x8012u)]
+    public async Task SendObdRequestAsync_ReusesLinkOnlyAfterMatchingTerminalEvent(uint cancelStatus, uint terminalStatus)
+    {
+        using var cts = new CancellationTokenSource();
+        var api = new FakePduApi
+        {
+            EmitTimeout = true,
+            CancelResult = cancelStatus,
+            OnStartSendReceive = cts.Cancel,
+        };
+        api.OnCancel = cop =>
+        {
+            api.Events.Enqueue(new(0x1301, cop + 1, 0x8013, 0, 0, []));
+            api.Events.Enqueue(new(0x1300, cop, 0, 0, 0, [0x43, 0], 1));
+            api.Events.Enqueue(new(0x1301, cop, terminalStatus, 0, 0, []));
+        };
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var cancelled = await session.SendObdRequestAsync(new ObdIIRequest(0x03), cancellationToken: cts.Token);
+
+        Assert.Equal(DiagnosticReadFailure.Cancelled, cancelled.Failure);
+        Assert.False(session.HasVerifiedEcuResponse);
+        Assert.True(session.IsOpen);
+        Assert.Empty(api.Events);
+        Assert.Equal(FakePduApi.CopHandle, Assert.Single(api.Cancelled));
+
+        api.NextResponse = [0x43, 0x01, 0x03, 0x00];
+        api.EmitTimeout = false;
+        api.OnStartSendReceive = null;
+        var next = await session.SendObdRequestAsync(new ObdIIRequest(0x03));
+
+        Assert.True(next.Success, next.Message);
+        Assert.Equal(new byte[] { 0x03, 0x00 }, next.Response!.Data);
+        Assert.Single(api.Calls, call => call == "Connect");
+        Assert.DoesNotContain("Disconnect", api.Calls);
+    }
+
+    [Fact]
+    public async Task SendObdRequestAsync_CancelSuccessWithoutMatchingTerminalEventRetiresLink()
+    {
+        var api = new FakePduApi { EmitTimeout = true };
+        api.OnCancel = cop =>
+        {
+            api.Events.Enqueue(new(0x1301, cop + 1, 0x8013, 0, 0, []));
+            api.Events.Enqueue(new(0x1300, cop, 0, 0, 0, [0x43, 0], 1));
+        };
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.SendObdRequestAsync(new ObdIIRequest(0x03), TimeSpan.FromMilliseconds(35));
+
+        Assert.Equal(DiagnosticReadFailure.Timeout, result.Failure);
+        Assert.False(session.IsOpen);
+        Assert.False(session.HasVerifiedEcuResponse);
+        Assert.Equal(new[] { "Disconnect", "DestroyComLogicalLink", "ModuleDisconnect", "Destruct" },
+            api.Calls.TakeLast(4));
+        Assert.False((await session.SendObdRequestAsync(new ObdIIRequest(0x03))).Success);
+        Assert.Single(api.Sent);
+    }
+
+    [Fact]
+    public async Task OpenAsync_AfterFailedTeardownRequiresFreshSessionAndPreservesError()
+    {
+        var api = new FakePduApi { EmitTimeout = true, CancelResult = 0x71, DisconnectResult = 0x50 };
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+        var result = await session.SendObdRequestAsync(new ObdIIRequest(0x03), TimeSpan.FromMilliseconds(35));
+
+        Assert.Equal(DiagnosticReadFailure.Timeout, result.Failure);
+        Assert.False(session.IsOpen);
+        var closed = await session.CloseAsync();
+        Assert.False(closed.Success);
+        Assert.Contains("0x00000050", closed.Message, StringComparison.Ordinal);
+        Assert.False((await session.OpenAsync()).Success);
+        Assert.Single(api.Calls, call => call == "Construct");
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task SendObdRequestAsync_StartExceptionRetiresLinkWithUnknownPrimitiveState()
+    {
+        var api = new FakePduApi { OnStartSendReceive = () => throw new InvalidOperationException("test native start") };
+        await using var session = new Vas6154PduSession(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.SendObdRequestAsync(new ObdIIRequest(0x03));
+
+        Assert.Equal(DiagnosticReadFailure.TransportError, result.Failure);
+        Assert.Contains("test native start", result.Message, StringComparison.Ordinal);
+        Assert.False(session.IsOpen);
+        Assert.Empty(api.Cancelled);
+        Assert.Contains("Destruct", api.Calls);
     }
 
     [Fact]
