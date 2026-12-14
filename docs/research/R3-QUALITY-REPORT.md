@@ -1,5 +1,7 @@
 # Phase R3 Research Quality Report
 
+The [T1 protocol validation](T1-PROTOCOL-VALIDATION.md) supersedes this historical review for evidence status, protocol layering, native cancellation and upstream libraries.
+
 **Date**: 2026-12-13
 **Baseline Commit**: `51e8aaa`
 **Researcher**: Automotive Research Agent
@@ -40,7 +42,7 @@ Phase R3 completed: **4 existing skills upgraded**, **4 new specialized skills c
 | AlfaOBD J2534-Sharp | ✅ | Registry + file: `C:\Program Files (x86)\AlfaOBD\J2534-Sharp.dll` v1.0.0.0 MSIL |
 | python-udsoncan | ✅ | GitHub: MIT license, services/ client.py server.py nrc.py iso15765.py |
 | python-can-isotp | ✅ | GitHub: MIT license, params.py socket.py addressing.py |
-| python-OBD | ✅ | GitHub: MIT license, sensors.py OBDCommand.py OBDResponse.py protocols.py |
+| python-OBD | Rechecked at T1 | Upstream package 0.7.3 declares GPL-2.0-only |
 
 ### Documented (from existing knowledge-base)
 | Source | Status | Notes |
@@ -68,9 +70,9 @@ Phase R3 completed: **4 existing skills upgraded**, **4 new specialized skills c
 |---------|---------|-------------------|----------------|
 | python-udsoncan | MIT | ✅ GitHub LICENSE file at commit | 🔄 Planned |
 | python-can-isotp | MIT | ✅ GitHub LICENSE file at commit | 🔄 Planned |
-| python-OBD | MIT | ✅ GitHub LICENSE file at commit | 🔄 Planned |
+| python-OBD | GPL-2.0-only | Upstream package metadata | No approved port |
 | python-can | LGPL-3.0 | ✅ | ❌ Reference only |
-| odxtools | GPL-3.0 | ✅ | ❌ Reference only |
+| odxtools | MIT | Official upstream license | Offline parser, subject to separate dependency/data review |
 | AndrOBD | GPL-3.0 | ✅ | ❌ Reference only |
 | OVMS | GPL-3.0 | ✅ | ❌ Reference only |
 
@@ -83,11 +85,11 @@ Phase R3 completed: **4 existing skills upgraded**, **4 new specialized skills c
 ### No Duplicate Transport Framing
 - ✅ ISO-TP stack centralized in `AudiAI.Communication.Transport.IsoTp` (Package 7)
 - ✅ D-PDU and J2534 adapters call `ITransport.SendAsync/ReceiveAsync`
-- ✅ TP2.0 runs over ISO-TP (resource 805502981 uses `ISO_15765_3_on_ISO_15765_2`)
+- VW TP2.0 has its own CAN transport. VW resource 805502981 references `MSP_VW2000LP_on_TP20` (protocol 100).
 
 ### Cancellation Semantics Separated
 - ✅ D-PDU: `PDUStartComPrimitive` is synchronous blocking
-- ✅ Async wrapper design: `Task.Run` + `CancellationToken` → `PDUCancelComPrimitive`
+- Managed cancellation does not interrupt a blocking native call. Verify VW terminal status and safe link reuse.
 - ✅ Managed timeout cannot cancel native call — explicitly documented
 
 ### VCDS Chassis vs Verified Support

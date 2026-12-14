@@ -10,12 +10,12 @@ Source-backed technical documentation for automotive diagnostic protocols used i
 
 | Aspect | Details | Confidence | Source |
 |--------|---------|------------|--------|
-| **Standard** | SAE J1979 (2002-04 / 2017-DA) / ISO 15031-5 | Documented | SAE Mobilus |
+| **Standards** | SAE J1979 and ISO 15031-5 for conventional emissions diagnostics. J1979DA is the digital annex. J1979-2 covers OBDonUDS. | Documented | [T1 standards and sources](T1-PROTOCOL-VALIDATION.md#research-corrections) |
 | **Modes Implemented** | 01 (Live Data), 02 (Freeze Frame), 03 (Confirmed DTC), 07 (Pending DTC), 09 (Vehicle Info) | Verified (code) | ObdIIProtocol.cs, LiveDataService.cs |
 | **Mode 01 PID 00** | Supported PIDs bitmap (PIDs 01-20) | Documented | J1979 §6.2 |
 | **Mode 01 PID 01** | Monitor status, MIL, DTC count | Documented | J1979 §6.3 |
 | **Mode 02** | Freeze Frame — PID + Frame number | Documented | J1979 §7 |
-| **Mode 03/07** | Confirmed/Pending DTCs (ISO 14229-1 0x19 subfunc 0x02/0x07) | Documented | J1979 §8 |
+| **Mode 03/07** | Confirmed/pending emissions DTCs with no PID. VAS D-PDU rejects these locally at the current checkpoint. | Documented | J1979 §8 |
 | **Mode 09** | VIN (0x02), CALID (0x04), CVN (0x06), ECU Name (0x0A) | Documented | J1979 §9 |
 
 ### PID Decoding (Verified in ObdPidDecode.cs)
@@ -44,7 +44,7 @@ Source-backed technical documentation for automotive diagnostic protocols used i
 | **Services Implemented** | 0x22 (ReadDataByIdentifier), 0x19/0x02 (ReadDTCByStatusMask) | Verified (code) | UdsService.cs, UdsProtocol.cs |
 | **Positive Response** | Service ID + 0x40 (e.g., 0x62 for 0x22) | Documented | ISO 14229-1 Table 12 |
 | **Negative Response** | 0x7F + Request SID + NRC | Documented | ISO 14229-1 Table 13 |
-| **Response Pending** | NRC 0x78 — must retry | Documented | ISO 14229-1 §9.4.5 |
+| **Response Pending** | NRC 0x78 — await a final reply for the outstanding request within the timing budget | Documented | ISO 14229-1 §9.4.5 |
 
 ### Key NRCs (Negative Response Codes)
 
@@ -131,7 +131,7 @@ Source-backed technical documentation for automotive diagnostic protocols used i
 | **Pins** | 6 (HI) and 14 (LOW) | Verified | MDF_VW.xml PIN_ON_MODULE |
 | **Module Type** | VAS6154A (ID=14) | Verified | MDF_VW.xml MODULETYPE |
 
-> **Note**: The VW TP2.0 protocol (`MSP_VW2000LP_on_TP20`) runs over ISO-TP on CAN (pins 6/14), not K-Line. This is the protocol used by PQ35 platform ECUs like the BGU engine in A3 8P.
+> **Note**: VW TP2.0 (`MSP_VW2000LP_on_TP20`) is a separate connection-oriented CAN transport. The ODIS reference observed KWP2000/TP2.0 for ECU 01 on the BSE/SIMOS71 session. Applicability to the older BGU-labeled trial is unconfirmed. [ACTIA IME](https://www.ime-actia.de/en/vehicle-diagnostics/tp1-6-2-0/) · [T1 evidence](T1-PROTOCOL-VALIDATION.md)
 
 ---
 
@@ -140,8 +140,8 @@ Source-backed technical documentation for automotive diagnostic protocols used i
 | Aspect | Details | Confidence | Source |
 |--------|---------|------------|--------|
 | **Standard** | ISO 14230-2 (Data Link), ISO 14230-3 (Application) | Documented | ISO |
-| **Physical Layer** | K-Line (ISO 9141-2) or CAN (TP2.0) | Documented | ISO 14230-2 |
-| **Initialization** | 5-baud init (K-Line) or fast init / TP2.0 | Documented | ISO 14230-2 §5 |
+| **Transport bindings** | K-Line via ISO 14230-2, or a separately selected CAN transport such as VW TP2.0. | Documented | ISO 14230-2 and SAE J2819 |
+| **Initialization** | K-Line variants have their own initialization. VW TP2.0 requires CAN channel establishment. | Documented | ISO 14230-2 and ACTIA IME |
 
 ### VW TP2.0 (Transport Protocol 2.0) on CAN (Verified from MDF_VW.xml 2026-12-13)
 
@@ -155,9 +155,9 @@ Source-backed technical documentation for automotive diagnostic protocols used i
 | **Bus Type** | CAN1 (ISO_11898_2_DWCAN) | Verified | MDF_VW.xml BUSTYPE |
 | **Pins** | 6 (HI) and 14 (LOW) | Verified | MDF_VW.xml PIN_ON_MODULE |
 | **Module Type** | VAS6154A (ID=14) | Verified | MDF_VW.xml MODULETYPE |
-| **Request Prefix** | `0x1A 0x9B` (example from ACTIA) | Documented | ACTIA IME |
-| **Response Prefix** | `0x5A 0x9B` (example from ACTIA) | Documented | ACTIA IME |
-| **Init Sequence** | Documented in ODIS engine.log | Verified (log) | engine.log 2026-12-13 |
+| **Example KWP request** | `0x1A 0x9B` (example from ACTIA) | Documented | ACTIA IME |
+| **Example KWP response** | `0x5A 0x9B` (example from ACTIA) | Documented | ACTIA IME |
+| **ODIS evidence** | KWP2000/TP20 link identification. Exact request and channel bytes remain unconfirmed. | Verified (log) | [Sanitized ODIS summary](../knowledge-base/kwp2000-reference.md) |
 
 ### KWP2000 on K-Line (Verified from MDF_VW.xml)
 
@@ -172,7 +172,7 @@ Source-backed technical documentation for automotive diagnostic protocols used i
 | Service | Description | Confidence |
 |---------|-------------|------------|
 | 0x10 | Start Diagnostic Session | Documented |
-| 0x1A | Read Measuring Values (block) | Documented (VAG) |
+| 0x1A | Read ECU Identification, with ECU-specific record definitions | Documented (VAG) |
 | 0x21 | Read Data By Local Identifier | Documented |
 | 0x22 | Read Data By Common Identifier | Documented |
 | 0x23 | Read Memory By Address | Documented |
@@ -185,7 +185,7 @@ Source-backed technical documentation for automotive diagnostic protocols used i
 | Aspect | Details | Confidence | Source |
 |--------|---------|------------|--------|
 | **Standard** | SAE J3054 / VW proprietary | Documented | SAE J3054, ACTIA IME |
-| **Physical** | K-Line (ISO 9141-2) | Documented | ISO 14230-2 |
+| **Transport** | Connection-oriented CAN. VW OS protocol 101 is VW2000LP over TP1.6 and 104 is KWP1281 over TP1.6. A separate K-Line profile exists for KWP1281. | Documented | [SAE J3054](https://saemobilus.sae.org/standards/j3054_201501-tp16-vehicle-diagnostic-protocol) and installed VW OS MDF |
 | **Use Case** | Pre-2004 VAG (Golf 4, Octavia 1U, A3 8L) | Assumed | Platform history |
 
 > **Gap**: No implementation in DiagCore. Requires separate investigation (R3-3).
@@ -268,7 +268,7 @@ Source-backed technical documentation for automotive diagnostic protocols used i
 |--------|---------|------------|--------|
 | **Standard** | ISO 22901 (ODX 2.0.1 / 2.2.0) | Documented | ASAM |
 | **Use Case** | Diagnostic data exchange (ECU variants, DIDs, services, parameters) | Documented | ASAM MCD-2 D |
-| **Tools** | odxtools (GPL-3.0) — reference only | Documented | GitHub |
+| **Tools** | odxtools (MIT upstream) — Python ODX parsing reference | Documented | GitHub |
 
 ---
 
@@ -295,7 +295,7 @@ Application Layer
 Transport Layer
     ├── ISO-TP (ISO 15765-2) → Segmentation, Flow Control
     ├── TP2.0 (VW)           → KWP2000 on CAN
-    └── TP1.6 (VW)           → KWP2000 on K-Line (planned)
+    └── TP1.6 (VW)           → connection-oriented CAN transport; VW2000LP or KWP1281 profile
             │
 Data Link Layer
     ├── CAN (ISO 11898)      → 500 kbps HS, pins 6/14

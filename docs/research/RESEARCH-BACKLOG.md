@@ -26,11 +26,11 @@ Prioritized research tasks for DiagCore AI. Update status as work progresses.
 
 | ID | Task | Priority | Status | Confidence | Notes |
 |----|------|----------|--------|------------|-------|
-| R2-1 | Research python-OBD (OBD-II PID support, ELM327) | High | ✅ Done | Verified | MIT; key files: obd/OBDCommand.py, sensors.py, protocols.py |
+| R2-1 | Research python-OBD (OBD-II PID support, ELM327) | High | ✅ Done | Verified | GPL-2.0-only at T1; use applicable standards for PID definitions |
 | R2-2 | Research python-udsoncan (UDS client, ISO-TP) | High | ✅ Done | Verified | MIT; key files: udsoncan/services/, iso15765.py, client.py |
 | R2-3 | Research python-can (CAN interfaces, isotp) | High | ✅ Done | Verified | LGPL-3.0; reference only for CAN abstraction patterns |
 | R2-4 | Research python-can-isotp (ISO-TP implementation) | High | ✅ Done | Verified | MIT; key files: isotp/params.py, socket.py, addressing.py |
-| R2-5 | Research odxtools (ODX parsing, ASAM) | High | ✅ Done | Verified | GPL-3.0; reference only for ODX format understanding |
+| R2-5 | Research odxtools (ODX parsing, ASAM) | High | ✅ Done | Verified | MIT upstream; Python ODX parser, with dependency and data rights review |
 | R2-6 | Research EdiabasLib (BMW/EDIABAS, maybe VAG) | Medium | ⏳ Pending | — | Not investigated |
 | R2-7 | Research AndrOBD (Android, ELM327, VAG) | Medium | ✅ Done | Verified | GPL-3.0; reference for VAG KWP1281/TP2.0/measuring blocks |
 | R2-8 | Research OVMS (Open Vehicle Monitoring System) | Medium | ✅ Done | Verified | GPL-3.0; reference for VAG vehicle modules (e-Golf, e-tron) |
@@ -111,11 +111,11 @@ Prioritized research tasks for DiagCore AI. Update status as work progresses.
 | R1-13 | Document VAS 6154A DoIP | 2026-12-13 | Documented | MDF_VW.xml has DoIP profile |
 | R1-14 | Extract ODIS KWP2000 log | 2026-12-13 | Verified | kwp2000-reference.md |
 | R1-15 | Map VW D-PDU resource IDs | 2026-12-13 | Verified | MDF_VW.xml RESOURCE entries |
-| R2-1 | Research python-OBD | 2026-12-13 | Verified | MIT, OBD-II PID database, scaling formulas |
+| R2-1 | Research python-OBD | 2026-12-13 | Rechecked at T1 | GPL-2.0-only; OBD-II reference |
 | R2-2 | Research python-udsoncan | 2026-12-13 | Verified | MIT, UDS services 0x10-0x85, ISO-TP stack |
 | R2-3 | Research python-can | 2026-12-13 | Verified | LGPL-3.0, CAN interface abstraction only |
 | R2-4 | Research python-can-isotp | 2026-12-13 | Verified | MIT, ISO-TP state machine, flow control |
-| R2-5 | Research odxtools | 2026-12-13 | Verified | GPL-3.0, ODX parsing reference only |
+| R2-5 | Research odxtools | 2026-12-13 | Rechecked at T1 | MIT upstream; offline ODX parsing reference |
 | R2-7 | Research AndrOBD | 2026-12-13 | Verified | GPL-3.0, VAG KWP1281/TP2.0/measuring blocks reference |
 | R2-8 | Research OVMS | 2026-12-13 | Verified | GPL-3.0, VAG vehicle modules reference |
 | R2-9 | Research Scapy automotive | 2026-12-13 | Verified | GPL-2.0, protocol structure reference |

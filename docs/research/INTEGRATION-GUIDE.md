@@ -53,7 +53,7 @@ Primary Skills:
   - ecu-topology-discovery     # Multi-ECU Auto Scan, URID table
 
 Activation Triggers:
-  - Implementing D-PDU async wrapper with cancellation
+  - Qualifying D-PDU cancellation completion and link reuse
   - Fixing J2534 `request + 8` address pairing
   - Porting python-udsoncan UDS services
   - Porting python-can-isotp ISO-TP stack
@@ -66,7 +66,7 @@ Primary Skills:
   - vehicle-identification      # VIN decode, profile selection, fallback
   - vag-diagnostics            # VCDS labels, AutoScan.txt, measuring values
   - ecu-topology-discovery     # Profile-driven ECU catalog
-  - automotive-library-integration  # PID database from python-OBD
+  - automotive-library-integration  # source and license verification
   - dotnet-wpf-engineer        # UI implementation
 
 Activation Triggers:
@@ -92,13 +92,13 @@ All Agents:
 ### Diagnostics Agent
 | Finding | Source | Action |
 |---------|--------|--------|
-| TP2.0 resource `805502981` for BGU engine | MDF_VW.xml | Use in D-PDU session for PQ35 |
+| TP2.0 resource `805502981` on CAN1 | VW OS 34.0.0 MDF | Candidate for the ODIS-observed TP20 route. Verify vehicle identity and exact service. |
 | ISO-TP params: PhysReq=0x7E0, RespUSDT=0x7E8, Format=5, BS=0, STmin=0 | MDF_VW.xml COMPARAM_REF | Configure transport layer |
 | `request + 8` bug in J2534 | `ecu-addressing.md`, code review | Replace with profile address pairs |
 | MongoosePro registered via OpenPort 2.0, not SAE J2534 key | Registry `HKLM\SOFTWARE\WOW6432Node\OpenPort 2.0 J2534 Drivers` | Use correct registry path for discovery |
-| D-PDU `PDUStartComPrimitive` is synchronous blocking | `dpdu-api-reference.md` | Async wrapper with `PDUCancelComPrimitive` |
+| D-PDU `PDUStartComPrimitive` is synchronous blocking | `dpdu-api-reference.md` | Verify native call duration, CoP terminal status and cleanup |
 | URID table set offline, activated on Connect | ISO 22900-2 §8.4.28 | Build from profile per ECU |
-| 17 KWP2000CAN20 links IDENTIFIED in ODIS log | `kwp2000-reference.md` | Gateway routes Engine (01) + 16 others |
+| 17 KWP2000CAN20 links IDENTIFIED in ODIS log | `kwp2000-reference.md` | Logical link status for that ODIS session |
 
 ### Application Agent
 | Finding | Source | Action |
@@ -120,7 +120,7 @@ All Agents:
 | `Vas6154PduSession.cs` sync → async | HIGH | Add `ExchangeAsync` alongside existing; mark sync obsolete |
 | `J2534DiagnosticSession.cs` `request+8` fix | HIGH | Use `EcuDefinition.PhysicalResponseId` from profile |
 | `AutoScanViewModel` hardcoded addresses | HIGH | Iterate `PlatformEcuCatalog` or AutoScan.txt `00` |
-| `ObdPidDecode.cs` partial → python-OBD port | MEDIUM | Port `sensors.py` formulas; add PID 0x00 bitmap support |
+| OBD PID decoding coverage | MEDIUM | Use applicable standards and independent vectors where a gap is shown |
 | `VagLabelLibrary` integration with profile | MEDIUM | Auto-lookup part number from Auto Scan result |
 | `THIRD-PARTY-NOTICES.md` missing | LOW | Create before first MIT port lands |
 
@@ -130,9 +130,9 @@ All Agents:
 
 | Assumption | Risk | Verification Needed |
 |------------|------|---------------------|
-| `PDUCancelComPrimitive` unblocks `PDUStartComPrimitive` reliably | High (T1 gate) | Hardware test with VAS 6154A |
-| TP2.0 init sequence per ECU variant from ODIS log + ACTIA | High (PQ35 baseline) | Test on BGU engine |
-| Resource ID `805502981` portable across D-PDU versions | Medium | Read from MDF at runtime |
+| VW CoP reaches a confirmed terminal state before safe link reuse | High (T1 gate) | Hardware test with VAS 6154A |
+| TP2.0 init sequence per ECU variant from ODIS log + ACTIA | High (PQ35 baseline) | Confirm this vehicle and ECU before qualifying the candidate route |
+| Resource ID `805502981` portable across D-PDU versions | Medium | Resolve the supported tuple through the runtime API |
 | MongoosePro JLR works with current hardware | High (T2 gate) | `ERR_DEVICE_NOT_CONNECTED` in logs |
 | `AutoScan.txt` address `00` = full scan for all PQ35/MQB | Medium | Verify on multiple platforms |
 | VCDS label redirect "exact index letter > prefix" always correct | Low | Test with known part numbers |
@@ -147,7 +147,7 @@ All Agents:
 - [ ] Create `THIRD-PARTY-NOTICES.md` template
 - [ ] Port python-can-isotp → `AudiAI.Communication.Transport.IsoTp`
 - [ ] Port python-udsoncan UDS services (0x22, 0x19, 0x10) → `AudiAI.Communication.Uds.Services`
-- [ ] Port python-OBD PID database → `AudiAI.Core.ObdII.ObdPidDatabase`
+- [ ] Validate any missing PID definitions against the applicable standard
 - [ ] Add wire vector tests for each ported component
 
 ### Week 2-3: Vehicle Identification (Package 3)
@@ -162,12 +162,12 @@ All Agents:
 - [ ] Profile-driven ECU catalog loader
 - [ ] Auto Scan algorithm: iterate catalog, configure link per ECU
 - [ ] D-PDU: Build URID table from profile; J2534: filter per ECU
-- [ ] Gateway routing discovery: read 0x7F0 for routed ECUs
+- [ ] Qualify a source-backed gateway route and its actual service scope
 
 ### Week 4-5: VAS 6154A Recovery (Package 1)
-- [ ] Async D-PDU wrapper: `Task.Run` + `CancellationToken` → `PDUCancelComPrimitive`
+- [ ] Qualify VW cancellation terminal status and safe cleanup before link reuse
 - [ ] Per-ECU URID table from profile `PhysicalRequestId/ResponseId`
-- [ ] TP2.0 resource `805502981` selection for BGU engine
+- [ ] Evaluate TP2.0 resource `805502981` for a confirmed ECU that uses the observed route
 - [ ] Error classification: Timeout/TransportError/NegativeResponse/ResponsePending/InvalidResponse/ValidEmpty/Success
 - [ ] CoP+URID correlation verification
 
@@ -179,7 +179,7 @@ All Agents:
 - [ ] x86 host IPC health checks
 
 ### Week 6: Coverage & UX (Packages 6, 4)
-- [ ] OBD-II PID coverage from python-OBD port
+- [ ] OBD-II PID coverage from standard definitions and independent vectors
 - [ ] VAG measuring blocks from VCDS `.lbl` via `VagLabelLibrary`
 - [ ] Catalog auto-lookup after Auto Scan
 - [ ] Report generation with sanitized data

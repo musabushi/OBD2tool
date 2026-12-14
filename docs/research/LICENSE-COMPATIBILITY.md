@@ -49,7 +49,7 @@ DiagCore AI is a **commercial/proprietary** Windows diagnostic application. This
 
 | Library | License | What to Extract |
 |---------|---------|-----------------|
-| python-OBD | MIT | PID definitions, scaling formulas, Mode 01/02/09 logic |
+| odxtools | MIT upstream | Offline Python ODX parser. Qualify dependencies and input-data rights separately. |
 | python-udsoncan | MIT | UDS service classes, NRC codes, ISO-TP integration patterns |
 | python-can-isotp | MIT | ISO-TP state machine, flow control, addressing modes |
 | Scapy (automotive layers) | GPL-2.0 | **Reference only** — protocol structure, test vectors |
@@ -59,7 +59,7 @@ DiagCore AI is a **commercial/proprietary** Windows diagnostic application. This
 
 | Library | License | Use Case |
 |---------|---------|----------|
-| odxtools | GPL-3.0 | ODX parsing — **reference format only** |
+| python-OBD | GPL-2.0-only | ELM327 Python library. Use standards and independent vectors for DiagCore PID definitions. |
 | AndrOBD | GPL-3.0 | VAG KWP1281/TP2.0 — **reference logic only** |
 | OVMS | GPL-3.0 | VAG vehicle modules — **reference logic only** |
 | python-can | LGPL-3.0 | CAN interfaces — **avoid, use Microsoft.Extensions or native** |
@@ -129,7 +129,7 @@ Maintain `THIRD-PARTY-NOTICES.md` in project root.
 |------|----------|-----------|
 | 2026-12-13 | Use python-udsoncan as UDS reference | MIT, comprehensive, well-tested |
 | 2026-12-13 | Use python-can-isotp as ISO-TP reference | MIT, clean state machine |
-| 2026-12-13 | Use python-OBD PID database | MIT, validated scaling formulas |
+| 2026-12-14 | Use standard definitions for OBD PID work | python-OBD 0.7.3 declares GPL-2.0-only. [Revision and source review](T1-PROTOCOL-VALIDATION.md#upstream-suitability) |
 | 2026-12-13 | Reference AndrOBD/OVMS for VAG quirks only | GPL — clean room reimplementation |
 | 2026-12-13 | No GPL code in DiagCore source tree | Proprietary product requirement |
 

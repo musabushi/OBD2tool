@@ -4,7 +4,7 @@ description: Implementera och validera fordonsdiagnostikprotokoll: ISO-TP, UDS, 
 activation:
   - Implementing new diagnostic protocol services (UDS 0x22, 0x19, KWP2000 0x1A, OBD-II Modes)
   - Adding transport framing (ISO-TP segmentation/reassembly, TP2.0, DoIP)
-  - Porting/adapting python-udsoncan, python-can-isotp, python-OBD (MIT licensed)
+  - Reviewing upstream UDS and ISO-TP references with scoped license checks
   - Designing protocol state machines and error handling
 ---
 
@@ -22,23 +22,22 @@ activation:
 
 | Library | License | Key Components to Port | Status |
 |---------|---------|------------------------|--------|
-| **python-udsoncan** | MIT ✅ | `services/ReadDataByIdentifier`, `services/ReadDTCByStatusMask`, `services/SecurityAccess`, `client.py`, `server.py`, `nrc.py` | 🔄 Not started |
-| **python-can-isotp** | MIT ✅ | `params.py` (BS, STmin, WFTmax), `socket.py` (state machine), `addressing.py` (normal/extended/mixed) | 🔄 Not started |
-| **python-OBD** | MIT ✅ | `sensors.py` (PID database + formulas), `OBDCommand.py`, `OBDResponse.py`, `protocols.py` | 🔄 Not started |
+| **python-udsoncan** | MIT ✅ | `ReadDataByIdentifier.py`, `ReadDTCInformation.py`, `client.py`, `connections.py`, `ResponseCode.py` | 🔄 Not started |
+| **python-can-isotp** | MIT ✅ | `isotp/protocol.py`, `isotp/address.py`, `isotp/tpsock/` | 🔄 Not started |
 
-> **License Compliance**: All three are MIT — can be freely adapted with copyright notice preserved. See `docs/research/LICENSE-COMPATIBILITY.md`.
+Use revision-pinned MIT references where a gap is proven. The upstream python-OBD package declares GPL-2.0-only. Use standards and independent vectors for PID work. [T1 upstream validation](../../../docs/research/T1-PROTOCOL-VALIDATION.md#upstream-suitability)
 
 ### Protocol Stack Separation (Mandatory)
 
 ```
 Application Layer
     ├── OBD-II (SAE J1979) → Modes 01, 02, 03, 07, 09
-    ├── UDS (ISO 14229)    → 0x22, 0x19/0x02, 0x10, 0x27, 0x28
-    └── KWP2000 (ISO 14230) → 0x10, 0x1A, 0x21, 0x22, 0x30
+    ├── UDS (ISO 14229)    → read-only 0x22 and 0x19/0x02
+    └── KWP2000 (ISO 14230) → variant-qualified read services
             │
 Transport Layer
     ├── ISO-TP (ISO 15765-2) → Segmentation, Flow Control, Addressing modes
-    ├── TP2.0 (VW)           → MSP_VW2000LP_on_TP20 over ISO-TP
+    ├── TP1.6 / TP2.0 (VW)  → distinct connection-oriented CAN transports
     └── DoIP (ISO 13400)     → Vehicle ID, Routing Activation, Diagnostic
             │
 Adapter Abstraction
@@ -67,24 +66,19 @@ Adapter Abstraction
 |----------|-------|
 | Protocol | `MSP_VW2000LP_on_TP20` |
 | Bus | CAN1 HS pins 6/14 |
-| Request Prefix | `1A 9B` (per ACTIA IME) |
-| Response Prefix | `5A 9B` (per ACTIA IME) |
-| Init Sequence | Per ODIS engine.log 2026-12-13 |
+| Example KWP request and response | `1A 9B` and `5A 9B` in the ACTIA trace. Applicability to the ODIS SIMOS ECU is unconfirmed. |
+| ODIS evidence | KWP2000/TP20 link and ECU identification. Exact start and request bytes are unconfirmed. |
 
 ### UDS Services — Implementation Priority
 | Service | SID | Subfunction | Status | Python-udsoncan Reference |
 |---------|-----|-------------|--------|---------------------------|
 | ReadDataByIdentifier | 0x22 | — | ✅ Simulator | `services/ReadDataByIdentifier.py` |
-| ReadDTCByStatusMask | 0x19 | 0x02 | ✅ Simulator | `services/ReadDTCByStatusMask.py` |
-| DiagnosticSessionControl | 0x10 | 0x01/0x03 | 🔄 Needed | `services/DiagnosticSessionControl.py` |
-| SecurityAccess | 0x27 | Seed/Key | 🔄 Needed | `services/SecurityAccess.py` |
-| CommunicationControl | 0x28 | — | 🔄 Needed | `services/CommunicationControl.py` |
+| ReadDTCByStatusMask | 0x19 | 0x02 | ✅ Simulator | `services/ReadDTCInformation.py` |
 
 ### KWP2000/TP2.0 Services — Implementation Priority
 | Service | SID | Description | Status |
 |---------|-----|-------------|--------|
-| StartDiagnosticSession | 0x10 | Session control | 🔄 Needed |
-| ReadMeasuringValues | 0x1A | Block read (VAG-specific) | 🔄 Needed |
+| Read ECU Identification | 0x1A | Variant-qualified identification record | Probe candidate |
 | ReadDataByLocalIdentifier | 0x21 | Local DID | 🔄 Needed |
 | ReadDataByCommonIdentifier | 0x22 | Standard DID | 🔄 Needed |
 | InputOutputControl | 0x30 | IO control (blocked by policy) | ❌ Blocked |
@@ -113,16 +107,9 @@ Adapter Abstraction
 // 5. Test vectors: FF+CF, FC.WAIT, FC.OVFLW, BS=0, STmin variations
 ```
 
-### 3. Port python-OBD PID Database
-```csharp
-// Target: AudiAI.Core.ObdII.ObdPidDatabase
-// Steps:
-// 1. Extract PID definitions from `obd/sensors.py` (name, formula, unit, min/max)
-// 2. Convert to C# records: `ObdPidDefinition(Pid, Name, Formula, Unit, Range)`
-// 3. Implement `Decode(byte[] payload) → PhysicalValue` per formula
-// 3. Mode 01/02/09 command/response parsing
-// 4. Test vectors: Known PID responses from standard
-```
+### 3. Validate an OBD PID definition
+
+Verify the definition against the applicable standard revision. Reuse the existing model for unit, layout and scaling. Validate with independently constructed positive and malformed wire vectors.
 
 ## Relevant API Contracts
 
@@ -160,9 +147,9 @@ record ReadDataByIdentifierResponse(IReadOnlyList<DidValue> Values);
 |---------|--------|-----|
 | Mixing transport framing with service logic | Cannot swap transport | Strict layer separation: transport returns complete payload |
 | Hardcoding CAN IDs (0x7E0/0x7E8) | Only engine ECU works | Use `EcuDefinition.PhysicalRequestId/ResponseId` from profile |
-| Not handling NRC 0x78 (ResponsePending) | Premature timeout | Retry with P2* timing; configurable max retries |
+| Not handling NRC 0x78 (ResponsePending) | Premature timeout | Await the final response on the outstanding request within P2* and the operation deadline |
 | Ignoring ISO-TP Flow Control | Multi-frame fails | Implement FC parsing: BS, STmin, WFTmax |
-| Duplicating framing in D-PDU + J2534 | Inconsistent behavior | Single ISO-TP implementation; adapters only handle link |
+| Duplicating framing in D-PDU + J2534 | Inconsistent behavior | Keep raw-CAN framing separate from D-PDU and J2534 ISO15765 payload handling |
 
 ## Testing Requirements
 - **Wire vectors** for each service: positive, negative (NRC), pending (0x78), invalid

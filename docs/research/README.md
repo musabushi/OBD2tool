@@ -1,5 +1,7 @@
 # DiagCore AI — Automotive Diagnostic Research
 
+Use the [T1 protocol validation](T1-PROTOCOL-VALIDATION.md) for checked implementation inputs. It supersedes conflicting vehicle, transport, cancellation and library claims in the historical research reports, including the unmerged R4/R5 material at `1e91190`.
+
 Systematic research for the Audi AI Diagnostic System (DiagCore AI). This directory contains structured findings from the research phases defined in the automotive-research skill.
 
 ## Research Phases

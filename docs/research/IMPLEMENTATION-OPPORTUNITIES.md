@@ -116,7 +116,7 @@ interface IActiveLink {
 |-------------|--------------|----------|
 | **Port python-udsoncan UDS services** | 2-3 weeks | MIT license — adapt `ReadDataByIdentifier`, `ReadDTCByStatusMask`, NRC handling |
 | **Port python-can-isotp ISO-TP** | 1-2 weeks | MIT license — adapt state machine for .NET |
-| **Use python-OBD PID database** | 1 week | MIT license — extract PID definitions, formulas |
+| **Validate PID coverage from standards** | Scope by service | Use revision-specific definitions and independently constructed vectors |
 | **Adopt VCDS label parser** | 2 weeks | Clean-room from format analysis (R1-5) |
 | **Generate ECU catalog from ODX** | 3-4 weeks | Requires licensed ODX — runtime import only |
 | **Auto-generate DID/PID models** | 1 week | T4 templates or source generators from CSV/JSON |
@@ -129,10 +129,10 @@ interface IActiveLink {
 |------|----------------|---------|-------------|
 | **ISO-TP Stack** | Port `python-can-isotp` | MIT | Core transport layer |
 | **UDS Services** | Port `python-udsoncan` | MIT | `AudiAI.Communication/Uds/` |
-| **OBD-II PIDs** | Port `python-OBD` PID db | MIT | `AudiAI.Core/ObdII/` |
+| **OBD-II PIDs** | Applicable SAE/ISO definition | Independently sourced values and test vectors | `AudiAI.Core/ObdII/` |
 | **CAN Interface (PC)** | `PCAN-Basic` / `Kvaser` | Proprietary | Hardware-specific adapters |
 | **J2534** | Current `J2534NativeApi` | — | Keep, improve filter handling |
-| **D-PDU** | Current `PduApi` | — | Keep, add async wrapper |
+| **D-PDU** | Current `PduApi` | — | Keep, qualify native terminal status and safe link reuse |
 | **ODX Parsing** | Runtime-only, licensed | Proprietary | Optional import feature |
 
 ---

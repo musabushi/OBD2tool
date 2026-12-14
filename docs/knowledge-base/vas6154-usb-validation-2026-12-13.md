@@ -1,6 +1,6 @@
 # VAS 6154A över USB den 13 december 2026
 
-Fysiskt läsprov med användarens VAS 6154A på Audi A3 8P 2007 med 1.6 BGU och tändningen på. Windows 26H2, build 26300.10253. Ett x64-testverktyg anropade applikationens befintliga `Vas6154PduSession` från den byggda UI-1-versionen. Bascommit var `51e8aaa` med lokala ändringar. VW OS-paketets `PDUAPI_VW.dll` hade filversion 34.0.0. Testet gick direkt via D-PDU utan transportfallback.
+Fysiskt läsprov med användarens VAS 6154A och tändningen på. Den ursprungliga provnoten anger Audi A3 8P 2007 med 1.6 BGU. Fordonsidentiteten och motorkoden verifierades inte i provet. Windows 26H2, build 26300.10253. Ett x64-testverktyg anropade applikationens befintliga `Vas6154PduSession` från den byggda UI-1-versionen. Bascommit var `51e8aaa` med lokala ändringar. VW OS-paketets `PDUAPI_VW.dll` hade filversion 34.0.0. Testet gick direkt via D-PDU utan transportfallback. [T1:s identitetskontroll](../research/T1-PROTOCOL-VALIDATION.md#vehicle-identity)
 
 | Steg | Fysiskt resultat |
 |---|---|

@@ -23,16 +23,16 @@ Universal vehicle knowledge for Audi, Volkswagen, Škoda, SEAT, CUPRA, Volkswage
 
 ## Audi A3 8P (PQ35) — Reference Profile
 
-> **Status**: Verified as project baseline (AudiA3_8P_Bgu.cs)
+> **Status**: BGU is a project catalog definition. The separate ODIS record names BSE/SIMOS71. The historical vehicle linkage is unconfirmed. [T1 vehicle evidence](T1-PROTOCOL-VALIDATION.md#vehicle-identity)
 
 | Property | Value | Confidence |
 |----------|-------|------------|
 | **Model** | A3 8P | Verified |
 | **Platform** | PQ35 | Verified |
 | **Years** | 2003-2013 | Verified |
-| **Engine (baseline)** | 1.6 MPI BGU | Verified |
+| **Catalog engine** | 1.6 MPI BGU | Catalog definition only |
 | **Transmission** | Manual (02Q) | Verified |
-| **Gateway** | CAN Gateway (19) @ 0x7ED/0x7F0 | Verified |
+| **Gateway** | Logical address 19 in the ODIS session | Physical route unconfirmed |
 | **Diagnostic Protocols** | KWP2000/TP2.0 (engine), UDS (newer ECUs) | Verified |
 | **CAN Bus** | High-speed (500 kbps) pins 6/14 | Verified |
 | **K-Line** | Pin 7 (legacy) | Documented |
@@ -41,7 +41,7 @@ Universal vehicle knowledge for Audi, Volkswagen, Škoda, SEAT, CUPRA, Volkswage
 
 | Addr | VCDS Block | ECU Name | Protocol | Confidence |
 |------|------------|----------|----------|------------|
-| 0x7E0 | 01 | Engine | KWP2000/TP2.0 | Verified (ODIS log) |
+| Unconfirmed | 01 | Engine | KWP2000/TP2.0 in the ODIS session | Logical address and transport observed |
 | 0x7E1 | 02 | Transmission | KWP2000/TP2.0 | Unconfirmed |
 | 0x7E2 | 03 | ABS/ESP | UDS | Unconfirmed |
 | 0x7E3 | 04/44/74 | Steering/Level | UDS | Unconfirmed |
@@ -54,8 +54,7 @@ Universal vehicle knowledge for Audi, Volkswagen, Škoda, SEAT, CUPRA, Volkswage
 | 0x7EA | 72 | Door Rear Right | UDS | Unconfirmed |
 | 0x7EB | 11/13 | Engine II / ACC | UDS/KWP | Unconfirmed |
 | 0x7EC | 76 | Park Assist | UDS | Unconfirmed |
-| 0x7ED | 19/65/77/75 | Gateway/Tire/Phone/Telematics | UDS | Verified (ODIS) |
-| 0x7F0 | 19 | Gateway (physical diag) | UDS | Verified |
+| Unconfirmed | 19 | Gateway | KWP2000/TP2.0 link in the ODIS status overview | Logical address observed |
 | 0x7F1 | 15 | Airbag/SRS | UDS | Unconfirmed |
 | 0x7F2 | 17 | Instrument Cluster | UDS | Unconfirmed |
 | 0x7F3 | 25 | Immobilizer | UDS/KWP | Unconfirmed |
@@ -69,7 +68,7 @@ Universal vehicle knowledge for Audi, Volkswagen, Škoda, SEAT, CUPRA, Volkswage
 
 | Code | Displacement | Type | Fuel | Models | ECU Variant | Confidence |
 |------|--------------|------|------|--------|-------------|------------|
-| **BGU** | 1.6L | MPI | Petrol | A3 8P, Golf 5 | Simos 7.1 | Verified |
+| **BGU** | 1.6L | MPI | Petrol | A3 8P, Golf 5 | Verify per variant | Catalog entry; observed test vehicle unconfirmed |
 | BSE | 1.6L | MPI | Petrol | A3 8P, Golf 5 | Simos 7.1 | Documented |
 | BSF | 1.6L | MPI | Petrol | Golf 5 | Simos 7.1 | Documented |
 | BLF | 1.6L | FSI | Petrol | A3 8P, Golf 5 | MED 17.5 | Documented |
@@ -98,21 +97,11 @@ Universal vehicle knowledge for Audi, Volkswagen, Škoda, SEAT, CUPRA, Volkswage
 
 ## Gateway Topology
 
-### PQ35 (A3 8P) — Verified from ODIS Log
+### ODIS logical topology evidence
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    CAN Gateway (19)                         │
-│              Physical Diag: 0x7F0  Logical: 0x7ED           │
-├─────────────┬─────────────┬─────────────┬───────────────────┤
-│  Powertrain │   Chassis   │    Body     │   Infotainment    │
-│   (0x7E0)   │   (0x7E2)   │   (0x7E5)   │    (0x7E7)        │
-│  Engine 01  │  ABS/ESP 03 │  Comfort 46 │   Radio 56        │
-│  Trans 02   │  Steering 44│  Doors 52/62│   Nav 37          │
-└─────────────┴─────────────┴─────────────┴───────────────────┘
-```
+The ODIS log lists identified KWP2000CAN20 links, including engine 01 and gateway 19. The record does not establish physical request/response CAN IDs. Use only separately verified routes for a selected ECU and vehicle.
 
-### MQB — Documented (Reference)
+### MQB topology assumptions
 
 - Domain-based gateway (Central GW 19)
 - Separate domains: Powertrain, Chassis, Body, Infotainment, ADAS
@@ -125,8 +114,8 @@ Universal vehicle knowledge for Audi, Volkswagen, Škoda, SEAT, CUPRA, Volkswage
 
 | ECU Generation | Platform | Protocol | Transport | Examples |
 |----------------|----------|----------|-----------|----------|
-| **Legacy (pre-2004)** | PQ24, PQ34 | KWP1281 | K-Line (ISO 9141-2) / TP1.6 | Golf 4, Octavia 1U |
-| **PQ35 Early (2003-2007)** | PQ35 | KWP2000 | TP2.0 on CAN | A3 8P BGU, Golf 5 |
+| **Legacy (pre-2004)** | PQ24, PQ34 | KWP1281 | K-Line or CAN TP1.6, depending on ECU and profile | Golf 4, Octavia 1U |
+| **PQ35 Early (2003-2007)** | PQ35 | KWP2000 | TP2.0 on CAN | ODIS BSE/SIMOS71 session; verify individual vehicles |
 | **PQ35 Late (2007-2013)** | PQ35 | UDS | ISO-TP on CAN | A3 8P facelift, Golf 6 |
 | **MQB (2012+)** | MQB | UDS | ISO-TP on CAN / DoIP | Golf 7, A3 8V |
 | **MLB (2007+)** | MLB | UDS | ISO-TP on CAN / DoIP | A4 B8, Q5 |
@@ -150,7 +139,7 @@ Universal vehicle knowledge for Audi, Volkswagen, Škoda, SEAT, CUPRA, Volkswage
 
 | Limitation | Impact | Confidence |
 |------------|--------|------------|
-| **Engine code not in VIN** | Must read from ECU (DID F190/F191) | Verified |
+| **Engine code not in VIN** | Check engine marking, service record, or an explicit variant-specific engine-code source | Verified |
 | **Trim level not in VIN** | Cannot determine equipment from VIN alone | Verified |
 | **Gateway config not in VIN** | Must scan for actual topology | Verified |
 | **Protocol per ECU not in VIN** | Must probe per address | Verified |

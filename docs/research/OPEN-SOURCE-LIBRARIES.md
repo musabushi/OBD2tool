@@ -19,34 +19,23 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 ## Python Libraries (Porting Candidates)
 
 ### python-OBD
-| Property | Value |
-|----------|-------|
-| **Repo** | https://github.com/brendan-w/python-OBD |
-| **License** | MIT ✅ |
-| **Language** | Python 3.7+ |
-| **Stars** | ~3,000 |
-| **Last Commit** | 2024 |
-| **Protocols** | OBD-II (Modes 01-09), ELM327/STN1110 |
-| **Key Features** | Async support, PID database, command queue, OBD simulator |
-| **Key Source Files** | `obd/OBDCommand.py`, `obd/OBDResponse.py`, `obd/sensors.py`, `obd/protocols.py` |
-| **Portability** | High — clean OO design, PID definitions reusable |
-| **Gaps** | No UDS, no ISO-TP, no KWP2000, ELM327-specific |
-| **Verdict** | **Good reference for OBD-II PID definitions and scaling formulas** |
+
+The upstream [package metadata](https://github.com/brendan-w/python-OBD/blob/master/pyproject.toml) for 0.7.3 declares GPL-2.0-only. This Python/ELM327 package is a scoped reference. Use the applicable standards and independent vectors for DiagCore PID definitions, scaling and decoding.
 
 ### python-udsoncan
 | Property | Value |
 |----------|-------|
-| **Repo** | https://github.com/pierre-rouleau/udsoncan |
+| **Repo** | https://github.com/pylessard/python-udsoncan |
 | **License** | MIT ✅ |
 | **Language** | Python 3.7+ |
 | **Stars** | ~1,000 |
 | **Last Commit** | 2024 |
-| **Protocols** | UDS (ISO 14229), ISO-TP (ISO 15765-2) |
-| **Key Features** | Full UDS service implementation (0x10-0x85), ISO-TP stack, client/server, security access |
-| **Key Source Files** | `udsoncan/services/`, `udsoncan/iso15765.py`, `udsoncan/client.py`, `udsoncan/server.py` |
+| **Protocols** | UDS (ISO 14229) over a configured transport connection |
+| **Key Features** | UDS services, client and transport connection abstractions |
+| **Key Source Files** | `udsoncan/services/`, `udsoncan/client.py` |
 | **Portability** | High — well-structured, comprehensive UDS reference |
 | **Gaps** | Python-only, no KWP2000, no VAG-specific |
-| **Verdict** | **Excellent reference for UDS service implementation and ISO-TP logic** |
+| **Verdict** | **Excellent reference for UDS service and response validation patterns** |
 
 ### python-can
 | Property | Value |
@@ -65,32 +54,21 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 ### python-can-isotp
 | Property | Value |
 |----------|-------|
-| **Repo** | https://github.com/pierre-rouleau/can-isotp |
+| **Repo** | https://github.com/pylessard/python-can-isotp |
 | **License** | MIT ✅ |
 | **Language** | Python 3.7+ |
 | **Stars** | ~500 |
 | **Last Commit** | 2023 |
 | **Protocols** | ISO-TP (ISO 15765-2) |
 | **Key Features** | Segmentation/reassembly, flow control, addressing modes (normal/extended/mixed) |
-| **Key Source Files** | `isotp/params.py`, `isotp/socket.py`, `isotp/addressing.py` |
+| **Key Source Files** | `isotp/protocol.py`, `isotp/address.py`, `isotp/tpsock/` |
 | **Portability** | High — standalone ISO-TP implementation |
 | **Gaps** | Python-only |
 | **Verdict** | **Excellent reference for ISO-TP state machine and flow control** |
 
 ### odxtools
-| Property | Value |
-|----------|-------|
-| **Repo** | https://github.com/odxtools/odxtools |
-| **License** | GPL-3.0 ❌ |
-| **Language** | Python 3.8+ |
-| **Stars** | ~300 |
-| **Last Commit** | 2024 |
-| **Protocols** | ODX (ISO 22901) parsing, ASAM MCD-2 D |
-| **Key Features** | Full ODX 2.0.1/2.2.0 support, database conversion, diagnostic service extraction |
-| **Key Source Files** | `odxtools/odxparser.py`, `odxtools/database.py` |
-| **Portability** | Low — GPL, complex XML processing |
-| **Gaps** | GPL license incompatible with proprietary use |
-| **Verdict** | **Reference only — cannot reuse code. Use for ODX format understanding.** |
+
+The upstream [odxtools license](https://github.com/mercedes-benz/odxtools/blob/main/LICENSE) is MIT. The Python library parses ODX and does not provide a DiagCore adapter transport. Qualify its dependencies and any input data separately if a future offline ODX importer needs it.
 
 ### AndrOBD
 | Property | Value |
@@ -139,8 +117,8 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 
 | Repo | Language | License | Protocols | Status |
 |------|----------|---------|-----------|--------|
-| `dotnet/candump` | C# | MIT | CAN logging | Research |
-| `micro-ros/micro_ros_dotnet` | C# | Apache-2.0 | ROS2, DDS | Not diagnostic |
+| `dotnet/candump` | Unverified | Unverified | Unverified | GitHub public API returned 404 |
+| `micro-ros/micro_ros_dotnet` | Unverified | Unverified | Unverified | GitHub public API returned 404 |
 | `Wireshark/wireshark` | C | GPL-2.0 | Dissectors | Reference only |
 
 > **Action**: Search GitHub/NuGet for "UDS", "ISO-TP", "OBD", "J2534", "SAE J1979" in C#.
@@ -170,12 +148,12 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 ### Immediate (Reference Only)
 1. **python-udsoncan** → UDS service implementations, NRC handling, ISO-TP integration
 2. **python-can-isotp** → ISO-TP state machine, flow control logic, addressing modes
-3. **python-OBD** → PID definitions, scaling formulas, Mode 01/02/09 implementations
+3. Use SAE/ISO definitions and independent vectors for Mode 01/02/09 and PID scaling.
 4. **AndrOBD / OVMS** → VAG-specific protocol quirks (TP2.0, measuring blocks)
 
 ### Architecture Patterns to Adopt
 - **Separation of concerns**: Transport (ISO-TP) ↔ Service (UDS/OBD) ↔ Application
-- **Async/await** for all I/O operations (python-OBD async pattern)
+- **Async/await** where the underlying API supports asynchronous I/O
 - **Test doubles** for transport layer (udsoncan's mock transport)
 - **Configuration-driven** PID/DID/ECU definitions (external data files)
 
@@ -190,7 +168,7 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 
 1. [ ] Deep-dive python-udsoncan UDS client/server code
 2. [ ] Deep-dive python-can-isotp ISO-TP state machine
-3. [ ] Extract PID database from python-OBD (MIT → reusable)
+3. [ ] Validate any missing PID definitions against the applicable standard
 4. [ ] Search for C# ISO-TP/UDS implementations on GitHub
 5. [ ] Evaluate porting effort for critical components
 6. [ ] Document VAG-specific findings from AndrOBD/OVMS

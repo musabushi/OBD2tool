@@ -47,9 +47,9 @@ activation:
 | **Timeout** | No response within deadline | Wire vector: no response; Simulator: delayed response |
 | **TransportError** | Adapter/DLL error (cable, driver) | API double: return error code; Simulator: inject fault |
 | **NegativeResponse** | ECU returned 0x7F + NRC | Wire vector: 0x7F + NRC; verify NRC meaning |
-| **ResponsePending** | NRC 0x78 received | Wire vector: 0x78 → retry → final; count retries |
+| **ResponsePending** | NRC 0x78 received | Exercise 0x78 → final response on the outstanding request, and the timeout case |
 | **InvalidResponse** | Wrong service ID, length, source | Wire vector: malformed payload; verify rejection |
-| **ValidEmpty** | Positive response, no data | Wire vector: service+0x40, zero payload; not error |
+| **ValidEmpty** | Service-valid positive response reporting an empty result | Check the required header and any count or status fields |
 | **Success** | Valid positive response with data | Wire vector: service+0x40 + expected payload |
 
 ### False-Positive Risks (Must Cover)
@@ -57,7 +57,7 @@ activation:
 |------|---------|---------------|
 | Wrong ECU responds | Gateway replies for engine request | Verify response source address == expected |
 | Transport error masked as success | DLL returns OK but no data | Check payload length > 0 for positive response |
-| NRC 0x78 treated as terminal | Retry logic missing | Assert retry count > 0 before terminal |
+| NRC 0x78 treated as terminal | Pending response lost or request retransmitted | Assert one request and correlate the final result or timeout |
 | Partial ISO-TP frame accepted | Missing CF, treated as complete | Verify `ReadMsgs` returns complete payload only |
 | Simulator bypasses transport | Direct service call | Transport-level test double required |
 
@@ -78,7 +78,7 @@ activation:
 | Change | Required Regression Vectors |
 |--------|----------------------------|
 | ISO-TP framing | FF+CF, FC variations, BS/STmin, extended addressing |
-| D-PDU URID/CoP | Multi-ECU URID table, CoP correlation, cancel cleanup |
+| D-PDU URID/CoP | Wrong URID and CoP, error before terminal state, cancellation completion and link reuse |
 | J2534 filter | Flow control filter, mask/pattern, error on filter fail |
 | DoIP routing | Vehicle ID, routing activation, diagnostic message |
 
@@ -108,7 +108,7 @@ activation:
 |-----------|----------|-----------|---------|----------|--------|
 | UDS-22-F190-POS-001 | UDS 0x22 | ISO-TP | D-PDU | Valid VIN response | ISO 14229-1 |
 | UDS-22-F190-NRC11-001 | UDS 0x22 | ISO-TP | D-PDU | Service not supported | ISO 14229-1 |
-| UDS-22-F190-PEND-001 | UDS 0x22 | ISO-TP | D-PDU | 0x78 → retry → success | ISO 14229-1 |
+| UDS-22-F190-PEND-001 | UDS 0x22 | ISO-TP | D-PDU | 0x78 → final response on same request | ISO 14229-1 |
 | OBD-01-00-POS-001 | OBD 01/00 | ISO-TP | J2534 | PID support bitmap | SAE J1979 |
 | KWP-1A-BLK01-POS-001 | KWP 0x1A | TP2.0 | D-PDU | Measuring block 1 | ACTIA TP2.0 ref |
 

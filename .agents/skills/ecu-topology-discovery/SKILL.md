@@ -29,21 +29,9 @@ activation:
 
 > **Critical**: "Logisk styrenhetsadress, diagnostiktransportens käll- och måladress samt CAN-ID hör till skilda nivåer." — `ecu-addressing.md`
 
-### PQ35 Gateway Topology (Verified from ODIS engine.log 2026-12-13)
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    CAN Gateway (19)                         │
-│              Physical Diag: 0x7F0  Logical: 0x7ED           │
-├─────────────┬─────────────┬─────────────┬───────────────────┤
-│  Powertrain │   Chassis   │    Body     │   Infotainment    │
-│   (0x7E0)   │   (0x7E2)   │   (0x7E5)   │    (0x7E7)        │
-│  Engine 01  │  ABS/ESP 03 │  Comfort 46 │   Radio 56        │
-│  Trans 02   │  Steering 44│  Doors 52/62│   Nav 37          │
-└─────────────┴─────────────┴─────────────┴───────────────────┘
-```
-- **17 KWP2000CAN20 links IDENTIFIED** in ODIS log
-- Includes Engine (01, Simos_EU_IV) and Gateway (19)
-- Logical addresses in status overview
+### ODIS topology evidence (13 December 2026)
+
+The log lists 17 identified `KWP2000CAN20` links, including engine 01 and gateway 19. These are logical diagnostic addresses. The record does not verify a physical gateway `0x7ED` or `0x7F0` route, an ISO-TP address pair for the engine, or the topology of another vehicle. [T1 addressing evidence](../../../docs/research/T1-PROTOCOL-VALIDATION.md#addressing-and-comparams)
 
 ### Auto Scan Address Resolution (Current Implementation)
 
@@ -92,12 +80,8 @@ For each EcuDefinition in catalog:
 ```
 
 ### Gateway Routing Discovery
-| Method | Protocol | Description |
-|--------|----------|-------------|
-| **UDS 0x22 0xF190** on 0x7F0 | UDS | Gateway VIN + part number |
-| **UDS 0x19/0x02** on 0x7F0 | UDS | DTC status across all buses |
-| **ReadDataByIdentifier** on functional 0x7DF | OBD/UDS | Broadcast to all ECUs |
-| **TP2.0 on CAN1 HS** | KWP2000 | PQ35 engine ECUs |
+
+Use an evidence-backed gateway route and service definition for the exact vehicle. Generic functional OBD at `0x7DF` concerns emissions diagnostic responders and cannot enumerate the vehicle topology. A gateway DTC response describes the scope of the qualified service and ECU.
 
 ## Recommended Implementation Workflows
 
@@ -149,8 +133,8 @@ record EcuNode(
 );
 
 record GatewayNode(
-    int PhysicalDiagRequest,      // 0x7F0
-    int PhysicalDiagResponse,     // 0x7F0
+    int PhysicalDiagRequest,      // Verified for the profile
+    int PhysicalDiagResponse,     // Verified for the profile
     IReadOnlyList<Route> Routes
 );
 
@@ -182,7 +166,7 @@ enum ScanStatus { Responding, Timeout, Negative, WrongSource, Error }
 | `request + 8` for response ID | Wrong on multi-ECU buses | Use `EcuDefinition.PhysicalResponseId` |
 | Not restoring link after scan | Subsequent ops use wrong address | Save/restore URID table or channel config |
 | Scanning functional 0x7DF only | Cannot identify individual ECUs | Physical addressing per ECU |
-| Assuming gateway at fixed address | Varies by platform | Gateway address from profile (0x7ED/0x7F0 for PQ35) |
+| Assuming gateway at fixed address | Varies by platform | Require an independently verified gateway route for the profile |
 
 ## Testing Requirements
 - **Wire vectors**: Multi-ECU scan with mixed success/timeout/negative

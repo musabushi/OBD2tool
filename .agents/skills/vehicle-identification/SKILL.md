@@ -24,7 +24,7 @@ activation:
 |--------|----------|-------------|-------------|--------|
 | **VIN (UDS 0xF190)** | UDS/ISO-TP | ECU response | High (unique) | 🔄 Needs physical verify |
 | **VIN (OBD Mode 09/0x02)** | OBD-II/ISO-TP | ECU response | High (standard) | ✅ Simulator verified |
-| **ECU HW/SW Part Number** | UDS 0xF191/0xF192 | ECU response | High (maps to VCDS labels) | 🔄 Needs physical verify |
+| **ECU hardware/software identity** | Documented variant-specific identifier | ECU response | Supports part and label lookup | Separate from engine-code verification |
 | **Chassis Code (AutoScan.txt)** | N/A (offline) | VCDS 338 entries | Medium (platform-level) | ✅ Parsed |
 | **Gateway ECU List** | UDS 0x19/0x02 + topology | Gateway response | Medium (infers platform) | 🔄 Not implemented |
 
@@ -46,12 +46,12 @@ activation:
 | VIN Position | Content | Limitation |
 |--------------|---------|------------|
 | 1-3 (WMI) | Manufacturer | `WAU`=Audi, `WVW`=VW, `TMB`=Škoda, `VSS`=SEAT |
-| 4-9 (VDS) | Model/Body/Engine | **Engine code NOT in VIN** |
+| 4-9 (VDS) | Manufacturer-defined attributes | Use a source for the manufacturer, market and model year |
 | 10 | Model Year | `7`=2007, `8`=2008, `9`=2009, `A`=2010... |
 | 11 | Plant | `K`=Osnabrück, `E`=Emden, `W`=Wolfsburg... |
 | 12-17 (VIS) | Sequential | Unique per vehicle |
 
-> **Critical**: Engine code (e.g., BGU, CAEB) **cannot be determined from VIN alone**. Must read from ECU (UDS 0xF191/0xF193) or use VCDS label lookup by part number.
+Identify the engine code from the installed engine marking or applicable service record, or from a variant-specific ECU definition that explicitly supplies it. Use part numbers and label matches as corroboration. For the BGU/BSE discrepancy, compare the ODIS report VIN with the chassis VIN privately and confirm the earlier test used that chassis. Preserve the match result and engine code. [T1 vehicle evidence](../../../docs/research/T1-PROTOCOL-VALIDATION.md#vehicle-identity)
 
 ### VCDS Label Lookup (Implemented)
 ```csharp
@@ -100,7 +100,7 @@ record IdentificationCandidate(
 // VDS "ZZZ8P0" → chassis "8P" (positions 4-6: "8P0" → "8P")
 // Year "7" → 2007
 // → Match ProfileKey "audi-a3-8p-2007-*"
-// → Filter by engine code from ECU (UDS 0xF191/0xF193)
+// → Filter by separately confirmed engine code
 ```
 
 ### 3. Fallback: Manual Profile Selection
@@ -143,7 +143,7 @@ interface IVehicleIdentificationService {
 ## Common Implementation Mistakes
 | Mistake | Impact | Fix |
 |---------|--------|-----|
-| Assuming VIN contains engine code | Wrong profile selected | Read engine code from ECU (UDS 0xF191/0xF193) |
+| Assuming VIN contains engine code | Wrong profile selected | Verify installed engine code against a source that explicitly identifies it |
 | Using chassis code as exact profile match | Multiple engine variants per chassis | Profile = chassis + engine code + year range |
 | Not handling VIN read failure | Identification stalls | Fallback: part number → VCDS labels → manual |
 | Caching identification across sessions | Wrong profile if vehicle changes | New identification per session |

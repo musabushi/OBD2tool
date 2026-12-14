@@ -18,7 +18,7 @@ Findings and requirements for the diagnostics/communication implementation agent
 
 | Protocol | Services | Status | Blockers | Solution |
 |----------|----------|--------|----------|----------|
-| **KWP2000/TP2.0** | 0x10 (Session), 0x1A (Measuring Blocks), 0x21/0x22 (ReadData) | 🔄 Probe only | Init sequence per ECU, block transfer logic | Use MDF resource `ID_VAS6154_TP20_CAN1_HS_OBD6_14` (805502981); prefix `1A 9B` / `5A 9B` per ACTIA |
+| **KWP2000/TP2.0** | 0x10 (Session), 0x1A (ECU identification candidate), 0x21/0x22 (ReadData) | 🔄 Probe only | Init sequence per ECU, block transfer logic | Evaluate MDF resource `ID_VAS6154_TP20_CAN1_HS_OBD6_14` (805502981) for the documented ECU route. ACTIA's example application bytes need independent variant evidence. |
 | **Measuring Values** | Engine blocks 001-255, ABS, Climate, etc. | ❌ Missing | VCDS label parsing | Use `VagLabelLibrary` (already implemented) to load .lbl from `C:\Ross-Tech\VCDS\Labels\` |
 
 ### Phase 3 — Platform Expansion
@@ -48,7 +48,7 @@ Findings and requirements for the diagnostics/communication implementation agent
 | P2 Max | 150 ms | `ID_CP_P2Max` default |
 | P2* (Enhanced) | 5.05 s | `ID_CP_P2Star` default |
 
-### VAS6154A TP2.0 Resource (for BGU Engine on PQ35)
+### VAS6154A TP2.0 resource candidate for the ODIS engine route
 
 | Property | Value |
 |----------|-------|
@@ -111,8 +111,8 @@ interface ICapabilityResolver {
 | Protocol | LinkSpec Fields |
 |----------|-----------------|
 | **ISO-TP (CAN)** | RequestCANId, ResponseCANId, AddressingMode (Normal/Extended), STmin, BS |
-| **TP2.0** | ResourceID (from MDF), RequestPrefix, ResponsePrefix |
-| **TP1.6** | K-Line init params (5-baud/fast), Block size |
+| **TP2.0** | Runtime resource for the selected module, bus and pins, with a variant-qualified KWP service |
+| **TP1.6** | CAN bus, profile-specific channel and CoP settings |
 | **DoIP** | TargetIP, SourcePort, TargetPort, RoutingActivationType |
 | **KWP1281** | K-Line init, Block counter, Checksum type |
 
@@ -187,7 +187,7 @@ From `diagnostic-safety.md` and `target-architecture.md`:
 |-------------|-------------|--------------|
 | **Positive** | Valid request → valid response | 10+ per service |
 | **Negative** | Valid request → 0x7F + NRC | 5+ per NRC |
-| **ResponsePending** | 0x78 → retry → final | 3+ per service |
+| **ResponsePending** | 0x78 → await final response on the outstanding request | 3+ per service |
 | **Timeout** | No response | 2+ per transport |
 | **TransportError** | Cable unplugged, DLL error | 2+ per adapter |
 | **InvalidResponse** | Wrong service ID, short payload | 3+ per protocol |
@@ -217,8 +217,8 @@ From `diagnostic-safety.md` and `target-architecture.md`:
 |---|------|---------|------------|----------------------|
 | 1 | Fix `request + 8` → profile address pair | `J2534DiagnosticSession.cs`, `J2534NativeApi.cs` | Profile address map | ECU addressing doc: "Delar av J2534-koden använder fortfarande `request + 8`" — use profile-defined pairs |
 | 2 | URID table per ECU in D-PDU | `Vas6154PduSession.cs` | Profile address map | MDF default 0x7E0/0x7E8; URID table set offline, activated on Connect |
-| 3 | KWP2000 0x1A/0x22 implementation | New `Kwp2000Service.cs` | TP2.0 init sequence | MDF resource `ID_VAS6154_TP20_CAN1_HS_OBD6_14`; prefix `1A 9B`/`5A 9B` |
-| 4 | Async D-PDU wrapper with cancellation | `Vas6154PduSession.cs` | `PDUCancelComPrimitive` | Current: "Managed timeout kan inte avbryta ett redan blockerande synkront native-anrop" |
+| 3 | KWP2000 0x1A/0x22 implementation | New `Kwp2000Service.cs` | TP2.0 init sequence | MDF resource `ID_VAS6154_TP20_CAN1_HS_OBD6_14`; qualify the application service for the ECU variant |
+| 4 | Qualify D-PDU cancellation and link reuse | `Vas6154PduSession.cs` | ISO 22900-2 and VW terminal-state evidence | A successful cancel can race with completion. A managed timeout cannot interrupt a blocking native call. |
 | 5 | Adapter contract implementation | New `AudiAI.Communication/Adapters/` | Architecture decision | Wrap `Vas6154PduSession`, `J2534DiagnosticSession` behind `IActiveLink` |
 | 6 | Profile-driven ECU catalog loader | Replace `UdsCatalogue.cs` | Vehicle profile format | AutoScan.txt has 338 chassis entries; VCDS .lbl has 1189 measuring block files |
 
@@ -228,11 +228,11 @@ From `diagnostic-safety.md` and `target-architecture.md`:
 
 | Component | Source | What to Port/Adapt | Key Files |
 |-----------|--------|-------------------|-----------|
-| **UDS Services** | python-udsoncan (MIT) | ReadDataByIdentifier (0x22), ReadDTCByStatusMask (0x19/0x02), NRC handling, SecurityAccess (0x27) | `udsoncan/services/`, `client.py`, `server.py` |
-| **ISO-TP Stack** | python-can-isotp (MIT) | Segmentation/reassembly, Flow Control (BS, STmin, WFTmax), Addressing modes | `isotp/params.py`, `socket.py`, `addressing.py` |
-| **OBD-II PIDs** | python-OBD (MIT) | PID definitions, scaling formulas, Mode 01/02/09 command/response parsing | `obd/sensors.py`, `OBDCommand.py`, `OBDResponse.py` |
+| **UDS Services** | python-udsoncan (MIT) | ReadDataByIdentifier (0x22), ReadDTCByStatusMask (0x19/0x02), NRC handling for the read-only services | `udsoncan/services/`, `client.py`, `connections.py` |
+| **ISO-TP Stack** | python-can-isotp (MIT) | Segmentation/reassembly, Flow Control (BS, STmin, WFTmax), Addressing modes | `isotp/protocol.py`, `isotp/address.py`, `isotp/tpsock/` |
+| **OBD-II PIDs** | Applicable SAE/ISO definitions | Independent wire vectors. python-OBD is GPL-2.0-only. | Existing OBD models and decoders |
 
-> **License**: All three are MIT — can be freely adapted with copyright notice preserved.
+> For upstream UDS and ISO-TP references, verify the pinned MIT revision and preserve the applicable notices. The OBD PID work uses standard definitions and independent vectors.
 
 ---
 
