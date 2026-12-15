@@ -702,7 +702,7 @@
 
                             <!-- Warning range arc -->
                             <Path x:Name="PART_WarningArcPath"
-                                  Stroke="#FF7900"
+                                  Stroke="{DynamicResource PrimaryBrush}"
                                   StrokeThickness="12"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
@@ -711,7 +711,7 @@
 
                             <!-- Critical range arc -->
                             <Path x:Name="PART_CriticalArcPath"
-                                  Stroke="#FF4757"
+                                  Stroke="{DynamicResource DangerBrush}"
                                   StrokeThickness="12"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
@@ -720,7 +720,7 @@
 
                             <!-- Value arc (cyan) -->
                             <Path x:Name="PART_ValueArcPath"
-                                  Stroke="#00D9F5"
+                                  Stroke="{DynamicResource SecondaryBrush}"
                                   StrokeThickness="12"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
@@ -735,6 +735,7 @@
 
                             <!-- Needle -->
                             <Path x:Name="PART_NeedlePath"
+                                  Data="M 201,120 L 224,120"
                                   Stroke="{DynamicResource PrimaryBrush}"
                                   StrokeThickness="3.5"
                                   StrokeStartLineCap="Round"
@@ -745,32 +746,23 @@
                                 </Path.RenderTransform>
                             </Path>
 
-                            <!-- Center hub -->
-                            <Ellipse x:Name="PART_HubEllipse"
-                                     Width="16" Height="16"
-                                     Fill="{DynamicResource BackgroundBrush}"
-                                     Stroke="{DynamicResource PrimaryBrush}"
-                                     StrokeThickness="2"
-                                     Canvas.Left="112" Canvas.Top="112"
-                                     Visibility="Collapsed" />
-
                             <!-- Title -->
                             <TextBlock x:Name="PART_TitleText"
-                                       Canvas.Left="0" Canvas.Top="8" Width="240"
+                                       Canvas.Left="0" Canvas.Top="70" Width="240"
                                        TextAlignment="Center"
                                        FontSize="10" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextSecondaryBrush}" />
 
                             <!-- Value -->
                             <TextBlock x:Name="PART_ValueText"
-                                       Canvas.Left="0" Canvas.Top="110" Width="240"
+                                       Canvas.Left="0" Canvas.Top="94" Width="240"
                                        TextAlignment="Center"
                                        FontSize="32" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
 
                             <!-- Unit -->
                             <TextBlock x:Name="PART_UnitText"
-                                       Canvas.Left="0" Canvas.Top="152" Width="240"
+                                       Canvas.Left="0" Canvas.Top="140" Width="240"
                                        TextAlignment="Center"
                                        FontSize="11"
                                        Foreground="{DynamicResource TextSecondaryBrush}" />

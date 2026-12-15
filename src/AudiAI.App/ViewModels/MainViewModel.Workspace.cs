@@ -13,6 +13,7 @@ public sealed partial class MainViewModel
 
     public LocalizationService Text { get; }
     public AiMechanicViewModel AiAssistant => _aiMechanic;
+    public LiveDataViewModel LiveData => _liveData;
     public DashboardViewModel Dashboard => _dashboard;
 
     [ObservableProperty]
@@ -42,6 +43,10 @@ public sealed partial class MainViewModel
 
     /// <summary>True when the open session is the built-in simulator.</summary>
     public bool IsSimulatedSession => _workspace?.IsSimulated == true;
+
+    public SessionConnectionState CurrentConnectionState => HasOpenSession
+        ? SessionConnectionState.SessionOpen
+        : ActiveAdapter is null ? SessionConnectionState.Disconnected : SessionConnectionState.AdapterConnected;
 
     public string BatterySourceText => BatteryState == BatteryGaugeState.NoSession
         ? Text["Shell_NotAvailable"] : Text["Shell_AdapterReading"];
@@ -170,9 +175,11 @@ public sealed partial class MainViewModel
             > 1 => Text["Shell_MultipleSessions"],
             1 when _workspace?.IsSimulated == true => Text["VehicleSelection_SimulatorSession"],
             1 when HasOpenSession => Text["Shell_LinkOpen"],
+            1 => Text["Shell_AdapterConnected"],
             _ when _interfaces.Interfaces.Any(row => row.IsConnecting) => Text["Status_Connecting"],
             _ => Text["Status_Disconnected"]
         };
+        OnPropertyChanged(nameof(CurrentConnectionState));
         OnPropertyChanged(nameof(ConnectionDetail));
         OnPropertyChanged(nameof(LastSessionText));
     }

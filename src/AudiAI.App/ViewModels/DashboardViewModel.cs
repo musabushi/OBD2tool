@@ -23,7 +23,8 @@ public enum DashboardStepState
     Blocked,
 
     /// <summary>The step has not been attempted in this program run.</summary>
-    NotRun
+    NotRun,
+    Simulated
 }
 
 /// <summary>One localized, evidence-labelled step in the dashboard pipeline.</summary>
@@ -44,6 +45,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     private readonly DispatcherTimer _batteryTimer;
     private readonly HashSet<InterfaceRowViewModel> _observedRows = [];
     private BatteryVoltageResult _lastBatteryResult = BatteryVoltageResult.Disconnected();
+    private bool _simulatedScan;
 
     public DashboardViewModel(
         VehicleProfileRegistry registry,
@@ -61,6 +63,7 @@ public sealed partial class DashboardViewModel : ObservableObject
                 return;
             }
 
+            foreach (var node in EcuTopologyNodes) node.RefreshLanguage();
             ApplyBatteryVoltage(_lastBatteryResult);
             RebuildSteps();
             OnPropertyChanged(nameof(InterfaceSummary));
@@ -79,6 +82,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(VehicleProfileRegistry.SelectedProfile))
             {
+                ApplyScan(null);
                 OnPropertyChanged(nameof(Profile));
                 OnPropertyChanged(nameof(HasProfile));
                 OnPropertyChanged(nameof(VehicleTitle));
@@ -88,6 +92,8 @@ public sealed partial class DashboardViewModel : ObservableObject
                 RebuildSteps();
             }
         };
+
+        EcuTopologyNodes = EcuTopologyNodeViewModel.Build(Profile, null, Text);
 
         // Polls the ECU (Mode 01 PID 0x42, read-only) every 2 s. When no session is open the
         // service reports Disconnected without sending anything, and the card never keeps a
@@ -190,6 +196,9 @@ public sealed partial class DashboardViewModel : ObservableObject
     /// <summary>What the dashboard numbers are based on.</summary>
     public string EvidenceText => Text["Dashboard_Evidence"];
 
+    [ObservableProperty]
+    private ObservableCollection<EcuTopologyNodeViewModel> ecuTopologyNodes = [];
+
     internal DiagnosticWorkspace? Workspace { private get; set; }
 
     internal void ResetWorkspace()
@@ -200,6 +209,17 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     public void ApplyScan(AutoScanResult? scan)
     {
+        if (scan is not null && Workspace is not null &&
+            (!Workspace.HasSession || scan.Value.Source?.SessionId != Workspace.Session?.Id
+             || scan.Value.Source?.InterfaceId != Workspace.InterfaceId))
+        {
+            scan = null;
+        }
+        if (Workspace?.IsSimulated == true && scan?.Source is { Route.IsSimulated: false } source)
+        {
+            scan = scan.Value with { Source = source with { Route = source.Route with { IsSimulated = true } } };
+        }
+        _simulatedScan = scan?.Source?.Route.IsSimulated == true;
         var findings = scan?.Results ?? [];
         var identified = findings.Where(row => IsVin(row.Vin)).ToArray();
         var count = findings.Where(row => IsVin(row.Vin) || row.Status is AutoScanEcuStatus.Ok or
@@ -211,6 +231,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         var vins = identified.Select(row => row.Vin).Distinct(StringComparer.Ordinal).ToArray();
 
         var noIdentityConflict = vins.Length <= 1;
+        EcuTopologyNodes = EcuTopologyNodeViewModel.Build(Profile, noIdentityConflict ? scan : null, Text);
         ScannedEcuCount = noIdentityConflict && count > 0 ? count : null;
         ObservedDtcCount = noIdentityConflict && verifiedDtcs.Length > 0 ? verifiedDtcs.Sum() : null;
         ScannedVin = vins.Length == 1 ? vins[0] : null;
@@ -254,7 +275,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         {
             case BatteryVoltageStatus.Live when result.Volts is { } volts:
                 BatteryVoltageText = volts.ToString("0.00", Text.CurrentCulture) + " V";
-                BatteryStatusText = Text["Battery_Live"];
+                BatteryStatusText = Text[Workspace?.IsSimulated == true ? "Status_Simulated" : "Battery_Live"];
                 BatteryVoltagePercent = Math.Clamp(
                     (volts - BatteryMinVolts) / (BatteryMaxVolts - BatteryMinVolts) * 100.0, 0.0, 100.0);
                 break;
@@ -266,7 +287,7 @@ public sealed partial class DashboardViewModel : ObservableObject
                 break;
             case BatteryVoltageStatus.Disconnected:
                 BatteryVoltageText = "–";
-                BatteryStatusText = Text["Status_Disconnected"];
+                BatteryStatusText = Text[Workspace?.HasSession == true ? "Status_Unavailable" : "Status_Disconnected"];
                 BatteryVoltagePercent = 0.0;
                 break;
             default:
@@ -327,7 +348,8 @@ public sealed partial class DashboardViewModel : ObservableObject
             ? Text["Dashboard_NoInterfaces"]
             : Text.GetString("Dashboard_InterfacesReady", ready, total);
 
-        var adapterState = total == 0
+        var simulatedLink = Workspace?.IsSimulated == true;
+        var adapterState = simulatedLink ? DashboardStepState.Simulated : total == 0
             ? DashboardStepState.NotRun
             : ready > 0 ? DashboardStepState.Pending : DashboardStepState.Blocked;
         var adapterDetail = total == 0
@@ -336,7 +358,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         Steps.Add(new DashboardStepViewModel(
             Text["Dashboard_StepAdapter"], adapterDetail, StateLabel(adapterState), adapterState));
 
-        var linkState = open > 1
+        var linkState = simulatedLink ? DashboardStepState.Simulated : open > 1
             ? DashboardStepState.Pending
             : open == 1 ? DashboardStepState.Verified
             : connecting ? DashboardStepState.Pending : DashboardStepState.Blocked;
@@ -346,14 +368,15 @@ public sealed partial class DashboardViewModel : ObservableObject
         Steps.Add(new DashboardStepViewModel(
             Text["Dashboard_StepLink"], linkDetail, StateLabel(linkState), linkState));
 
-        var ecuState = ScannedEcuCount is > 0 ? DashboardStepState.Verified : DashboardStepState.NotRun;
+        var evidence = _simulatedScan ? DashboardStepState.Simulated : DashboardStepState.Verified;
+        var ecuState = ScannedEcuCount is > 0 ? evidence : DashboardStepState.NotRun;
         var ecuDetail = ScannedEcuCount is { } ecus
             ? Text.GetString("Dashboard_Step_EcuVerified", ecus)
             : Text["Dashboard_Step_EcuNone"];
         Steps.Add(new DashboardStepViewModel(
             Text["Dashboard_StepEcu"], ecuDetail, StateLabel(ecuState), ecuState));
 
-        var dtcState = ObservedDtcCount is not null ? DashboardStepState.Verified : DashboardStepState.NotRun;
+        var dtcState = ObservedDtcCount is not null ? evidence : DashboardStepState.NotRun;
         var dtcDetail = ObservedDtcCount is { } dtcs
             ? Text.GetString("Dashboard_Step_DtcVerified", dtcs)
             : Text["Dashboard_Step_DtcNone"];
@@ -364,6 +387,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     private string StateLabel(DashboardStepState state) => state switch
     {
         DashboardStepState.Verified => Text["Dashboard_StateVerified"],
+        DashboardStepState.Simulated => Text["Status_Simulated"],
         DashboardStepState.Pending => Text["Dashboard_StatePending"],
         DashboardStepState.Blocked => Text["Dashboard_StateBlocked"],
         _ => Text["Dashboard_StateNotRun"]

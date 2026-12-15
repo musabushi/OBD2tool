@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using AudiAI.App.ViewModels;
-using CommunityToolkit.Mvvm.ComponentModel;
+using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AudiAI.App.Controls;
@@ -17,7 +17,7 @@ public partial class EcuTopologyControl : UserControl
         nameof(Nodes),
         typeof(ObservableCollection<EcuTopologyNodeViewModel>),
         typeof(EcuTopologyControl),
-        new PropertyMetadata(new ObservableCollection<EcuTopologyNodeViewModel>(), OnNodesChanged));
+        new PropertyMetadata(null, OnNodesChanged));
 
     public static readonly DependencyProperty SelectedNodeProperty = DependencyProperty.Register(
         nameof(SelectedNode),
@@ -76,6 +76,7 @@ public partial class EcuTopologyControl : UserControl
 
     public EcuTopologyControl()
     {
+        SetCurrentValue(NodesProperty, new ObservableCollection<EcuTopologyNodeViewModel>());
         InitializeComponent();
         SelectNodeCommand = new RelayCommand<EcuTopologyNodeViewModel>(SelectNode);
     }
@@ -91,15 +92,18 @@ public partial class EcuTopologyControl : UserControl
         }
 
         node.IsSelected = true;
-        SelectedNode = node;
+        SetCurrentValue(SelectedNodeProperty, node);
     }
 
     private static void OnNodesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is EcuTopologyControl control)
         {
+            if (e.OldValue is INotifyCollectionChanged oldNodes)
+                CollectionChangedEventManager.RemoveHandler(oldNodes, control.NodesChanged);
+            if (e.NewValue is INotifyCollectionChanged newNodes)
+                CollectionChangedEventManager.AddHandler(newNodes, control.NodesChanged);
             control.RefreshFilteredNodes();
-            control.HasNodes = control.Nodes.Count > 0;
         }
     }
 
@@ -122,11 +126,13 @@ public partial class EcuTopologyControl : UserControl
         }
     }
 
+    private void NodesChanged(object? sender, NotifyCollectionChangedEventArgs args) => RefreshFilteredNodes();
+
     private void RefreshFilteredNodes()
     {
         FilteredNodes.Clear();
 
-        IEnumerable<EcuTopologyNodeViewModel> filtered = Nodes;
+        IEnumerable<EcuTopologyNodeViewModel> filtered = Nodes ?? [];
 
         filtered = SelectedFilter switch
         {
@@ -142,6 +148,9 @@ public partial class EcuTopologyControl : UserControl
         {
             FilteredNodes.Add(node);
         }
+
+        HasNodes = FilteredNodes.Count > 0;
+        SetCurrentValue(SelectedNodeProperty, FilteredNodes.FirstOrDefault());
     }
 }
 

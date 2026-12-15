@@ -134,6 +134,9 @@
                                             <DataTrigger Binding="{Binding HasOpenSession}" Value="True">
                                                 <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
                                             </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource SecondaryBrush}" />
+                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding HasConnectionError}" Value="True">
                                                 <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
                                             </DataTrigger>
@@ -285,6 +288,9 @@
                                         <DataTrigger Binding="{Binding HasOpenSession}" Value="True">
                                             <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
                                         </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource SecondaryBrush}" />
+                                            </DataTrigger>
                                         <DataTrigger Binding="{Binding HasConnectionError}" Value="True">
                                             <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
                                         </DataTrigger>

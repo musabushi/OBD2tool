@@ -112,7 +112,7 @@
                                                 <TextBlock Text="{Binding Dashboard.Profile.ModelYear}" Style="{StaticResource ChipText}" />
                                             </Border>
                                             <Border Style="{StaticResource HeroChip}">
-                                                <TextBlock Text="{Binding Dashboard.Profile.EngineCode}" Style="{StaticResource MonospaceSmallStyle}" />
+                                                <TextBlock Text="{Binding Dashboard.Profile.EngineCode}" Style="{StaticResource MonospaceSmallStyle}" Foreground="{DynamicResource HeroMutedBrush}" />
                                             </Border>
                                             <Border Style="{StaticResource HeroChip}">
                                                 <TextBlock Text="{Binding Dashboard.Profile.FuelType}" Style="{StaticResource ChipText}" />
@@ -198,6 +198,9 @@
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding HasOpenSession}" Value="True">
                                                             <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource SecondaryBrush}" />
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding HasConnectionError}" Value="True">
                                                             <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
@@ -395,80 +398,66 @@
                     </Border>
                 </UniformGrid>
 
-                <!-- === Instrument panel and telemetry area === -->
-                <Border Grid.Row="3" x:Name="DashboardInstrument" Style="{StaticResource InstrumentPanel}" Margin="0,6,8,0" Padding="14,11"
-                        MinHeight="220">
+                <Border Grid.Row="3" x:Name="DashboardInstrument" Style="{StaticResource InstrumentPanel}"
+                        Margin="0,6,8,0" Padding="14,8" MinHeight="206">
                     <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <controls:GaugeDial Width="206" Height="172" VerticalAlignment="Center" Margin="0,0,0,0"
-                                           ChartTitle="{Binding Dashboard.BatteryGaugeTitle}"
-                                           ValueText="{Binding Dashboard.BatteryVoltageText}"
-                                           Caption="{Binding Dashboard.BatteryGaugeCaption}"
-                                           NeedleAngle="{Binding Dashboard.BatteryNeedleAngle}"
-                                           IsAvailable="{Binding Dashboard.BatteryIsFresh}"
-                                           Accent="{DynamicResource PrimaryBrush}" />
-
-                        <Grid Grid.Column="1" Margin="16,2,0,0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-
-                            <TextBlock Text="{Binding Text[Dashboard_Readouts]}" Style="{StaticResource OverlineStyle}" />
-
-                            <UniformGrid Grid.Row="1" Columns="3" Margin="0,6,0,0">
-                                <StackPanel Margin="0,0,10,0">
-                                    <TextBlock Text="{Binding Text[Dashboard_StepEcu]}" Style="{StaticResource ReadoutLabel}" />
-                                    <TextBlock Text="{Binding Dashboard.ScannedEcuCount, TargetNullValue=—}"
-                                               Style="{StaticResource ReadoutValue}" />
-                                    <TextBlock Text="{Binding Text[Dashboard_Ecus]}" Style="{StaticResource ReadoutCaption}" />
-                                </StackPanel>
-                                <StackPanel Margin="0,0,10,0">
-                                    <TextBlock Text="{Binding Text[Dashboard_StepFaults]}" Style="{StaticResource ReadoutLabel}" />
-                                    <TextBlock Text="{Binding Dashboard.ObservedDtcCount, TargetNullValue=—}"
-                                               Style="{StaticResource ReadoutValue}" />
-                                    <TextBlock Text="{Binding Text[Dashboard_Dtcs]}" Style="{StaticResource ReadoutCaption}" />
-                                </StackPanel>
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Text[Dashboard_Interfaces]}" Style="{StaticResource ReadoutLabel}" />
-                                    <TextBlock Text="{Binding Dashboard.Interfaces.Count}" Style="{StaticResource ReadoutValue}" />
-                                    <TextBlock Text="{Binding Dashboard.InterfaceSummary}" Style="{StaticResource ReadoutCaption}" />
-                                </StackPanel>
-                            </UniformGrid>
-
-                            <Border Grid.Row="2" Style="{StaticResource CardSectionRuleStyle}" Margin="0,8,0,8" />
-
-                            <Border Grid.Row="3" Style="{StaticResource InsetPanelStyle}" MinHeight="90">
-                                <Grid ClipToBounds="True">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="*" />
-                                        <RowDefinition Height="*" />
-                                        <RowDefinition Height="*" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
-                                    <Border Grid.Row="0" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,0,0,1" />
-                                    <Border Grid.Row="1" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,0,0,1" />
-                                    <Border Grid.Row="2" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,0,0,1" />
-                                    <Border Grid.Row="3" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,0,0,1" />
-
-                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="14,6">
-                                        <TextBlock Text="{Binding Text[Dashboard_TelemetryTitle]}" Style="{StaticResource OverlineStyle}"
-                                                   HorizontalAlignment="Center" />
-                                        <TextBlock Text="{Binding Dashboard.TelemetryEmptyText}" Style="{StaticResource CaptionStyle}"
-                                                   MaxWidth="430" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" />
-                                        <Button Command="{Binding NavigateToCommand}" CommandParameter="livedata"
-                                                Content="{Binding Text[Dashboard_TelemetryOpen]}" HorizontalAlignment="Center"
-                                                Style="{StaticResource SecondaryButtonStyle}" Padding="12,5" FontSize="11" Margin="0,8,0,0" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <DockPanel>
+                            <ToggleButton x:Name="TopologyToggle" DockPanel.Dock="Right" Padding="10,4"
+                                          Content="{Binding Text[EcuTopology_Title]}" FontSize="11">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Tab" CornerRadius="5" Padding="{TemplateBinding Padding}"
+                                                Background="{DynamicResource SurfaceElevatedBrush}" BorderThickness="1"
+                                                BorderBrush="{DynamicResource BorderBrush}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock x:Name="Arrow" Text="＋" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryBrush}" />
+                                                <ContentPresenter TextElement.Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Arrow" Property="Text" Value="−" />
+                                                <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource SecondaryBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource SecondaryBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <TextBlock Text="{Binding Text[LiveData_SimulatedBanner]}" Style="{StaticResource CaptionStyle}"
+                                       Foreground="{DynamicResource SecondaryBrush}" VerticalAlignment="Center"
+                                       Visibility="{Binding IsSimulatedSession, Converter={StaticResource ShowWhenTrue}}" />
+                            <TextBlock Text="{Binding Text[Dashboard_Readouts]}" Style="{StaticResource OverlineStyle}"
+                                       VerticalAlignment="Center" Visibility="{Binding IsSimulatedSession, Converter={StaticResource InverseBoolToVisConverter}}" />
+                        </DockPanel>
+                        <!-- Size to the remaining space without increasing the ScrollViewer extent. -->
+                        <Canvas x:Name="InstrumentSlot" Grid.Row="1" MinHeight="158"
+                                     Visibility="{Binding IsChecked, ElementName=TopologyToggle, Converter={StaticResource InverseBoolToVisConverter}}">
+                            <Grid Width="{Binding ActualWidth, ElementName=InstrumentSlot}" Height="{Binding ActualHeight, ElementName=InstrumentSlot}">
+                                <UniformGrid Columns="3" MaxHeight="330">
+                                    <controls:RpmGauge Style="{StaticResource {x:Type controls:GaugeBase}}" Width="Auto" Height="Auto"
+                                                       Title="{Binding Text[Gauge_RpmTitle]}" UnavailableText="{Binding Text[Gauge_Unavailable]}"
+                                                       Value="{Binding LiveData.RpmTile.NumericValue}" IsAvailable="{Binding LiveData.RpmTile.HasValue, FallbackValue=False}"
+                                                       Provenance="{Binding LiveData.RpmTile.Provenance}" />
+                                    <controls:CoolantGauge Style="{StaticResource {x:Type controls:GaugeBase}}" Width="Auto" Height="Auto"
+                                                       Title="{Binding Text[Gauge_CoolantTitle]}" UnavailableText="{Binding Text[Gauge_Unavailable]}"
+                                                       Value="{Binding LiveData.CoolantTile.NumericValue}" IsAvailable="{Binding LiveData.CoolantTile.HasValue, FallbackValue=False}"
+                                                       Provenance="{Binding LiveData.CoolantTile.Provenance}" />
+                                    <controls:VoltageGauge Style="{StaticResource {x:Type controls:GaugeBase}}" Width="Auto" Height="Auto"
+                                                       Title="{Binding Text[Gauge_VoltageTitle]}" UnavailableText="{Binding Text[Gauge_Unavailable]}"
+                                                       Value="{Binding LiveData.VoltageTile.NumericValue}" IsAvailable="{Binding LiveData.VoltageTile.HasValue, FallbackValue=False}"
+                                                       Provenance="{Binding LiveData.VoltageTile.Provenance}" />
+                                </UniformGrid>
+                            </Grid>
+                        </Canvas>
+                        <controls:EcuTopologyControl Grid.Row="1" x:Name="Topology" Nodes="{Binding Dashboard.EcuTopologyNodes}"
+                                                     Visibility="{Binding IsChecked, ElementName=TopologyToggle, Converter={StaticResource ShowWhenTrue}}" />
                     </Grid>
                 </Border>
             </Grid>
@@ -572,6 +561,10 @@
                                                        Margin="0,2,0,0" Foreground="{DynamicResource TextMutedBrush}" />
                                         </Grid>
                                         <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding State}" Value="{x:Static vm:DashboardStepState.Simulated}">
+                                                <Setter TargetName="ActivityDot" Property="Fill" Value="{DynamicResource SecondaryBrush}" />
+                                                <Setter TargetName="ActivityState" Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding State}" Value="{x:Static vm:DashboardStepState.Verified}">
                                                 <Setter TargetName="ActivityDot" Property="Fill" Value="{DynamicResource SuccessBrush}" />
                                                 <Setter TargetName="ActivityState" Property="Foreground" Value="{DynamicResource SuccessBrush}" />

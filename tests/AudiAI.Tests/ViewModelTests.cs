@@ -5,6 +5,7 @@ using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
 using AudiAI.AI;
 using AudiAI.Communication.ObdII;
+using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Uds;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
@@ -31,11 +32,11 @@ public sealed class ViewModelTests
         StatusReason = "Testorsak"
     };
 
-    internal static MainViewModel CreateMain(InterfacesViewModel? interfaces = null)
+    internal static MainViewModel CreateMain(InterfacesViewModel? interfaces = null, IDiagnosticSessionManager? manager = null)
     {
         interfaces ??= new InterfacesViewModel(new FakeDiscoveryService());
         var registry = VehicleProfileRegistry.CreateDefault();
-        var fakeSessions = new FakeDiagnosticSessionManager();
+        var fakeSessions = manager ?? new FakeDiagnosticSessionManager();
         var fakeUds = new UdsService(fakeSessions);
         var autoScan = new AutoScanViewModel(
             new AutoScanService(fakeUds, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
@@ -85,7 +86,8 @@ public sealed class ViewModelTests
                 new UdsService(fakeSessions),
                 new StubObdIIClient(),
                 new LocalizationService()),
-            fakeSessions);
+            fakeSessions,
+            workspace: manager is null ? null : new DiagnosticWorkspace(registry, manager));
     }
 
     private sealed class StubObdIIClient : IOBDIIClient

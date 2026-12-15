@@ -56,6 +56,16 @@ public class GaugeBase : Control
         nameof(Title), typeof(string), typeof(GaugeBase),
         new PropertyMetadata(string.Empty, OnGaugePropertyChanged));
 
+    public static readonly DependencyProperty UnavailableTextProperty = DependencyProperty.Register(
+        nameof(UnavailableText), typeof(string), typeof(GaugeBase),
+        new PropertyMetadata("Ej tillgänglig", OnAvailabilityChanged));
+
+    public string UnavailableText
+    {
+        get => (string)GetValue(UnavailableTextProperty);
+        set => SetValue(UnavailableTextProperty, value);
+    }
+
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
         nameof(Value), typeof(double?), typeof(GaugeBase),
         new PropertyMetadata(null, OnValueChanged));
@@ -163,7 +173,6 @@ public class GaugeBase : Control
     private Canvas? _minorTicksCanvas;
     private Path? _needlePath;
     private RotateTransform? _needleTransform;
-    private Ellipse? _hubEllipse;
     private TextBlock? _titleText;
     private TextBlock? _valueText;
     private TextBlock? _unitText;
@@ -198,7 +207,6 @@ public class GaugeBase : Control
         _minorTicksCanvas = GetTemplateChild("PART_MinorTicksCanvas") as Canvas;
         _needlePath = GetTemplateChild("PART_NeedlePath") as Path;
         _needleTransform = _needlePath?.RenderTransform as RotateTransform;
-        _hubEllipse = GetTemplateChild("PART_HubEllipse") as Ellipse;
         _titleText = GetTemplateChild("PART_TitleText") as TextBlock;
         _valueText = GetTemplateChild("PART_ValueText") as TextBlock;
         _unitText = GetTemplateChild("PART_UnitText") as TextBlock;
@@ -214,6 +222,7 @@ public class GaugeBase : Control
         if (d is GaugeBase gauge && gauge._templateApplied)
         {
             gauge.RenderGauge();
+            gauge.UpdateAvailabilityVisual();
         }
     }
 
@@ -221,7 +230,7 @@ public class GaugeBase : Control
     {
         if (d is GaugeBase gauge && gauge._templateApplied)
         {
-            gauge.UpdateValueVisual();
+            gauge.UpdateAvailabilityVisual();
         }
     }
 
@@ -355,27 +364,24 @@ public class GaugeBase : Control
         var needleVisible = IsAvailable && Value.HasValue;
         if (_needlePath != null)
             _needlePath.Visibility = needleVisible ? Visibility.Visible : Visibility.Collapsed;
-        if (_hubEllipse != null)
-            _hubEllipse.Visibility = needleVisible ? Visibility.Visible : Visibility.Collapsed;
-
-        // Value text
+        // Only the arc and pointer are limited to the scale.
         if (_valueText != null)
-            _valueText.Text = Value.HasValue ? clampedValue.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) : "—";
+            _valueText.Text = Value.Value.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
     }
 
     private void UpdateAvailabilityVisual()
     {
         if (_gaugeCanvas == null) return;
 
-        var opacity = IsAvailable ? 1.0 : 0.42;
+        var available = IsAvailable && Value.HasValue;
+        var opacity = available ? 1.0 : 0.42;
         _gaugeCanvas.Opacity = opacity;
 
-        if (!IsAvailable)
+        if (!available)
         {
             if (_valueText != null) _valueText.Text = "—";
-            if (_captionText != null) _captionText.Text = "Ej tillgänglig";
+            if (_captionText != null) _captionText.Text = UnavailableText;
             if (_needlePath != null) _needlePath.Visibility = Visibility.Collapsed;
-            if (_hubEllipse != null) _hubEllipse.Visibility = Visibility.Collapsed;
             if (_valueArcPath != null) _valueArcPath.Visibility = Visibility.Collapsed;
         }
         else
@@ -456,11 +462,11 @@ public class GaugeBase : Control
                 Y1 = innerY,
                 X2 = outerX,
                 Y2 = outerY,
-                Stroke = (Brush)TryFindResource("TextMutedBrush"),
                 StrokeThickness = 1.5,
                 Opacity = opacity
             };
 
+            line.SetResourceReference(Shape.StrokeProperty, "TextMutedBrush");
             canvas.Children.Add(line);
         }
     }

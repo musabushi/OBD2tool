@@ -159,6 +159,11 @@ public sealed partial class TelemetrySeriesViewModel : ObservableObject
         if (IsPaused)
             return;
 
+        // A series belongs to one measurement provenance: simulated and physically measured
+        // values must never be mixed inside the same chart series.
+        if (Points.Count > 0 && CurrentProvenance != point.Provenance)
+            return;
+
         // Gap insertion
         if (Points.Count > 0)
         {
@@ -179,6 +184,7 @@ public sealed partial class TelemetrySeriesViewModel : ObservableObject
     public void Clear(Guid newSessionId)
     {
         Points.Clear();
+        IsPaused = false;
         CurrentSessionId = newSessionId;
         CurrentProvenance = MeasurementProvenance.UnknownProvenance;
     }

@@ -1049,7 +1049,7 @@
     <value>No vehicle selected</value>
   </data>
   <data name="Dashboard_Ecus" xml:space="preserve">
-    <value>ECUs with a VIN response</value>
+    <value>Responding ECUs</value>
   </data>
   <data name="Dashboard_Dtcs" xml:space="preserve">
     <value>Retrieved fault codes</value>
@@ -1151,7 +1151,7 @@
     <value>No session</value>
   </data>
   <data name="Dashboard_Step_EcuVerified" xml:space="preserve">
-    <value>{0} verified</value>
+    <value>{0} responses</value>
   </data>
   <data name="Dashboard_Step_EcuNone" xml:space="preserve">
     <value>Not verified</value>
@@ -1639,9 +1639,6 @@
   <data name="Dtc_StatusUnknown" xml:space="preserve">
     <value>Unknown</value>
   </data>
-  <data name="LiveData_Measurements" xml:space="preserve">
-    <value>MEASUREMENTS</value>
-  </data>
   <data name="LiveData_SummaryLive" xml:space="preserve">
     <value>{0} live</value>
   </data>
@@ -1654,26 +1651,8 @@
   <data name="LiveData_Updated" xml:space="preserve">
     <value>Latest read {0}</value>
   </data>
-  <data name="LiveData_Interval" xml:space="preserve">
-    <value>Query interval {0} s</value>
-  </data>
-  <data name="LiveData_PauseChart" xml:space="preserve">
-    <value>Pause chart</value>
-  </data>
-  <data name="LiveData_ResumeChart" xml:space="preserve">
-    <value>Resume chart</value>
-  </data>
-  <data name="LiveData_ChartPaused" xml:space="preserve">
-    <value>Chart paused – polling continues.</value>
-  </data>
-  <data name="LiveData_ChartValueAxis" xml:space="preserve">
-    <value>Value ({0})</value>
-  </data>
   <data name="LiveData_ChartTimeAxis" xml:space="preserve">
     <value>Time (local)</value>
-  </data>
-  <data name="LiveData_NoHistory" xml:space="preserve">
-    <value>No history yet. Only fresh live values become points.</value>
   </data>
   <data name="LiveData_Source" xml:space="preserve">
     <value>Source: {0}</value>
@@ -1777,24 +1756,6 @@
   <data name="FaultCodes_SummaryPermanent" xml:space="preserve">
     <value>Permanent</value>
   </data>
-  <data name="LiveData_Protocol" xml:space="preserve">
-    <value>OBD-II · Mode 01</value>
-  </data>
-  <data name="LiveData_MetricTotal" xml:space="preserve">
-    <value>Sensors</value>
-  </data>
-  <data name="LiveData_MetricLive" xml:space="preserve">
-    <value>Live</value>
-  </data>
-  <data name="LiveData_MetricUnsupported" xml:space="preserve">
-    <value>Unsupported</value>
-  </data>
-  <data name="LiveData_MetricNoValue" xml:space="preserve">
-    <value>No value</value>
-  </data>
-  <data name="LiveData_LegendTitle" xml:space="preserve">
-    <value>Status</value>
-  </data>
   <data name="Shell_SearchingInterfaces" xml:space="preserve">
     <value>Searching for interfaces…</value>
   </data>
@@ -1830,7 +1791,6 @@
   <data name="Dashboard_VehiclePanel" xml:space="preserve"><value>Vehicle information</value></data>
   <data name="Dashboard_EcuPanel" xml:space="preserve"><value>Control units</value></data>
   <data name="Dashboard_Interfaces" xml:space="preserve"><value>Interfaces</value></data>
-  <data name="LiveData_SimulatedBanner" xml:space="preserve"><value>Simulator session – values are generated and never measured in the vehicle.</value></data>
   <data name="Dashboard_TelemetryPanel" xml:space="preserve"><value>Telemetry status</value></data>
   <data name="Dashboard_Readouts" xml:space="preserve"><value>Instrument panel</value></data>
   <data name="Dashboard_NoLiveValue" xml:space="preserve"><value>No live reading</value></data>
@@ -1863,14 +1823,18 @@
   <data name="Gauge_CriticalRange"><value>Critical range</value></data>
 
   <!-- LiveData Task 4 additions -->
-  <data name="LiveData_ChartBackground"><value>Chart</value></data>
-  <data name="LiveData_SensorSearch"><value>Search sensor…</value></data>
-  <data name="LiveData_SimulatedBanner"><value>Simulated data — generated, not measured in vehicle</value></data>
-  <data name="LiveData_Gap"><value>Missing data</value></data>
-  <data name="LiveData_ProvenanceMeasured"><value>Measured</value></data>
-  <data name="LiveData_ProvenanceSimulated"><value>Simulated</value></data>
-  <data name="LiveData_ProvenanceUnknown"><value>Unknown</value></data>
   <data name="LiveData_MetricMeasured"><value>{0} measured</value></data>
   <data name="LiveData_MetricSimulated"><value>{0} simulated</value></data>
-  <data name="LiveData_ChartTimeAxis"><value>Time (local)</value></data>
+
+  <!-- LiveData Task 5 additions -->
+  <data name="LiveData_PresentationMode"><value>View as</value></data>
+  <data name="LiveData_ModeTable"><value>Table</value></data>
+  <data name="LiveData_ModeCards"><value>Cards</value></data>
+  <data name="LiveData_ModeInstruments"><value>Instruments</value></data>
+  <data name="LiveData_ModeGraph"><value>Graph</value></data>
+  <data name="LiveData_ColSensor"><value>Sensor</value></data>
+  <data name="LiveData_ColValue"><value>Value</value></data>
+  <data name="LiveData_ColUnit"><value>Unit</value></data>
+  <data name="LiveData_ColStatus"><value>Status</value></data>
+  <data name="Shell_AdapterConnected"><value>Adapter connected</value></data>
 </root>

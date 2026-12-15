@@ -1049,7 +1049,7 @@
     <value>Inget fordon valt</value>
   </data>
   <data name="Dashboard_Ecus" xml:space="preserve">
-    <value>ECU:er med läst VIN</value>
+    <value>ECU:er som svarat</value>
   </data>
   <data name="Dashboard_Dtcs" xml:space="preserve">
     <value>Lästa felkoder</value>
@@ -1151,7 +1151,7 @@
     <value>Ingen session</value>
   </data>
   <data name="Dashboard_Step_EcuVerified" xml:space="preserve">
-    <value>{0} verifierade</value>
+    <value>{0} svar</value>
   </data>
   <data name="Dashboard_Step_EcuNone" xml:space="preserve">
     <value>Ej verifierat</value>
@@ -1639,9 +1639,6 @@
   <data name="Dtc_StatusUnknown" xml:space="preserve">
     <value>Okänd</value>
   </data>
-  <data name="LiveData_Measurements" xml:space="preserve">
-    <value>MÄTVÄRDEN</value>
-  </data>
   <data name="LiveData_SummaryLive" xml:space="preserve">
     <value>{0} live</value>
   </data>
@@ -1654,26 +1651,8 @@
   <data name="LiveData_Updated" xml:space="preserve">
     <value>Senaste läsning {0}</value>
   </data>
-  <data name="LiveData_Interval" xml:space="preserve">
-    <value>Frågeintervall {0} s</value>
-  </data>
-  <data name="LiveData_PauseChart" xml:space="preserve">
-    <value>Pausa graf</value>
-  </data>
-  <data name="LiveData_ResumeChart" xml:space="preserve">
-    <value>Återuppta graf</value>
-  </data>
-  <data name="LiveData_ChartPaused" xml:space="preserve">
-    <value>Grafen är pausad – polling fortsätter.</value>
-  </data>
-  <data name="LiveData_ChartValueAxis" xml:space="preserve">
-    <value>Värde ({0})</value>
-  </data>
   <data name="LiveData_ChartTimeAxis" xml:space="preserve">
     <value>Tid (lokal)</value>
-  </data>
-  <data name="LiveData_NoHistory" xml:space="preserve">
-    <value>Ingen historik ännu. Endast färska live-värden blir punkter.</value>
   </data>
   <data name="LiveData_Source" xml:space="preserve">
     <value>Källa: {0}</value>
@@ -1777,24 +1756,6 @@
   <data name="FaultCodes_SummaryPermanent" xml:space="preserve">
     <value>Permanenta</value>
   </data>
-  <data name="LiveData_Protocol" xml:space="preserve">
-    <value>OBD-II · Mode 01</value>
-  </data>
-  <data name="LiveData_MetricTotal" xml:space="preserve">
-    <value>Sensorer</value>
-  </data>
-  <data name="LiveData_MetricLive" xml:space="preserve">
-    <value>Live</value>
-  </data>
-  <data name="LiveData_MetricUnsupported" xml:space="preserve">
-    <value>Stöds ej</value>
-  </data>
-  <data name="LiveData_MetricNoValue" xml:space="preserve">
-    <value>Utan värde</value>
-  </data>
-  <data name="LiveData_LegendTitle" xml:space="preserve">
-    <value>Status</value>
-  </data>
   <data name="Shell_SearchingInterfaces" xml:space="preserve">
     <value>Söker gränssnitt…</value>
   </data>
@@ -1830,7 +1791,6 @@
   <data name="Dashboard_VehiclePanel" xml:space="preserve"><value>Fordonsinformation</value></data>
   <data name="Dashboard_EcuPanel" xml:space="preserve"><value>Styrenheter</value></data>
   <data name="Dashboard_Interfaces" xml:space="preserve"><value>Gränssnitt</value></data>
-  <data name="LiveData_SimulatedBanner" xml:space="preserve"><value>Simulatorsession – värdena är genererade och aldrig uppmätta i fordonet.</value></data>
   <data name="Dashboard_TelemetryPanel" xml:space="preserve"><value>Telemetristatus</value></data>
   <data name="Dashboard_Readouts" xml:space="preserve"><value>Instrumentpanelen</value></data>
   <data name="Dashboard_NoLiveValue" xml:space="preserve"><value>Ingen live-läsning</value></data>
@@ -1863,14 +1823,18 @@
   <data name="Gauge_CriticalRange"><value>Kritiskt område</value></data>
 
   <!-- LiveData Task 4 additions -->
-  <data name="LiveData_ChartBackground"><value>Diagram</value></data>
-  <data name="LiveData_SensorSearch"><value>Sök sensor…</value></data>
-  <data name="LiveData_SimulatedBanner"><value>Simulerad data — genererad, ej uppmätt</value></data>
-  <data name="LiveData_Gap"><value>Data saknas</value></data>
-  <data name="LiveData_ProvenanceMeasured"><value>Uppmätt</value></data>
-  <data name="LiveData_ProvenanceSimulated"><value>Simulerad</value></data>
-  <data name="LiveData_ProvenanceUnknown"><value>Okänd</value></data>
   <data name="LiveData_MetricMeasured"><value>{0} uppmätta</value></data>
   <data name="LiveData_MetricSimulated"><value>{0} simulerade</value></data>
-  <data name="LiveData_ChartTimeAxis"><value>Tid (lokal)</value></data>
+
+  <!-- LiveData Task 5 additions -->
+  <data name="LiveData_PresentationMode"><value>Visa som</value></data>
+  <data name="LiveData_ModeTable"><value>Tabell</value></data>
+  <data name="LiveData_ModeCards"><value>Kort</value></data>
+  <data name="LiveData_ModeInstruments"><value>Instrument</value></data>
+  <data name="LiveData_ModeGraph"><value>Graf</value></data>
+  <data name="LiveData_ColSensor"><value>Sensor</value></data>
+  <data name="LiveData_ColValue"><value>Värde</value></data>
+  <data name="LiveData_ColUnit"><value>Enhet</value></data>
+  <data name="LiveData_ColStatus"><value>Status</value></data>
+  <data name="Shell_AdapterConnected"><value>Adapter ansluten</value></data>
 </root>

@@ -116,6 +116,24 @@ public sealed partial class LiveDataViewModel : ObservableObject
     [ObservableProperty]
     private LiveSensorTile? selectedTile;
 
+    [ObservableProperty]
+    private LiveDataPresentationMode presentationMode = LiveDataPresentationMode.Cards;
+
+    public SolidColorPaint LegendPaint { get; private set; } = new(new SKColor(148, 163, 184));
+
+    public string ReadingLabel => IsSimulatedSession ? Text["Status_Simulated"] : Text["Status_Live"];
+
+    public LiveSensorTile? RpmTile => Tiles.FirstOrDefault(t => string.Equals(t.Key, "engine.rpm", StringComparison.OrdinalIgnoreCase));
+
+    public LiveSensorTile? CoolantTile => Tiles.FirstOrDefault(t => string.Equals(t.Key, "engine.coolant.temperature", StringComparison.OrdinalIgnoreCase));
+
+    public LiveSensorTile? VoltageTile => Tiles.FirstOrDefault(t => string.Equals(t.Key, "electrical.control.module.voltage", StringComparison.OrdinalIgnoreCase));
+
+    internal void ApplyChartTheme(SKColor label, SKColor grid, SKColor measured, SKColor simulated)
+    {
+        LegendPaint = new SolidColorPaint(label);
+    }
+
     /// <summary>The selected sensor's history as provenance-styled line series; empty without live points.</summary>
     public ObservableCollection<ISeries> ChartSeries { get; } = [];
 
@@ -240,6 +258,7 @@ public sealed partial class LiveDataViewModel : ObservableObject
         _sessionSimulated = simulated;
         _sessionOpen = true;
         _sessionStateKnown = true;
+        IsChartPaused = false;
 
         foreach (var series in SeriesBySensor.Values)
         {
@@ -312,6 +331,8 @@ public sealed partial class LiveDataViewModel : ObservableObject
             return;
         }
 
+        var sessionAtStart = _currentSessionId;
+
         foreach (var tile in Tiles)
         {
             tile.MarkLoading();
@@ -331,6 +352,8 @@ public sealed partial class LiveDataViewModel : ObservableObject
         }
 
         if (!work.IsCurrent) return;
+        // A new session may have started while the read was in flight: reject the stale result.
+        if (sessionAtStart != _currentSessionId) return;
         var byKey = readings.ToDictionary(r => r.Key);
         var selectedUpdated = false;
         foreach (var tile in Tiles)
@@ -359,6 +382,7 @@ public sealed partial class LiveDataViewModel : ObservableObject
                 if (!SeriesBySensor.TryGetValue(tile.Key, out var series))
                 {
                     series = new TelemetrySeriesViewModel(tile.Key, tile.DisplayName, tile.Unit);
+                    series.Clear(_currentSessionId);
                     SeriesBySensor[tile.Key] = series;
                 }
                 series.AddPoint(new TelemetryPoint(reading.ReadAtUtc, numeric, provenance, _currentSessionId));
@@ -444,26 +468,43 @@ public sealed partial class LiveDataViewModel : ObservableObject
         var origin = firstPoint.Timestamp;
         _chartOrigin = origin;
 
-        // Group points by provenance
-        var pointsByProvenance = series.Points
-            .ToList()
-            .Where(p => p is not null)
-            .GroupBy(p => p!.Provenance)
-            .ToDictionary(g => g.Key, g => g.Select(p => p!).ToList());
+        // Buffer entries in chronological order; null entries are missing-data gaps.
+        var entries = series.Points.ToList().ToList();
+
+        // Builds the values for one provenance, keeping gaps (null Y) so the line breaks honestly
+        // and entries belonging to another provenance also break continuity.
+        List<ObservablePoint> BuildValues(MeasurementProvenance provenance)
+        {
+            var values = new List<ObservablePoint>(entries.Count);
+            double lastX = 0;
+            foreach (var entry in entries)
+            {
+                if (entry is null || entry.Provenance != provenance)
+                {
+                    values.Add(new ObservablePoint(lastX, null));
+                    continue;
+                }
+
+                var x = (entry.Timestamp - origin).TotalSeconds;
+                lastX = x;
+                values.Add(new ObservablePoint(x, entry.Value));
+            }
+            return values;
+        }
+
+        bool HasProvenance(MeasurementProvenance provenance) =>
+            entries.Any(entry => entry is not null && entry.Provenance == provenance);
 
         // Measured (PhysicallyVerified) series: solid orange
-        if (pointsByProvenance.TryGetValue(MeasurementProvenance.PhysicallyVerified, out var measuredPoints) && measuredPoints.Count > 0)
+        if (HasProvenance(MeasurementProvenance.PhysicallyVerified))
         {
-            var points = measuredPoints
-                .Select(p => new ObservablePoint((p.Timestamp - origin).TotalSeconds, p.Value))
-                .ToList();
-
             ChartSeries.Add(new LineSeries<ObservablePoint>
             {
                 Name = $"{tile.DisplayName} ({Text["LiveData_ProvenanceMeasured"]})",
-                Values = points,
+                Values = BuildValues(MeasurementProvenance.PhysicallyVerified),
                 GeometrySize = 4,
                 LineSmoothness = 0,
+                EnableNullSplitting = true,
                 Stroke = new SolidColorPaint(new SKColor(255, 121, 0)) { StrokeThickness = 2 },
                 Fill = null,
                 GeometryStroke = new SolidColorPaint(new SKColor(255, 121, 0)) { StrokeThickness = 2 },
@@ -473,20 +514,17 @@ public sealed partial class LiveDataViewModel : ObservableObject
         }
 
         // Simulated series: dashed cyan
-        if (pointsByProvenance.TryGetValue(MeasurementProvenance.Simulated, out var simulatedPoints) && simulatedPoints.Count > 0)
+        if (HasProvenance(MeasurementProvenance.Simulated))
         {
-            var points = simulatedPoints
-                .Select(p => new ObservablePoint((p.Timestamp - origin).TotalSeconds, p.Value))
-                .ToList();
-
             var dashPaint = new SolidColorPaint(new SKColor(0, 217, 245)) { StrokeThickness = 2, PathEffect = new DashEffect(new float[] { 6, 4 }, 0) };
 
             ChartSeries.Add(new LineSeries<ObservablePoint>
             {
                 Name = $"{tile.DisplayName} ({Text["LiveData_ProvenanceSimulated"]})",
-                Values = points,
+                Values = BuildValues(MeasurementProvenance.Simulated),
                 GeometrySize = 4,
                 LineSmoothness = 0,
+                EnableNullSplitting = true,
                 Stroke = dashPaint,
                 Fill = null,
                 GeometryStroke = new SolidColorPaint(new SKColor(0, 217, 245)) { StrokeThickness = 2 },
@@ -496,18 +534,15 @@ public sealed partial class LiveDataViewModel : ObservableObject
         }
 
         // Unknown provenance series: muted
-        if (pointsByProvenance.TryGetValue(MeasurementProvenance.UnknownProvenance, out var unknownPoints) && unknownPoints.Count > 0)
+        if (HasProvenance(MeasurementProvenance.UnknownProvenance))
         {
-            var points = unknownPoints
-                .Select(p => new ObservablePoint((p.Timestamp - origin).TotalSeconds, p.Value))
-                .ToList();
-
             ChartSeries.Add(new LineSeries<ObservablePoint>
             {
                 Name = $"{tile.DisplayName} ({Text["LiveData_ProvenanceUnknown"]})",
-                Values = points,
+                Values = BuildValues(MeasurementProvenance.UnknownProvenance),
                 GeometrySize = 4,
                 LineSmoothness = 0,
+                EnableNullSplitting = true,
                 Stroke = new SolidColorPaint(SKColors.Gray) { StrokeThickness = 2 },
                 Fill = null,
                 GeometryStroke = new SolidColorPaint(SKColors.Gray) { StrokeThickness = 2 },

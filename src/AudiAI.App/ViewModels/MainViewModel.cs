@@ -170,7 +170,10 @@ public sealed partial class MainViewModel : ObservableObject
         _vag.ApplyScan(null);
         _autoScan.ResetWorkspace();
         _diagnostics.ResetWorkspace();
-        _liveData.ResetWorkspace();
+        if (_workspace?.HasSession == true)
+            _liveData.OnSessionStarted(_workspace.Session!.Id, _workspace.IsSimulated);
+        else
+            _liveData.ResetWorkspace();
         _aiMechanic.ResetWorkspace();
         ApplyBattery(BatteryGauge.Compute(null));
     }

@@ -7,7 +7,6 @@
     <AssemblyName>AudiAI.App</AssemblyName>
     <Product>DiagCore AI</Product>
     <ApplicationIcon>Assets\Brand\diagcore.ico</ApplicationIcon>
-    <NoWarn>CS0108</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\Brand\diagcore.ico;Assets\Brand\diagcore-icon.png" />

@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:core="clr-namespace:AudiAI.Core.Models;assembly=AudiAI.Core"
              xmlns:vm="clr-namespace:AudiAI.App.ViewModels"
-             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF">
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             xmlns:controls="clr-namespace:AudiAI.App.Controls">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="ShowWhenTrue" />
 
@@ -80,14 +81,193 @@
             <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="10,0" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeBase}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding PresentationMode}" Value="{x:Static vm:LiveDataPresentationMode.Instruments}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
+
+        <!-- === Presentation Mode: Table === -->
+        <DataTemplate x:Key="LiveDataTableTemplate">
+            <ListView ItemsSource="{Binding FilteredTiles}" MaxHeight="420"
+                      Margin="0,10,0,0"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource BorderBrush}"
+                      BorderThickness="1"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling">
+                <ListView.View>
+                    <GridView>
+                        <GridView.ColumnHeaderContainerStyle>
+                            <Style TargetType="GridViewColumnHeader">
+                                <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+                                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                                <Setter Property="Padding" Value="12,6" />
+                            </Style>
+                        </GridView.ColumnHeaderContainerStyle>
+                        <GridViewColumn Width="200">
+                            <GridViewColumn.Header>
+                                <TextBlock Text="{Binding DataContext.Text[LiveData_ColSensor], RelativeSource={RelativeSource AncestorType=ListView}}" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DisplayName}" Style="{StaticResource CaptionStyle}"
+                                               VerticalAlignment="Center" Margin="8,4" TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="150">
+                            <GridViewColumn.Header>
+                                <TextBlock Text="{Binding DataContext.Text[LiveData_ColValue], RelativeSource={RelativeSource AncestorType=ListView}}" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding ValueText}" Style="{StaticResource TileValue}" Margin="8,4" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="80">
+                            <GridViewColumn.Header>
+                                <TextBlock Text="{Binding DataContext.Text[LiveData_ColUnit], RelativeSource={RelativeSource AncestorType=ListView}}" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Unit}" Style="{StaticResource CaptionStyle}"
+                                               VerticalAlignment="Center" Margin="8,4" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="120">
+                            <GridViewColumn.Header>
+                                <TextBlock Text="{Binding DataContext.Text[LiveData_ColStatus], RelativeSource={RelativeSource AncestorType=ListView}}" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,4">
+                                        <Ellipse Style="{StaticResource TileStatusDot}" Width="7" Height="7"
+                                                 VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource TileStatusText}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </DataTemplate>
+
+        <!-- === Presentation Mode: Cards (current WrapPanel) === -->
+        <DataTemplate x:Key="LiveDataCardsTemplate">
+            <ItemsControl ItemsSource="{Binding FilteredTiles}" Margin="0,10,0,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Width="216" Margin="0,0,8,8" Padding="12,10"
+                                Style="{StaticResource InsetPanelStyle}" ToolTip="{Binding Source}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding DisplayName}" Style="{StaticResource CaptionStyle}"
+                                           TextWrapping="Wrap" MinHeight="30" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding ValueText}" Style="{StaticResource TileValue}"
+                                               VerticalAlignment="Bottom" />
+                                    <TextBlock Text="{Binding Unit}" FontSize="11" Margin="6,0,0,3"
+                                               VerticalAlignment="Bottom" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                    <Ellipse Style="{StaticResource TileStatusDot}" Width="7" Height="7"
+                                             VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource TileStatusText}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+
+        <!-- === Presentation Mode: Instruments (three gauges) === -->
+        <DataTemplate x:Key="LiveDataInstrumentsTemplate">
+            <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <controls:RpmGauge Grid.Column="0" Style="{StaticResource {x:Type controls:GaugeBase}}" Width="Auto" MaxWidth="240"
+                                       Title="{Binding Text[Gauge_RpmTitle]}" UnavailableText="{Binding Text[Gauge_Unavailable]}"
+                                       Value="{Binding RpmTile.NumericValue}" IsAvailable="{Binding RpmTile.HasValue, FallbackValue=False}"
+                                       Provenance="{Binding RpmTile.Provenance}" />
+                <controls:CoolantGauge Grid.Column="1" Style="{StaticResource {x:Type controls:GaugeBase}}" Width="Auto" MaxWidth="240"
+                                       Title="{Binding Text[Gauge_CoolantTitle]}" UnavailableText="{Binding Text[Gauge_Unavailable]}"
+                                       Value="{Binding CoolantTile.NumericValue}" IsAvailable="{Binding CoolantTile.HasValue, FallbackValue=False}"
+                                       Provenance="{Binding CoolantTile.Provenance}" />
+                <controls:VoltageGauge Grid.Column="2" Style="{StaticResource {x:Type controls:GaugeBase}}" Width="Auto" MaxWidth="240"
+                                       Title="{Binding Text[Gauge_VoltageTitle]}" UnavailableText="{Binding Text[Gauge_Unavailable]}"
+                                       Value="{Binding VoltageTile.NumericValue}" IsAvailable="{Binding VoltageTile.HasValue, FallbackValue=False}"
+                                       Provenance="{Binding VoltageTile.Provenance}" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- === Presentation Mode: Graph === -->
+        <DataTemplate x:Key="LiveDataGraphTemplate">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="3" Height="13" CornerRadius="2" Background="{DynamicResource AccentRuleBrush}"
+                                Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Text[LiveData_ChartTitle]}" Style="{StaticResource OverlineStyle}"
+                                   Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding FilteredTiles}" DisplayMemberPath="DisplayName"
+                              SelectedItem="{Binding SelectedTile}" MinWidth="210" Margin="16,0,0,0"
+                              Style="{StaticResource BaseComboBoxStyle}" />
+
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Text[LiveData_ChartPaused]}" Style="{StaticResource CaptionStyle}"
+                                   VerticalAlignment="Center" Margin="0,0,10,0"
+                                   Visibility="{Binding IsChartPaused, Converter={StaticResource ShowWhenTrue}}" />
+                        <Button Content="{Binding ChartPauseLabel}" Command="{Binding ToggleChartPauseCommand}"
+                                Style="{StaticResource GhostButtonStyle}" Padding="10,4" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,10,0,0">
+                    <lvc:CartesianChart Series="{Binding ChartSeries}"
+                                        XAxes="{Binding ChartXAxes}"
+                                        YAxes="{Binding ChartYAxes}"
+                                        Height="224" LegendPosition="Top" LegendTextPaint="{Binding LegendPaint}"
+                                        AnimationsSpeed="0:0:0" Background="{DynamicResource SurfaceBrush}" />
+                    <TextBlock Text="{Binding Text[LiveData_NoHistory]}" Style="{StaticResource CaptionStyle}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding ShowChartEmpty, Converter={StaticResource ShowWhenTrue}}" />
+                </Grid>
+
+                <TextBlock Text="{Binding Text[LiveData_ChartInfo]}" Style="{StaticResource CaptionStyle}"
+                           Margin="0,6,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+        </DataTemplate>
     </UserControl.Resources>
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="22,18,16,20">
 
             <!-- === Header: polling state and controls === -->
-            <Border Style="{StaticResource PanelCardStyle}" Background="{DynamicResource DashboardHeroBrush}"
+            <Border Style="{StaticResource PanelCardStyle}" Background="{DynamicResource SurfaceBrush}"
                     BorderBrush="{DynamicResource HairlineBrush}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -115,6 +295,9 @@
                                             <DataTrigger Binding="{Binding IsPolling}" Value="True">
                                                 <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
                                             </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource SecondaryBrush}" />
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Ellipse.Style>
@@ -127,8 +310,8 @@
                                    Margin="18,3,0,0" />
 
                         <Border Margin="0,9,0,0" Padding="9,5" CornerRadius="6" HorizontalAlignment="Left"
-                                Background="{DynamicResource ChartSimulatedBannerBackgroundBrush}"
-                                BorderBrush="{DynamicResource ChartSimulatedBannerBorderBrush}" BorderThickness="1"
+                                Background="{DynamicResource SurfaceElevatedBrush}"
+                                BorderBrush="{DynamicResource SecondaryBrush}" BorderThickness="1"
                                 Visibility="{Binding IsSimulatedSession, Converter={StaticResource ShowWhenTrue}}">
                             <TextBlock Text="{Binding Text[LiveData_SimulatedBanner]}" FontSize="11"
                                        Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" MaxWidth="520" />
@@ -157,9 +340,19 @@
                 </Border>
                 <Border Style="{StaticResource MetricCardStyle}">
                     <StackPanel>
-                        <TextBlock Text="{Binding Text[LiveData_MetricLive]}" Style="{StaticResource MetricCaption}" />
-                        <TextBlock Text="{Binding LiveCount}" Style="{StaticResource MetricNumber}"
-                                   Foreground="{DynamicResource SuccessBrush}" />
+                        <TextBlock Text="{Binding ReadingLabel}" Style="{StaticResource MetricCaption}" />
+                        <TextBlock Text="{Binding LiveCount}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource MetricNumber}">
+                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource MetricCardStyle}">
@@ -187,9 +380,19 @@
                                    Foreground="{DynamicResource AccentTextBrush}" />
                         <TextBlock Text="{Binding Text[LiveData_LegendTitle]}" Style="{StaticResource CaptionStyle}"
                                    Margin="16,0,0,0" VerticalAlignment="Center" />
-                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="8,0,4,0"
-                                 Fill="{DynamicResource SuccessBrush}" />
-                        <TextBlock Text="{Binding Text[LiveData_MetricLive]}" Style="{StaticResource CaptionStyle}"
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="8,0,4,0">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource SecondaryBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding ReadingLabel}" Style="{StaticResource CaptionStyle}"
                                    VerticalAlignment="Center" />
                         <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="10,0,4,0"
                                  Fill="{DynamicResource WarningBrush}" />
@@ -197,125 +400,77 @@
                                    VerticalAlignment="Center" />
                     </StackPanel>
 
-                    <!-- Sensor search -->
-                    <TextBox Text="{Binding SensorSearchText, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource SensorSearchBox}"
-                             Margin="0,10,0,0"
-                             HorizontalAlignment="Left" Width="280"
-                             VerticalAlignment="Center">
-                        <TextBox.Template>
-                            <ControlTemplate TargetType="TextBox">
-                                <Border x:Name="Border" Background="{DynamicResource SurfaceBrush}"
-                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                        CornerRadius="6" SnapsToDevicePixels="True">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="🔍" FontSize="14" VerticalAlignment="Center"
-                                                   Margin="10,0,8,0" Foreground="{DynamicResource TextMutedBrush}" />
-                                        <ScrollViewer x:Name="PART_ContentHost" Grid.Column="1"
-                                                      Margin="0,0,10,0" VerticalAlignment="Center" />
-                                    </Grid>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsFocused" Value="True">
-                                        <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </TextBox.Template>
-                    </TextBox>
+                    <!-- Toolbar: presentation mode selector + sensor search -->
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <ComboBox x:Name="PresentationModeSelector" SelectedValuePath="Tag"
+                                  SelectedValue="{Binding PresentationMode}"
+                                  MinWidth="140" Margin="0,0,12,0"
+                                  Style="{StaticResource BaseComboBoxStyle}"
+                                  ToolTip="{Binding Text[LiveData_PresentationMode]}"
+                                  AutomationProperties.Name="{Binding Text[LiveData_PresentationMode]}">
+                            <ComboBoxItem Tag="{x:Static vm:LiveDataPresentationMode.Table}" Content="{Binding Text[LiveData_ModeTable]}" />
+                            <ComboBoxItem Tag="{x:Static vm:LiveDataPresentationMode.Cards}" Content="{Binding Text[LiveData_ModeCards]}" />
+                            <ComboBoxItem Tag="{x:Static vm:LiveDataPresentationMode.Instruments}" Content="{Binding Text[LiveData_ModeInstruments]}" />
+                            <ComboBoxItem Tag="{x:Static vm:LiveDataPresentationMode.Graph}" Content="{Binding Text[LiveData_ModeGraph]}" />
+                        </ComboBox>
+                        <TextBox Text="{Binding SensorSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{Binding Text[LiveData_SensorSearch]}"
+                                 ToolTip="{Binding Text[LiveData_SensorSearch]}"
+                                 Style="{StaticResource SensorSearchBox}"
+                                 HorizontalAlignment="Left" Width="280"
+                                 VerticalAlignment="Center">
+                            <TextBox.Template>
+                                <ControlTemplate TargetType="TextBox">
+                                    <Border x:Name="Border" Background="{DynamicResource SurfaceBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                            CornerRadius="6" SnapsToDevicePixels="True">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="🔍" FontSize="14" VerticalAlignment="Center"
+                                                       Margin="10,0,8,0" Foreground="{DynamicResource TextMutedBrush}" />
+                                            <ScrollViewer x:Name="PART_ContentHost" Grid.Column="1"
+                                                          Margin="0,0,10,0" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsFocused" Value="True">
+                                            <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </TextBox.Template>
+                        </TextBox>
+                    </StackPanel>
 
-                    <ItemsControl ItemsSource="{Binding FilteredTiles}" Margin="0,10,0,0">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Width="216" Margin="0,0,8,8" Padding="12,10"
-                                        Style="{StaticResource InsetPanelStyle}" ToolTip="{Binding Source}">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding DisplayName}" Style="{StaticResource CaptionStyle}"
-                                                   TextWrapping="Wrap" MinHeight="30" />
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding ValueText}" Style="{StaticResource TileValue}"
-                                                       VerticalAlignment="Bottom" />
-                                            <TextBlock Text="{Binding Unit}" FontSize="11" Margin="6,0,0,3"
-                                                       VerticalAlignment="Bottom"
-                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
-                                            <Ellipse Style="{StaticResource TileStatusDot}" Width="7" Height="7"
-                                                     VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource TileStatusText}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-
-            <!-- === Chart: theme-aware, multi-axis, provenance-styled === -->
-            <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,4">
-                <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Width="3" Height="13" CornerRadius="2" Background="{DynamicResource AccentRuleBrush}"
-                                    Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Text[LiveData_ChartTitle]}" Style="{StaticResource OverlineStyle}"
-                                       Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" />
-                        </StackPanel>
-
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding FilteredTiles}" DisplayMemberPath="DisplayName"
-                                  SelectedItem="{Binding SelectedTile}" MinWidth="210" Margin="16,0,0,0"
-                                  Style="{StaticResource BaseComboBoxStyle}" />
-
-                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Text[LiveData_ChartPaused]}" Style="{StaticResource CaptionStyle}"
-                                       VerticalAlignment="Center" Margin="0,0,10,0"
-                                       Visibility="{Binding IsChartPaused, Converter={StaticResource ShowWhenTrue}}" />
-                            <Button Content="{Binding ChartPauseLabel}" Command="{Binding ToggleChartPauseCommand}"
-                                    Style="{StaticResource GhostButtonStyle}" Padding="10,4" />
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- Simulated data banner in chart section -->
-                    <Border Margin="0,6,0,0" Padding="9,5" CornerRadius="6" HorizontalAlignment="Left"
-                            Background="{DynamicResource ChartSimulatedBannerBackgroundBrush}"
-                            BorderBrush="{DynamicResource ChartSimulatedBannerBorderBrush}" BorderThickness="1"
-                            Visibility="{Binding IsSimulatedSession, Converter={StaticResource ShowWhenTrue}}">
-                        <TextBlock Text="{Binding Text[LiveData_SimulatedBanner]}" FontSize="11"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" MaxWidth="520" />
-                    </Border>
-
+                    <!-- Content area: presentation mode templates (visibility-based switching) -->
                     <Grid Margin="0,10,0,0">
-                        <lvc:CartesianChart Series="{Binding ChartSeries}"
-                                            XAxes="{Binding ChartXAxes}"
-                                            YAxes="{Binding ChartYAxes}"
-                                            Height="270"
-                                            Background="{DynamicResource ChartBackgroundBrush}" />
-                        <TextBlock Text="{Binding Text[LiveData_NoHistory]}" Style="{StaticResource CaptionStyle}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="{Binding ShowChartEmpty, Converter={StaticResource ShowWhenTrue}}" />
+                        <!-- Table mode -->
+                        <Border x:Name="TableModeContent"
+                                Visibility="{Binding PresentationMode, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Table}">
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LiveDataTableTemplate}" />
+                        </Border>
+                        <!-- Cards mode -->
+                        <Border x:Name="CardsModeContent"
+                                Visibility="{Binding PresentationMode, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Cards}">
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LiveDataCardsTemplate}" />
+                        </Border>
+                        <!-- Instruments mode -->
+                        <Border x:Name="InstrumentsModeContent"
+                                Visibility="{Binding PresentationMode, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Instruments}">
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LiveDataInstrumentsTemplate}" />
+                        </Border>
+                        <!-- Graph mode -->
+                        <Border x:Name="GraphModeContent"
+                                Visibility="{Binding PresentationMode, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Graph}">
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LiveDataGraphTemplate}" />
+                        </Border>
                     </Grid>
-
-                    <TextBlock Text="{Binding Text[LiveData_ChartInfo]}" Style="{StaticResource CaptionStyle}"
-                               Margin="0,6,0,0" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
+
         </StackPanel>
     </ScrollViewer>
 </UserControl>

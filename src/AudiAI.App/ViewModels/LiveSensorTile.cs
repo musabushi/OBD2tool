@@ -65,6 +65,19 @@ public sealed partial class LiveSensorTile : ObservableObject
     private string valueText = "–";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValue))]
+    private double? numericValue;
+
+    public bool HasValue => NumericValue.HasValue;
+
+    public MeasurementProvenance Provenance => PresentationState switch
+    {
+        SensorPresentationState.Simulated => MeasurementProvenance.Simulated,
+        SensorPresentationState.Live => MeasurementProvenance.PhysicallyVerified,
+        _ => MeasurementProvenance.UnknownProvenance
+    };
+
+    [ObservableProperty]
     private string statusText = "Frånkopplad";
 
     [ObservableProperty]
@@ -73,6 +86,7 @@ public sealed partial class LiveSensorTile : ObservableObject
     /// <summary>What the tile may claim: disconnected, not requested, loading, unsupported,
     /// unavailable, real error, live or simulated.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Provenance))]
     private SensorPresentationState presentationState = SensorPresentationState.Disconnected;
 
     /// <summary>Live values only, oldest first, capped at <see cref="MaxHistoryPoints"/>.</summary>
@@ -94,6 +108,7 @@ public sealed partial class LiveSensorTile : ObservableObject
     {
         Status = reading.Status;
         PresentationState = Map(reading.Status, simulated);
+        NumericValue = reading.Status == ReadingStatus.Live ? reading.Value : null;
         ValueText = valueText;
         StatusText = Describe(PresentationState);
     }
@@ -114,6 +129,7 @@ public sealed partial class LiveSensorTile : ObservableObject
     {
         Status = ReadingStatus.Disconnected;
         PresentationState = SensorPresentationState.Disconnected;
+        NumericValue = null;
         ValueText = "–";
         StatusText = Describe(PresentationState);
     }
