@@ -16,6 +16,104 @@ namespace AudiAI.Tests.Sessions;
 
 public sealed class DiagnosticSessionManagerTests
 {
+    private static DiagnosticInterfaceDescriptor QualifiedVas(bool usb = true) => new()
+    {
+        Id = "vas6154", DisplayName = "VAS 6154", Technology = "VAS 6154",
+        HasUnambiguousVasUsbDevice = usb
+    };
+
+    [Fact]
+    public async Task Tp20OwnsTheSelectedInterfaceUntilClosedAndStaleCloseCannotAffectReplacement()
+    {
+        var firstApi = VwTp20IdentificationTests.Profile(forQualification: true);
+        var secondApi = VwTp20IdentificationTests.Profile(forQualification: true);
+        var apis = new Queue<FakePduApi>([firstApi, secondApi]);
+        var manager = new DiagnosticSessionManager(new FakeDiscoveryService(QualifiedVas()), "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected bridge"),
+            pduApiFactory: () => throw new InvalidOperationException("Unexpected ISO-TP"),
+            tp20ApiFactory: () => apis.Dequeue());
+
+        var first = await manager.OpenQualifiedTp20Session("vas6154");
+        Assert.Same(first, manager.TryGetOpenSession("vas6154"));
+        Assert.Empty(firstApi.Sent);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => manager.OpenQualifiedTp20Session("vas6154"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => manager.OpenSession("vas6154"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => manager.OpenUsbSessionAsync("vas6154", "unused"));
+        Assert.Single(apis);
+
+        await manager.CloseSessionIfCurrentAsync("vas6154", first);
+        Assert.True(firstApi.IsDisposed);
+        var second = await manager.OpenQualifiedTp20Session("vas6154");
+        Assert.NotEqual(first.Id, second.Id);
+        await manager.CloseSessionIfCurrentAsync("vas6154", first);
+        Assert.Same(second, manager.TryGetOpenSession("vas6154"));
+        await manager.CloseSession("vas6154");
+        Assert.True(secondApi.IsDisposed);
+    }
+
+    [Fact]
+    public async Task Tp20WithoutUniqueUsbNeverLoadsAnApi()
+    {
+        var manager = new DiagnosticSessionManager(new FakeDiscoveryService(QualifiedVas(usb: false)), "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected bridge"),
+            tp20ApiFactory: () => throw new InvalidOperationException("Unexpected API load"));
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => manager.OpenQualifiedTp20Session("vas6154"));
+        Assert.Null(manager.TryGetOpenSession("vas6154"));
+    }
+
+    [Fact]
+    public async Task FailedTp20OpenPreservesNativeCodeWithoutFallback()
+    {
+        var api = VwTp20IdentificationTests.Profile(forQualification: true);
+        api.StartChannelResult = 0x63;
+        var manager = new DiagnosticSessionManager(new FakeDiscoveryService(QualifiedVas()), "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected bridge"),
+            pduApiFactory: () => throw new InvalidOperationException("Unexpected fallback"),
+            tp20ApiFactory: () => api);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => manager.OpenQualifiedTp20Session("vas6154"));
+        Assert.Contains("0x00000063", error.Message);
+        Assert.Null(manager.TryGetOpenSession("vas6154"));
+        Assert.True(api.IsDisposed);
+        Assert.Empty(api.Sent);
+    }
+
+    [Fact]
+    public async Task QualificationResourceMismatchStopsBeforeLinkCreation()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        await using var manager = new DiagnosticSessionManager(new FakeDiscoveryService(QualifiedVas()), "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected bridge"), tp20ApiFactory: () => api);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => manager.OpenQualifiedTp20Session("vas6154"));
+
+        Assert.Contains("0x30030005", error.Message);
+        Assert.Contains("0x00004017", error.Message);
+        Assert.DoesNotContain(api.Calls, call => call.StartsWith("CreateComLogicalLink", StringComparison.Ordinal));
+        Assert.DoesNotContain("StartChannel", api.Calls);
+        Assert.Empty(api.Sent);
+        Assert.Contains("Destruct", api.Calls);
+        Assert.True(api.IsDisposed);
+    }
+
+    [Fact]
+    public async Task ManagerShutdownDisposesAnOpenTp20Channel()
+    {
+        var api = VwTp20IdentificationTests.Profile(forQualification: true);
+        await using var manager = new DiagnosticSessionManager(new FakeDiscoveryService(QualifiedVas()), "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected bridge"), tp20ApiFactory: () => api);
+        var session = await manager.OpenQualifiedTp20Session("vas6154");
+
+        await manager.DisposeAsync();
+
+        Assert.False(session.IsOpen);
+        Assert.True(api.IsDisposed);
+        Assert.Equal(1, api.Calls.Count(call => call == "Destruct"));
+        Assert.Null(manager.TryGetOpenSession("vas6154"));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => manager.OpenQualifiedTp20Session("vas6154"));
+    }
+
     [Fact]
     public async Task Manager_OnlyOneInterface_AutoSelects()
     {

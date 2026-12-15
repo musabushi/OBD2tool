@@ -13,6 +13,7 @@ internal sealed class FakePduApi : ITp20PduApi
 {
     public uint Destination { get; set; } = 1;
     public uint StartChannelResult { get; set; }
+    public uint StartChannelStatus { get; set; } = PduConstants.CoPStatusFinished;
 
     public uint ReadInitValue(uint module, uint link, uint id, out uint value)
     {
@@ -24,7 +25,10 @@ internal sealed class FakePduApi : ITp20PduApi
     {
         Calls.Add("StartChannel");
         cop = CopHandle - 1;
-        Events.Enqueue(new(PduConstants.ItemTypeStatus, cop, PduConstants.CoPStatusFinished, 0, 0, []));
+        if (StartChannelResult == 0)
+        {
+            Events.Enqueue(new(PduConstants.ItemTypeStatus, cop, StartChannelStatus, 0, 0, []));
+        }
         return StartChannelResult;
     }
     public const uint CopHandle = 0x2001;

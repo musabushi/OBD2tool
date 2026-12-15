@@ -71,6 +71,65 @@ public sealed class VehicleWorkflowTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WorkspaceStoresKwpIdentityWithTheCurrentSessionProvenance(bool simulated)
+    {
+        var fixture = new Fixture();
+        var session = CreateKwpSession(simulated);
+        session.Setup(s => s.ReadIdentificationAsync(It.IsAny<CancellationToken>())).ReturnsAsync(KwpResult());
+        fixture.Activate(session.Object);
+
+        Assert.True((await fixture.Workspace.ReadKwpIdentificationAsync(session.Object)).Success);
+        var observation = Assert.IsType<KwpIdentificationObservation>(fixture.Workspace.EcuIdentification);
+        Assert.Equal(session.Object.Id, observation.SessionId);
+        Assert.Equal("test", observation.InterfaceId);
+        Assert.Equal(simulated, observation.IsSimulated);
+        Assert.Equal(1u, observation.Evidence.Urid);
+        Assert.Null(fixture.Workspace.Identity);
+        Assert.Null(fixture.Registry.SelectedProfile);
+        fixture.CurrentSession = null;
+        fixture.Workspace.UpdateSession(null);
+        Assert.Null(fixture.Workspace.EcuIdentification);
+        fixture.AssertNoOpen();
+    }
+
+    [Fact]
+    public async Task WorkspaceDiscardsKwpResponseFromReplacedSession()
+    {
+        var fixture = new Fixture();
+        var original = CreateKwpSession(false);
+        var pending = new TaskCompletionSource<KwpIdentificationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        original.Setup(s => s.ReadIdentificationAsync(It.IsAny<CancellationToken>())).Returns(pending.Task);
+        fixture.Activate(original.Object);
+        var operation = fixture.Workspace.ReadKwpIdentificationAsync(original.Object);
+
+        var replacement = CreateKwpSession(true);
+        replacement.Setup(s => s.ReadIdentificationAsync(It.IsAny<CancellationToken>())).ReturnsAsync(KwpResult());
+        fixture.Activate(replacement.Object);
+        Assert.True((await fixture.Workspace.ReadKwpIdentificationAsync(replacement.Object)).Success);
+        pending.SetResult(KwpResult());
+
+        Assert.Equal(DiagnosticReadFailure.Cancelled, (await operation).Failure);
+        var observation = Assert.IsType<KwpIdentificationObservation>(fixture.Workspace.EcuIdentification);
+        Assert.Equal(replacement.Object.Id, observation.SessionId);
+        Assert.True(observation.IsSimulated);
+    }
+
+    private static Mock<IKwpIdentificationSession> CreateKwpSession(bool simulated)
+    {
+        var session = new Mock<IKwpIdentificationSession>();
+        session.SetupGet(s => s.Id).Returns(Guid.NewGuid());
+        session.SetupGet(s => s.IsOpen).Returns(true);
+        session.SetupGet(s => s.IsSimulated).Returns(simulated);
+        return session;
+    }
+
+    private static KwpIdentificationResult KwpResult() =>
+        new(DiagnosticReadFailure.None, "", new("PART", "ECU", "0000"),
+            new("VW TP2.0", 1, 0x4017, 42, 1, TimeSpan.Zero, DateTimeOffset.UnixEpoch));
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public Task ObdFallbackDecodesParsedPayloadWithOrWithoutCountByte(bool includeCount) => OnStaAsync(async () =>

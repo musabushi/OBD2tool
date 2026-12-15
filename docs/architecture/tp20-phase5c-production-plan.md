@@ -41,3 +41,23 @@ The initial implementation uses the existing native facade. A new measurement se
 KWP2000 ReadDataByLocalIdentifier `21 01` (local record `01`) is the next candidate after identification. On the same SIMOS71 engine link ODIS captured four successful requests with `61 01` and 24 record bytes, 26 bytes total. The first is in `engine.log.4` at request line 7715 and response line 7722. The saved CAN trace independently shows all four on the ODIS TP2.0 channel, tester TX `0x741` / RX `0x300`. The service is qualified by historical ODIS evidence for this variant. DiagCore hardware qualification is pending. [ACTIA KWP2000 service reference](https://www.ime-actia.de/en/vehicle-diagnostics/kwp-2000-on-k-line/)
 
 The historical ODIS channel included other operations before these reads. The trace does not establish that the group is available immediately after an identification-only channel start. A separately approved test would attempt one `21 01` on an identified instance of ECU `01`, expect an exact `61 01` echo and the recorded response length with matching CoP, URID and terminal state, and stop if a precondition is missing. Do not replay intervening operations. Report a validated record until a matching ODIS/ODX definition or documented reference verifies field positions, units and scaling. Do not report RPM or another measurement from this record yet.
+
+### Future raw-record validation
+
+1. Review the Phase 5C identification result on the confirmed ECU variant. Obtain separate approval for one local-record read, including the required channel setup and identification if a fresh session is needed. The Phase 5C executable exposes identification only.
+2. With the verified TP2.0 route and a single active CoP, request exactly `21 01`. Require `61 01` and 24 record bytes, URID `1`, the same CoP and terminal `FINISHED`. Record native returns, monotonic timing, length and correlation. Treat a short packet, wrong echo, wrong source, negative response or timeout as a distinct failed outcome.
+3. Stop at the first discrepancy and close the link, module and API. Keep the 24 bytes opaque and local. Compare their framing with ODIS. Those bytes can vary with vehicle state. A matched reference definition is required before comparing or displaying any decoded value.
+
+## Physical acceptance for the production path
+
+1. Obtain explicit approval for one TP2.0 channel start and one `1A 9B` on the confirmed BSE vehicle. With the vehicle parked, ignition on and engine off, use one VAS 6154A over USB and close other diagnostic clients. Record the tested source revision and confirm the VW OS 34.0.0 x64 DLL and matching MDF.
+2. Launch the Release app from the diagnostics worktree with a fresh local data directory. Qualification mode allows one manual VAS Connect attempt per launch. It disables AutoConnect, the battery timers, live-data polling and diagnostic refresh on navigation.
+
+   ```powershell
+   $env:DIAGCORE_DATA_DIRECTORY = Join-Path (Get-Location) ('src/AudiAI.App/bin/phase5d-' + [guid]::NewGuid().ToString('N'))
+   rtk proxy dotnet run --project src/AudiAI.App/AudiAI.App.csproj -c Release --no-build -- --qualify-vw-tp20-ecu01
+   ```
+
+3. In Hardware, select the VAS row and click Connect once. Check the local app log for one unambiguous module, native module `READY`, runtime resource `0x30030005`, tester `00`, ECU `01`, URID `1`, one `STARTCOMM` and its `FINISHED` event, then link status `COMM_STARTED` (`0x8052`). The app checks the runtime resource ID before creating a link. Stop at the first discrepancy. Driver-level TP2.0 channel control is part of the approved channel operation.
+4. Require one `1A 9B` with a `5A 9B` 48-byte result on the same CoP and URID `1`, followed by `FINISHED` (`0x8012`). Verify the Hardware status gives `SIMOS71`, `06A906033EH`, and `9429`, and the workspace associates the ECU observation with the open physical session. For a byte-for-byte comparison, inspect the in-memory `KwpIdentificationResult.Payload` after the terminal event during an approved local debugger session. Routine application logging records correlation and timing without the packet.
+5. Click Disconnect. Verify native disconnect, CLL destruction, module disconnect and API destruction all return `0x00000000`, and that the ECU observation clears. Stop there. A repeat connection or measurement-block read is separately authorized.

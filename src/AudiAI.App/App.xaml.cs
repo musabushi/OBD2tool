@@ -58,7 +58,8 @@ public partial class App : Application
             var settings = new AppSettingsService();
             settings.Load();
 
-            _services = ConfigureServices(settings, e.Args.Contains("--offline", StringComparer.Ordinal));
+            _services = ConfigureServices(settings, e.Args.Contains("--offline", StringComparer.Ordinal),
+                e.Args.Contains("--qualify-vw-tp20-ecu01", StringComparer.Ordinal));
 
             InitializeDatabase();
 
@@ -129,9 +130,11 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    internal static ServiceProvider ConfigureServices(AppSettingsService settings, bool offline = false)
+    internal static ServiceProvider ConfigureServices(AppSettingsService settings, bool offline = false,
+        bool qualifyVwTp20 = false)
     {
         var services = new ServiceCollection();
+        var qualificationMode = qualifyVwTp20 && !offline;
 
         services.AddLogging(builder =>
         {
@@ -244,8 +247,13 @@ public partial class App : Application
         services.AddSingleton<DashboardViewModel>(sp => new DashboardViewModel(
             sp.GetRequiredService<VehicleProfileRegistry>(),
             sp.GetRequiredService<BatteryVoltageService>(),
-            sp.GetRequiredService<LocalizationService>()));
-        services.AddSingleton<InterfacesViewModel>();
+            sp.GetRequiredService<LocalizationService>(),
+            allowBatteryPolling: !qualificationMode));
+        services.AddSingleton(sp => new InterfacesViewModel(
+            sp.GetRequiredService<IInterfaceDiscoveryService>(),
+            sp.GetRequiredService<IDiagnosticSessionManager>(),
+            sp.GetRequiredService<DiagnosticWorkspace>(),
+            qualificationMode));
         services.AddSingleton<VehicleViewModel>(sp => new VehicleViewModel(
             sp.GetRequiredService<VehicleProfileRegistry>(),
             sp.GetRequiredService<LocalizationService>(),
@@ -274,7 +282,8 @@ public partial class App : Application
         services.AddSingleton(sp =>
             new LiveDataViewModel(
                 sp.GetRequiredService<LiveDataService>(),
-                localization: sp.GetRequiredService<LocalizationService>()));
+                localization: sp.GetRequiredService<LocalizationService>(),
+                allowPolling: !qualificationMode));
         services.AddSingleton(sp =>
             new ReadinessViewModel(sp.GetRequiredService<ReadinessService>(),
                 sp.GetRequiredService<IOBDIIClient>()));

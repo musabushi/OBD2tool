@@ -1,17 +1,76 @@
 using AudiAI.App;
 using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
+using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
+using AudiAI.Tests.Pdu;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using Xunit;
 
 namespace AudiAI.Tests;
 
 public sealed class InterfacesSessionTests
 {
+    [Fact]
+    public async Task QualificationRequiresManualConnectAndPublishesOneKwpObservation()
+    {
+        var descriptor = new DiagnosticInterfaceDescriptor
+        {
+            Id = "vas6154", DisplayName = "VAS 6154A", Technology = "VAS 6154",
+            Availability = InterfaceAvailability.DevicePresent, HasUnambiguousVasUsbDevice = true
+        };
+        var discovery = new FakeDiscoveryService(descriptor, Descriptor());
+        var api = VwTp20IdentificationTests.Profile(forQualification: true);
+        api.NextResponse = KwpIdentificationParserTests.QualifiedPayload();
+        var manager = new DiagnosticSessionManager(discovery, "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected automatic connection"),
+            tp20ApiFactory: () => api);
+        var workspace = new DiagnosticWorkspace(VehicleProfileRegistry.CreateDefault(), manager);
+        var view = new InterfacesViewModel(discovery, manager, workspace, qualifyVwTp20: true);
+
+        await view.ScanAsync();
+        Assert.Empty(api.Calls);
+        var j2534 = Assert.Single(view.Interfaces, row => row.Technology == "J2534");
+        await view.ConnectAsync(j2534);
+        Assert.False(j2534.HasError);
+        Assert.False(j2534.IsConnected);
+        var vas = Assert.Single(view.Interfaces, row => row.Technology == "VAS 6154");
+        await view.ConnectAsync(vas);
+        Assert.True(vas.IsConnected);
+        Assert.Contains("ECU 01 identifierad", view.ConnectionStatusText);
+        var observation = Assert.IsType<KwpIdentificationObservation>(workspace.EcuIdentification);
+        Assert.False(observation.IsSimulated);
+        Assert.Equal(new byte[] { 0x1A, 0x9B }, Assert.Single(api.Sent));
+        await view.DisconnectAsync(vas);
+        Assert.Null(workspace.EcuIdentification);
+        Assert.True(api.IsDisposed);
+        await view.ConnectAsync(vas);
+        Assert.False(vas.IsConnected);
+        Assert.Single(api.Sent);
+        Assert.Equal(1, api.Calls.Count(call => call == "StartChannel"));
+    }
+
+    [Fact]
+    public async Task QualificationSuppressesDashboardAndLiveDataRefreshes()
+    {
+        var obd = new Mock<IOBDIIClient>(MockBehavior.Strict);
+        var dashboard = new DashboardViewModel(VehicleProfileRegistry.CreateDefault(),
+            new BatteryVoltageService(obd.Object), allowBatteryPolling: false);
+        var liveData = new LiveDataViewModel(new LiveDataService(obd.Object), allowPolling: false);
+
+        await dashboard.RefreshBatteryVoltageAsync();
+        await liveData.RefreshStateAsync();
+        await liveData.StartPollingAsync();
+        await liveData.ReadNowAsync();
+
+        Assert.False(liveData.IsPolling);
+        obd.VerifyNoOtherCalls();
+    }
+
     private static DiagnosticInterfaceDescriptor Descriptor() => new()
     {
         Id = "j2534:Test",

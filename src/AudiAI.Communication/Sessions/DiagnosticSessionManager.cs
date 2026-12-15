@@ -19,7 +19,7 @@ namespace AudiAI.Communication.Sessions;
 /// are fully separate: a session is bound to exactly one interface and the two
 /// technologies are never mixed in a single session.
 /// </summary>
-public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
+public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDisposable, IAsyncDisposable
 {
     private readonly IInterfaceDiscoveryService _discovery;
     private readonly string _j2534HostExePath;
@@ -28,8 +28,10 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
     private readonly int _vasPort;
     private readonly Func<IPduApi?>? _pduApiFactory;
     private readonly Action<string>? _pduLog;
+    private readonly Func<IPduApi?>? _tp20ApiFactory;
     private readonly ConcurrentDictionary<string, IDiagnosticSession> _sessions = new();
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
+    private bool _disposed;
 
     public DiagnosticSessionManager(
         IInterfaceDiscoveryService discovery,
@@ -38,7 +40,8 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         string vasHost = "192.168.13.69",
         int vasPort = 13400,
         Func<IPduApi?>? pduApiFactory = null,
-        Action<string>? pduLog = null)
+        Action<string>? pduLog = null,
+        Func<IPduApi?>? tp20ApiFactory = null)
     {
         _discovery = discovery ?? throw new ArgumentNullException(nameof(discovery));
         _j2534HostExePath = j2534HostExePath ?? throw new ArgumentNullException(nameof(j2534HostExePath));
@@ -47,11 +50,57 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         _vasPort = vasPort;
         _pduApiFactory = pduApiFactory;
         _pduLog = pduLog;
+        _tp20ApiFactory = tp20ApiFactory;
     }
 
     public Task<IReadOnlyList<DiagnosticInterfaceDescriptor>> GetAvailableInterfaces(
         CancellationToken ct = default) =>
         _discovery.DiscoverAsync(ct);
+
+    public async Task<IKwpIdentificationSession> OpenQualifiedTp20Session(
+        string interfaceId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(interfaceId);
+        await _sessionGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (await GetExistingSessionAsync(interfaceId).ConfigureAwait(false) is not null)
+            {
+                throw new InvalidOperationException("Stäng den öppna sessionen innan en ny TP 2.0-kanal startas.");
+            }
+
+            var interfaces = await GetAvailableInterfaces(ct).ConfigureAwait(false);
+            var selected = interfaces.Where(d => d.Id == interfaceId).ToArray();
+            if (selected is not [{ Technology: "VAS 6154", HasUnambiguousVasUsbDevice: true }])
+            {
+                throw new NotSupportedException("En entydig VAS 6154A över USB krävs för TP 2.0.");
+            }
+
+            ct.ThrowIfCancellationRequested();
+            Vas6154Tp20Session session;
+            if (_tp20ApiFactory is not null)
+            {
+                var api = _tp20ApiFactory();
+                if (api is not ITp20PduApi tp20)
+                {
+                    api?.Dispose();
+                    throw new NotSupportedException("VW TP 2.0 saknas.");
+                }
+                session = new(tp20, _pduLog, requiredResourceId: Vas6154Tp20Session.QualifiedEcu01ResourceId);
+            }
+            else
+            {
+                session = VwTp20Identification.CreateQualifiedSession(_pduLog);
+            }
+
+            await OpenAndTrackAsync(interfaceId, session, null, ct).ConfigureAwait(false);
+            return session;
+        }
+        finally
+        {
+            _sessionGate.Release();
+        }
+    }
 
     public async Task<IDiagnosticSession> OpenSession(
         string interfaceId,
@@ -77,6 +126,10 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
     {
         if (await GetExistingSessionAsync(interfaceId).ConfigureAwait(false) is { } existing)
         {
+            if (existing is IKwpIdentificationSession)
+            {
+                throw new InvalidOperationException("Stäng TP 2.0-sessionen innan en annan rutt öppnas.");
+            }
             return existing;
         }
 
@@ -245,6 +298,10 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
     {
         if (await GetExistingSessionAsync(interfaceId).ConfigureAwait(false) is { } existing)
         {
+            if (existing is IKwpIdentificationSession)
+            {
+                throw new InvalidOperationException("Stäng TP 2.0-sessionen innan en annan rutt öppnas.");
+            }
             return existing;
         }
 
@@ -275,6 +332,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
     // Called with the lifecycle gate held. A failed D-PDU cancellation can close a tracked session.
     private async ValueTask<IDiagnosticSession?> GetExistingSessionAsync(string interfaceId)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (_sessions.TryGetValue(interfaceId, out var session))
         {
             if (session.IsOpen)
@@ -296,7 +354,17 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         return null;
     }
 
-    public async Task CloseSession(string interfaceId, CancellationToken ct = default)
+    public Task CloseSession(string interfaceId, CancellationToken ct = default) =>
+        CloseSessionCoreAsync(interfaceId, null, ct);
+
+    public Task CloseSessionIfCurrentAsync(string interfaceId, IDiagnosticSession expected,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        return CloseSessionCoreAsync(interfaceId, expected, ct);
+    }
+
+    private async Task CloseSessionCoreAsync(string interfaceId, IDiagnosticSession? expected, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(interfaceId))
         {
@@ -306,11 +374,17 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
         await _sessionGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (_sessions.TryRemove(interfaceId, out var session))
+            if (_sessions.TryGetValue(interfaceId, out var session) &&
+                (expected is null || ReferenceEquals(session, expected)))
             {
+                _sessions.TryRemove(interfaceId, out _);
                 try
                 {
-                    await session.CloseAsync(ct).ConfigureAwait(false);
+                    var result = await session.CloseAsync(ct).ConfigureAwait(false);
+                    if (session is IKwpIdentificationSession && !result.Success)
+                    {
+                        throw new IOException(result.Message);
+                    }
                 }
                 finally
                 {
@@ -344,6 +418,30 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager
 
     public IDiagnosticSession? TryGetOpenSession(string interfaceId) =>
         _sessions.TryGetValue(interfaceId, out var session) && session.IsOpen ? session : null;
+
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
+
+    public async ValueTask DisposeAsync()
+    {
+        await _sessionGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            // The lifecycle gate permits at most one tracked interface.
+            if (_sessions.Keys.FirstOrDefault() is { } id && _sessions.TryRemove(id, out var session))
+            {
+                await session.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _sessionGate.Release();
+        }
+    }
 
     public async Task<ObdIIResult> SendObdRequestAsync(
         string interfaceId,

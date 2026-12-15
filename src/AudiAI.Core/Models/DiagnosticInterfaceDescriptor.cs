@@ -22,6 +22,9 @@ public sealed record DiagnosticInterfaceDescriptor
     /// <summary>WinUSB device path for USB-connected interfaces (e.g., VAS 6154), when known.</summary>
     public string? UsbDevicePath { get; init; }
 
+    /// <summary>One healthy VAS USB candidate in Windows. Runtime module selection is also required.</summary>
+    public bool HasUnambiguousVasUsbDevice { get; init; }
+
     public TransportBitness Bitness { get; init; } = TransportBitness.Unknown;
 
     public InterfaceAvailability Availability { get; init; } = InterfaceAvailability.NotInstalled;

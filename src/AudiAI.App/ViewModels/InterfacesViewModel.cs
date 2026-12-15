@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
+using AudiAI.App.Services;
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.ObdII;
@@ -16,14 +17,27 @@ public sealed partial class InterfacesViewModel : ObservableObject
 {
     private readonly IInterfaceDiscoveryService _discovery;
     private readonly IDiagnosticSessionManager? _sessions;
+    private readonly DiagnosticWorkspace? _workspace;
+    private readonly bool _qualifyVwTp20;
     private readonly HashSet<string> _connectedInterfaceIds = new(StringComparer.Ordinal);
+    private bool _qualificationAttempted;
+
+    internal bool IsTp20Qualification => _qualifyVwTp20;
 
     public InterfacesViewModel(
         IInterfaceDiscoveryService discovery,
-        IDiagnosticSessionManager? sessions = null)
+        IDiagnosticSessionManager? sessions = null,
+        DiagnosticWorkspace? workspace = null,
+        bool qualifyVwTp20 = false)
     {
         _discovery = discovery;
         _sessions = sessions;
+        _workspace = workspace;
+        _qualifyVwTp20 = qualifyVwTp20;
+        if (qualifyVwTp20)
+        {
+            ConnectionStatusText = "VW TP 2.0-prov: välj Anslut på VAS-raden för kanalstart och en läsning av ECU 01 (1A 9B).";
+        }
     }
 
     public ObservableCollection<InterfaceRowViewModel> Interfaces { get; } = [];
@@ -133,7 +147,7 @@ public sealed partial class InterfacesViewModel : ObservableObject
     /// </summary>
     private async Task AutoConnectAsync()
     {
-        if (_sessions is null || _connectedInterfaceIds.Count > 0)
+        if (_qualifyVwTp20 || _sessions is null || _connectedInterfaceIds.Count > 0)
         {
             return;
         }
@@ -169,6 +183,15 @@ public sealed partial class InterfacesViewModel : ObservableObject
             return;
         }
 
+        if (_qualifyVwTp20)
+        {
+            if (row.Descriptor.Technology == "VAS 6154")
+            {
+                await ConnectQualifiedTp20Async(row);
+            }
+            return;
+        }
+
         var interfaceId = row.Descriptor.Id;
 
         row.IsConnecting = true;
@@ -188,6 +211,73 @@ public sealed partial class InterfacesViewModel : ObservableObject
             row.HasError = true;
             ConnectionStatusText = $"Anslutning misslyckades för {row.DisplayName}: {ex.Message}";
             Log.Error(ex, "Failed to open session for {InterfaceId}", interfaceId);
+        }
+        finally
+        {
+            row.IsConnecting = false;
+        }
+    }
+
+    private async Task ConnectQualifiedTp20Async(InterfaceRowViewModel row)
+    {
+        if (_workspace is null || _sessions is null || row.IsConnecting || row.IsConnected)
+        {
+            return;
+        }
+        if (_qualificationAttempted)
+        {
+            ConnectionStatusText = "VW TP 2.0-provet är redan utfört i den här körningen.";
+            return;
+        }
+        _qualificationAttempted = true;
+
+        var id = row.Descriptor.Id;
+        IKwpIdentificationSession? session = null;
+        row.IsConnecting = true;
+        row.HasError = false;
+        try
+        {
+            session = await _sessions.OpenQualifiedTp20Session(id);
+            LastSessionOpenedAt = DateTimeOffset.UtcNow;
+            _connectedInterfaceIds.Add(id);
+            row.IsConnected = true;
+            row.IsConnecting = false;
+            ConnectionStatusText = "VW TP 2.0-kanalen är öppen. ECU-identifikation väntar.";
+            _workspace.UpdateSession(id);
+            var result = await _workspace.ReadKwpIdentificationAsync(session);
+            if (result.Identification is { } ecu && result.Success)
+            {
+                ConnectionStatusText = $"ECU 01 identifierad via VW TP 2.0: {ecu.Component} · {ecu.PartNumber} · {ecu.SoftwareVersion}.";
+                return;
+            }
+            throw new InvalidOperationException(result.Message);
+        }
+        catch (Exception ex)
+        {
+            var message = ex.Message;
+            if (session is not null)
+            {
+                try
+                {
+                    await _sessions.CloseSessionIfCurrentAsync(id, session);
+                }
+                catch (Exception close)
+                {
+                    message += $" Städning: {close.Message}";
+                }
+                if (_sessions.TryGetOpenSession(id) is null)
+                {
+                    MarkSessionClosed(id);
+                    row.IsConnected = false;
+                    if (ReferenceEquals(_workspace.Session, session))
+                    {
+                        _workspace.UpdateSession(null);
+                    }
+                }
+            }
+            row.HasError = true;
+            ConnectionStatusText = $"VW TP 2.0-provet avslutades: {message}";
+            Log.Warning("VW TP 2.0 qualification for {InterfaceId}: {Outcome}", id, message);
         }
         finally
         {

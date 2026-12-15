@@ -35,9 +35,11 @@ public sealed partial class LiveDataViewModel : ObservableObject
     public LiveDataViewModel(
         LiveDataService service,
         IReadOnlyList<SensorDefinition>? sensors = null,
-        LocalizationService? localization = null)
+        LocalizationService? localization = null,
+        bool allowPolling = true)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
+        CanPoll = allowPolling;
         _sensors = (sensors ?? ObdSensorCatalogue.Create()).Where(s => s.ObdPid is not null).ToList();
         Text = localization ?? new LocalizationService();
 
@@ -136,7 +138,7 @@ public sealed partial class LiveDataViewModel : ObservableObject
     /// <summary>True while the selected sensor has no live history to draw.</summary>
     public bool ShowChartEmpty => SelectedTile is not { } tile || tile.History.Count == 0;
 
-    public bool CanPoll => true;
+    public bool CanPoll { get; }
 
     /// <summary>Called when the page is shown; performs one attach-only refresh.</summary>
     public async Task RefreshStateAsync() => await RefreshAsync();
@@ -144,6 +146,10 @@ public sealed partial class LiveDataViewModel : ObservableObject
     [RelayCommand]
     public async Task StartPollingAsync()
     {
+        if (!CanPoll)
+        {
+            return;
+        }
         IsPolling = true;
         _timer.Start();
         await RefreshAsync();
@@ -201,6 +207,10 @@ public sealed partial class LiveDataViewModel : ObservableObject
     /// <summary>Reads all sensors once and repaints the tiles. Safe to call any time.</summary>
     public async Task RefreshAsync()
     {
+        if (!CanPoll)
+        {
+            return;
+        }
         var work = Workspace?.Capture() ?? default;
         if (Workspace is not null && work.Session is null)
         {
