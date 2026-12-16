@@ -164,7 +164,10 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
                 return ObdIIResult.Failed("Empty response from bridge.");
             }
 
-            var obdResponse = ObdIIProtocol.DecodeHex(dataHex);
+            var obdResponse = ObdIIProtocol.DecodeHex(dataHex) with
+            {
+                ResponderCanId = J2534.IsoTpFraming.FirstObdResponseId
+            };
 
             // Negative response: [0x7F, mode, errorCode]
             if (obdResponse.Data.Count >= 1 && obdResponse.Mode == (byte)(request.Mode | 0x7F))

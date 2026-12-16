@@ -426,12 +426,26 @@ public sealed class DiagnosticSessionManagerTests
     {
         var api = new FakePduApi
         {
-            ResponseFactory = request => request[0] switch
+            ResponseFactory = request =>
             {
-                0x01 => [0x41, 0x01, 0x81, 0x07, 0x65, 0x00], // Mode 01 PID 0x01: MIL on, 1 confirmed DTC
-                0x03 => [0x43, 0x01, 0x03, 0x00],       // Mode 03: count 1, P0300
-                0x07 => [0x47, 0x00],                   // Mode 07: no pending DTCs
-                _ => null,
+                if (request.Length == 0) return null;
+                // request[0] = mode, request[1] = PID (for Mode 01)
+                if (request[0] == 0x01 && request.Length >= 2)
+                {
+                    return request[1] switch
+                    {
+                        0x00 => [0x41, 0x00, 0x80, 0x10, 0x00, 0x00], // Mode 01 PID 0x00: advertises PID 0x01 (bit 7) and PID 0x0C (bit 3 of byte 1)
+                        0x01 => [0x41, 0x01, 0x81, 0x07, 0x65, 0x00], // Mode 01 PID 0x01: MIL on, 1 confirmed DTC
+                        _ => null,
+                    };
+                }
+                // DTC reads (Mode 03, 07) have only mode byte
+                return request[0] switch
+                {
+                    0x03 => [0x43, 0x01, 0x03, 0x00],       // Mode 03: count 1, P0300
+                    0x07 => [0x47, 0x00],                   // Mode 07: no pending DTCs
+                    _ => null,
+                };
             },
         };
         var manager = new DiagnosticSessionManager(
@@ -453,7 +467,9 @@ public sealed class DiagnosticSessionManagerTests
             Assert.Equal(ReadingStatus.Live, pending.Status);
             Assert.True(pending.CorrelatedResponse);
             Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<DtcRecord>>(pending.Value));
+            // ObdRequestBoundary adds PID 0x00 bitmap discovery before PID 0x01 monitor request
             Assert.Collection(api.Sent,
+                bitmapDiscovery => Assert.Equal(new byte[] { 0x01, 0x00 }, bitmapDiscovery),
                 monitor => Assert.Equal(new byte[] { 0x01, 0x01 }, monitor),
                 storedRequest => Assert.Equal(new byte[] { 0x03 }, storedRequest),
                 pendingRequest => Assert.Equal(new byte[] { 0x07 }, pendingRequest));
@@ -483,6 +499,102 @@ public sealed class DiagnosticSessionManagerTests
         Assert.Same(await first, await second);
         discovery.Verify(service => service.DiscoverAsync(It.IsAny<CancellationToken>()), Times.Once);
         Assert.Single(api.Calls, call => call == "Construct");
+        await manager.CloseSession("vas6154");
+    }
+
+    [Fact]
+    public async Task VasObdQualification_RejectsJ2534BeforeStartingTheBridge()
+    {
+        var bridgeCalls = 0;
+        var manager = new DiagnosticSessionManager(
+            new FakeDiscoveryService(new DiagnosticInterfaceDescriptor
+            {
+                Id = "j2534:Test", DisplayName = "Test", Technology = "J2534"
+            }),
+            "unused",
+            (_, _) => { bridgeCalls++; throw new InvalidOperationException("Unexpected bridge"); },
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+
+        var error = await Assert.ThrowsAsync<NotSupportedException>(() => manager.OpenSession("j2534:Test"));
+
+        Assert.Contains("VAS", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, bridgeCalls);
+        Assert.Null(manager.TryGetOpenSession("j2534:Test"));
+    }
+
+    [Fact]
+    public async Task J2534ObdQualification_RejectsVasBeforeLoadingPduApi()
+    {
+        var pduCalls = 0;
+        var manager = new DiagnosticSessionManager(
+            new FakeDiscoveryService(VasDescriptor()),
+            "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected bridge"),
+            pduApiFactory: () => { pduCalls++; return new FakePduApi(); },
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.J2534);
+
+        var error = await Assert.ThrowsAsync<NotSupportedException>(() => manager.OpenSession("vas6154"));
+
+        Assert.Contains("J2534", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, pduCalls);
+        Assert.Null(manager.TryGetOpenSession("vas6154"));
+    }
+
+    [Fact]
+    public async Task VasObdQualification_DoesNotFallBackToUsbOrTcpWhenPduCannotOpen()
+    {
+        var api = new FakePduApi();
+        api.Modules.Clear();
+        using var fallbackListener = new TcpListener(IPAddress.Loopback, 0);
+        fallbackListener.Start();
+        var manager = new DiagnosticSessionManager(
+            new FakeDiscoveryService(VasDescriptor() with { UsbDevicePath = @"\\?\fake-usb" }),
+            "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected bridge"),
+            vasHost: "127.0.0.1",
+            vasPort: ((IPEndPoint)fallbackListener.LocalEndpoint).Port,
+            pduApiFactory: () => api,
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => manager.OpenSession("vas6154"));
+
+        Assert.False(fallbackListener.Pending());
+        Assert.True(api.IsDisposed);
+        Assert.Null(manager.TryGetOpenSession("vas6154"));
+    }
+
+    [Fact]
+    public async Task VasObdQualification_UsesOnlyThePduSession()
+    {
+        var api = new FakePduApi();
+        var manager = new DiagnosticSessionManager(
+            new FakeDiscoveryService(VasDescriptor()), "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected bridge"),
+            pduApiFactory: () => api,
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+
+        var session = await manager.OpenSession("vas6154");
+
+        Assert.IsType<Vas6154PduSession>(session);
+        Assert.True(session.IsOpen);
+        await manager.CloseSession("vas6154");
+    }
+
+    [Fact]
+    public async Task ObdQualification_BlocksUdsTrafficAtTheSessionBoundary()
+    {
+        var api = new FakePduApi();
+        var manager = new DiagnosticSessionManager(
+            new FakeDiscoveryService(VasDescriptor()), "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected bridge"),
+            pduApiFactory: () => api,
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+        await manager.OpenSession("vas6154");
+
+        var result = await manager.SendUdsRequestAsync("vas6154", 0x7E0, [0x22, 0xF1, 0x90]);
+
+        Assert.False(result.Success);
+        Assert.Empty(api.Sent);
         await manager.CloseSession("vas6154");
     }
 

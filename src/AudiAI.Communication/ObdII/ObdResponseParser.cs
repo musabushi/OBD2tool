@@ -13,7 +13,7 @@ internal static class ObdResponseParser
     internal static bool MatchesCanDtcResponse(byte mode, ReadOnlySpan<byte> payload) =>
         payload.Length >= 2 && payload[0] == (mode | 0x40) && payload.Length == 2 + payload[1] * 2;
 
-    internal static ObdIIResult ParseCanDtcs(byte[] payload, byte mode)
+    internal static ObdIIResult ParseCanDtcs(byte[] payload, byte mode, int? responderCanId = null)
     {
         if (payload is [0x7F, var service, var code] && service == mode)
         {
@@ -25,10 +25,14 @@ internal static class ObdResponseParser
                 DiagnosticReadFailure.InvalidResponse);
         }
 
-        return ObdIIResult.Ok(new ObdIIResponse(payload[0], 0, payload[2..]) { DtcCount = payload[1] });
+        return ObdIIResult.Ok(new ObdIIResponse(payload[0], 0, payload[2..])
+        {
+            DtcCount = payload[1],
+            ResponderCanId = responderCanId
+        });
     }
 
-    internal static ObdIIResult Parse(IReadOnlyList<byte> payload, byte requestMode)
+    internal static ObdIIResult Parse(IReadOnlyList<byte> payload, byte requestMode, int? responderCanId = null)
     {
         if (payload.Count < 2)
         {
@@ -58,7 +62,10 @@ internal static class ObdResponseParser
             data[i] = payload[2 + i];
         }
 
-        return ObdIIResult.Ok(new ObdIIResponse(payload[0], payload[1], data));
+        return ObdIIResult.Ok(new ObdIIResponse(payload[0], payload[1], data)
+        {
+            ResponderCanId = responderCanId
+        });
     }
 
     private static ObdIIResult NegativeResponse(byte code, byte service)

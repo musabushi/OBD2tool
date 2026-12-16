@@ -28,6 +28,12 @@ public sealed record ObdIIResponse(byte Mode, byte Pid, IReadOnlyList<byte> Data
     /// <summary>For ISO 15765-4 DTC responses, the validated count of two-byte codes in Data.</summary>
     public byte? DtcCount { get; init; }
 
+    /// <summary>
+    /// Physical CAN identifier of the ECU that supplied this response, when the transport exposes it.
+    /// PID support and values must stay bound to this responder.
+    /// </summary>
+    public int? ResponderCanId { get; init; }
+
     /// <summary>True when the response echoes the requested mode.</summary>
     /// <remarks>Response mode byte = requested mode | 0x40, so mask with 0x3F to extract the service ID.</remarks>
     public bool EchoesMode(byte requestedMode) => (Mode & 0x3F) == requestedMode;

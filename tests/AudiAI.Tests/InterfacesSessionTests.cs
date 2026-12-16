@@ -185,6 +185,24 @@ public sealed class InterfacesSessionTests
         Assert.Same(manager, provider.GetRequiredService<IDiagnosticSessionManager>());
     }
 
+    [Theory]
+    [InlineData(ObdQualificationMode.Vas)]
+    [InlineData(ObdQualificationMode.J2534)]
+    public void ObdQualification_DisablesAutomaticConnectionAndPollingInCompositionRoot(ObdQualificationMode mode)
+    {
+        using var provider = AudiAI.App.App.ConfigureServices(new AppSettingsService(), obdQualification: mode);
+
+        var interfaces = provider.GetRequiredService<InterfacesViewModel>();
+        var liveData = provider.GetRequiredService<LiveDataViewModel>();
+        var policy = provider.GetRequiredService<ObdQualificationPolicy>();
+
+        Assert.Equal(mode, policy.Mode);
+        Assert.True(interfaces.IsQualification);
+        Assert.False(interfaces.AutoConnect);
+        Assert.False(liveData.CanPoll);
+        Assert.Contains("automatisk trafik", interfaces.ConnectionStatusText, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task StartupRefresh_DoesNotConnectOnItsOwn()
     {

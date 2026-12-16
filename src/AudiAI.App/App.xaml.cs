@@ -62,12 +62,14 @@ public partial class App : Application
             var qualifyTp20 = e.Args.Contains("--qualify-vw-tp20-ecu01", StringComparer.Ordinal);
             var qualifyTp20Sustained = e.Args.Contains("--qualify-vw-tp20-ecu01-sustained", StringComparer.Ordinal);
             var qualifyTp20Reconnect = e.Args.Contains("--qualify-vw-tp20-ecu01-reconnect", StringComparer.Ordinal);
+            var obdQualification = ObdQualificationPolicy.FromArgs(e.Args);
 
             _services = ConfigureServices(settings,
                 e.Args.Contains("--offline", StringComparer.Ordinal),
                 qualifyTp20,
                 qualifyTp20Sustained,
-                qualifyTp20Reconnect);
+                qualifyTp20Reconnect,
+                obdQualification.Mode);
 
             InitializeDatabase();
 
@@ -139,10 +141,13 @@ public partial class App : Application
     }
 
     internal static ServiceProvider ConfigureServices(AppSettingsService settings, bool offline = false,
-        bool qualifyVwTp20 = false, bool qualifyVwTp20Sustained = false, bool qualifyVwTp20Reconnect = false)
+        bool qualifyVwTp20 = false, bool qualifyVwTp20Sustained = false, bool qualifyVwTp20Reconnect = false,
+        ObdQualificationMode obdQualification = ObdQualificationMode.None)
     {
         var services = new ServiceCollection();
-        var qualificationMode = (qualifyVwTp20 || qualifyVwTp20Sustained || qualifyVwTp20Reconnect) && !offline;
+        var qualificationPolicy = new ObdQualificationPolicy(obdQualification);
+        var qualificationMode = qualifyVwTp20 || qualifyVwTp20Sustained || qualifyVwTp20Reconnect ||
+            qualificationPolicy.IsActive;
 
         services.AddLogging(builder =>
         {
@@ -150,6 +155,7 @@ public partial class App : Application
         });
 
         services.AddSingleton(settings);
+        services.AddSingleton(qualificationPolicy);
         services.AddSingleton(VehicleProfileRegistry.CreateDefault());
 
         services.AddSingleton<IJ2534Registry, WindowsJ2534Registry>();
@@ -197,13 +203,15 @@ public partial class App : Application
                 vasHost: "192.168.13.69",
                 vasPort: 13400,
                 pduApiFactory: () => PduApiLoader.TryLoadDefault(out _),
-                pduLog: message => Log.Information("PDU: {Step}", message));
+                pduLog: message => Log.Information("PDU: {Step}", message),
+                obdQualification: obdQualification);
         });
 
         // OBD-II client bound to an already-open session. It never opens a new
         // connection to the car; the user opens sessions explicitly in InterfacesView.
         services.AddSingleton<DiagnosticWorkspace>();
-        services.AddSingleton<IOBDIIClient>(sp => new WorkspaceObdClient(sp.GetRequiredService<DiagnosticWorkspace>()));
+        services.AddSingleton<IOBDIIClient>(sp => ObdRequestBoundary.Ensure(
+            new WorkspaceObdClient(sp.GetRequiredService<DiagnosticWorkspace>())));
 
         // Read-only battery voltage monitoring (Mode 01 PID 0x42) over that same client.
         services.AddSingleton<BatteryVoltageService>();
@@ -269,7 +277,8 @@ public partial class App : Application
             sp.GetRequiredService<DiagnosticWorkspace>(),
             qualifyVwTp20,
             qualifyVwTp20Sustained,
-            qualifyVwTp20Reconnect));
+            qualifyVwTp20Reconnect,
+            obdQualification));
         services.AddSingleton<VehicleViewModel>(sp => new VehicleViewModel(
             sp.GetRequiredService<VehicleProfileRegistry>(),
             sp.GetRequiredService<LocalizationService>(),

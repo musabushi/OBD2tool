@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
+using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Pdu;
 using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Usb;
@@ -29,7 +30,9 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
     private readonly Func<IPduApi?>? _pduApiFactory;
     private readonly Action<string>? _pduLog;
     private readonly Func<IPduApi?>? _tp20ApiFactory;
+    private readonly ObdQualificationMode _obdQualification;
     private readonly ConcurrentDictionary<string, IDiagnosticSession> _sessions = new();
+    private readonly ConcurrentDictionary<string, ObdRequestBoundary> _obdBoundaries = new();
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
     private bool _disposed;
 
@@ -41,7 +44,8 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         int vasPort = 13400,
         Func<IPduApi?>? pduApiFactory = null,
         Action<string>? pduLog = null,
-        Func<IPduApi?>? tp20ApiFactory = null)
+        Func<IPduApi?>? tp20ApiFactory = null,
+        ObdQualificationMode obdQualification = ObdQualificationMode.None)
     {
         _discovery = discovery ?? throw new ArgumentNullException(nameof(discovery));
         _j2534HostExePath = j2534HostExePath ?? throw new ArgumentNullException(nameof(j2534HostExePath));
@@ -51,6 +55,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         _pduApiFactory = pduApiFactory;
         _pduLog = pduLog;
         _tp20ApiFactory = tp20ApiFactory;
+        _obdQualification = obdQualification;
     }
 
     public Task<IReadOnlyList<DiagnosticInterfaceDescriptor>> GetAvailableInterfaces(
@@ -136,6 +141,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         var interfaces = await GetAvailableInterfaces(ct);
         var descriptor = interfaces.FirstOrDefault(d => d.Id == interfaceId)
             ?? throw new KeyNotFoundException($"No interface with id '{interfaceId}' was discovered.");
+        ValidateQualificationTechnology(descriptor);
 
         IDiagnosticSession session;
         if (descriptor.Technology == "J2534")
@@ -148,6 +154,12 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
             // Preferred transport: VW's ISO 22900-2 D-PDU API. If it cannot open (DLL missing,
             // cable absent or module busy) fall back to the USB path, then to TCP/DoIP.
             var pduSession = TryCreatePduSession();
+            if (_obdQualification == ObdQualificationMode.Vas && pduSession is null)
+            {
+                throw new NotSupportedException(
+                    "OBD-II-kvalificering över VAS kräver en fungerande D-PDU API-session. USB/TCP-fallback är avstängd.");
+            }
+
             string? pduError = null;
             if (pduSession is not null)
             {
@@ -163,7 +175,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
                 }
                 if (pduResult.Success)
                 {
-                    _sessions[interfaceId] = pduSession;
+                    TrackSession(interfaceId, pduSession);
                     return pduSession;
                 }
 
@@ -172,7 +184,8 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
                 await pduSession.DisposeAsync().ConfigureAwait(false);
 
                 // Preserve errors on the selected module, and require an unambiguous adapter.
-                if (blockFallback)
+                // OBD-II VAS qualification never falls back to another transport.
+                if (blockFallback || _obdQualification == ObdQualificationMode.Vas)
                 {
                     throw new InvalidOperationException(
                         $"Failed to open session for interface '{interfaceId}': {pduError}");
@@ -213,8 +226,29 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
                 $"Failed to open session for interface '{interfaceId}': {openResult.Message}");
         }
 
-        _sessions[interfaceId] = session;
+        TrackSession(interfaceId, session);
         return session;
+    }
+
+    private void ValidateQualificationTechnology(DiagnosticInterfaceDescriptor descriptor)
+    {
+        var required = _obdQualification switch
+        {
+            ObdQualificationMode.Vas => "VAS 6154",
+            ObdQualificationMode.J2534 => "J2534",
+            _ => null
+        };
+        if (required is not null && descriptor.Technology != required)
+        {
+            throw new NotSupportedException(
+                $"OBD-II-kvalificering är låst till {required}. Gränssnittet '{descriptor.Technology}' avvisades utan anslutning eller fallback.");
+        }
+    }
+
+    private void TrackSession(string interfaceId, IDiagnosticSession session)
+    {
+        _sessions[interfaceId] = session;
+        _obdBoundaries[interfaceId] = new ObdRequestBoundary(new SessionBoundObdClient(session));
     }
 
     private Vas6154PduSession? TryCreatePduSession()
@@ -263,7 +297,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
                 $"Failed to open session for interface '{interfaceId}': {message}");
         }
 
-        _sessions[interfaceId] = session;
+        TrackSession(interfaceId, session);
         return session;
     }
 
@@ -315,6 +349,12 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
                 $"USB sessions are only supported for VAS 6154, not '{descriptor.Technology}'.");
         }
 
+        if (_obdQualification != ObdQualificationMode.None)
+        {
+            throw new NotSupportedException(
+                "OBD-II-kvalificering tillåter endast den uttryckligen valda transporten; USB-sessioner är avstängda.");
+        }
+
         var session = new Vas6154DiagnosticSession(usbDevicePath);
         var openResult = await session.OpenUsbAsync(ct).ConfigureAwait(false);
 
@@ -325,7 +365,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
                 $"Failed to open USB session for interface '{interfaceId}': {openResult.Message}");
         }
 
-        _sessions[interfaceId] = session;
+        TrackSession(interfaceId, session);
         return session;
     }
 
@@ -341,6 +381,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
             }
 
             _sessions.TryRemove(interfaceId, out _);
+            _obdBoundaries.TryRemove(interfaceId, out _);
             await session.DisposeAsync().ConfigureAwait(false);
         }
 
@@ -378,6 +419,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
                 (expected is null || ReferenceEquals(session, expected)))
             {
                 _sessions.TryRemove(interfaceId, out _);
+                _obdBoundaries.TryRemove(interfaceId, out _);
                 try
                 {
                     var result = await session.CloseAsync(ct).ConfigureAwait(false);
@@ -434,8 +476,10 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
             // The lifecycle gate permits at most one tracked interface.
             if (_sessions.Keys.FirstOrDefault() is { } id && _sessions.TryRemove(id, out var session))
             {
+                _obdBoundaries.TryRemove(id, out _);
                 await session.DisposeAsync().ConfigureAwait(false);
             }
+            _obdBoundaries.Clear();
         }
         finally
         {
@@ -459,7 +503,9 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
             throw new KeyNotFoundException($"No open session for interface '{interfaceId}'.");
         }
 
-        return await session.SendObdRequestAsync(request, timeout, ct).ConfigureAwait(false);
+        var boundary = _obdBoundaries.GetOrAdd(interfaceId, _ =>
+            new ObdRequestBoundary(new SessionBoundObdClient(session)));
+        return await boundary.SendRequestAsync(request, timeout, ct).ConfigureAwait(false);
     }
 
     public async Task<UdsResult> SendUdsRequestAsync(
@@ -477,6 +523,12 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         if (!_sessions.TryGetValue(interfaceId, out var session))
         {
             return UdsResult.Failed($"No open session for interface '{interfaceId}'.");
+        }
+
+        if (_obdQualification != ObdQualificationMode.None)
+        {
+            return UdsResult.Failed(
+                "UDS-trafik är avstängd under kontrollerad OBD-II-kvalificering. Förfrågan skickades inte.");
         }
 
         return await session.SendUdsRequestAsync(canId, payload, timeout, ct).ConfigureAwait(false);
@@ -497,5 +549,18 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         }
 
         return await session.ReadBatteryMillivoltsAsync(ct).ConfigureAwait(false);
+    }
+
+    private sealed class SessionBoundObdClient(IDiagnosticSession session) : IOBDIIClient, IObdSessionContext
+    {
+        public bool IsOpen => session.IsOpen;
+        public Guid? SessionId => session.IsOpen ? session.Id : null;
+        public Task OpenAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task CloseAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public Task<ObdIIResult> SendRequestAsync(ObdIIRequest request, TimeSpan? timeout = null,
+            CancellationToken cancellationToken = default) =>
+            session.SendObdRequestAsync(request, timeout, cancellationToken);
     }
 }

@@ -21,11 +21,13 @@ public sealed partial class InterfacesViewModel : ObservableObject
     private readonly bool _qualifyVwTp20;
     private readonly bool _qualifyVwTp20Sustained;
     private readonly bool _qualifyVwTp20Reconnect;
+    private readonly ObdQualificationMode _obdQualification;
     private readonly HashSet<string> _connectedInterfaceIds = new(StringComparer.Ordinal);
     private bool _qualificationAttempted;
     private bool _reconnectAttempted;
 
     internal bool IsTp20Qualification => _qualifyVwTp20 || _qualifyVwTp20Sustained || _qualifyVwTp20Reconnect;
+    internal bool IsQualification => IsTp20Qualification || _obdQualification != ObdQualificationMode.None;
 
     public InterfacesViewModel(
         IInterfaceDiscoveryService discovery,
@@ -33,7 +35,8 @@ public sealed partial class InterfacesViewModel : ObservableObject
         DiagnosticWorkspace? workspace = null,
         bool qualifyVwTp20 = false,
         bool qualifyVwTp20Sustained = false,
-        bool qualifyVwTp20Reconnect = false)
+        bool qualifyVwTp20Reconnect = false,
+        ObdQualificationMode obdQualification = ObdQualificationMode.None)
     {
         _discovery = discovery;
         _sessions = sessions;
@@ -41,6 +44,8 @@ public sealed partial class InterfacesViewModel : ObservableObject
         _qualifyVwTp20 = qualifyVwTp20;
         _qualifyVwTp20Sustained = qualifyVwTp20Sustained;
         _qualifyVwTp20Reconnect = qualifyVwTp20Reconnect;
+        _obdQualification = obdQualification;
+        AutoConnect = !IsQualification;
         if (_qualifyVwTp20)
         {
             ConnectionStatusText = "VW TP 2.0-prov: välj Anslut på VAS-raden för kanalstart och en läsning av ECU 01 (1A 9B).";
@@ -52,6 +57,12 @@ public sealed partial class InterfacesViewModel : ObservableObject
         else if (_qualifyVwTp20Reconnect)
         {
             ConnectionStatusText = "VW TP 2.0-prov (kontrollerad återanslutning): välj Anslut på VAS-raden för två kanalstarter med en läsning av ECU 01 (1A 9B) vardera.";
+        }
+        else if (_obdQualification != ObdQualificationMode.None)
+        {
+            ConnectionStatusText = _obdQualification == ObdQualificationMode.Vas
+                ? "OBD-II-kvalificering: endast VAS D-PDU. Välj Anslut manuellt; automatisk trafik och fallback är avstängda."
+                : "OBD-II-kvalificering: endast J2534. Välj Anslut manuellt; automatisk trafik och fallback är avstängda.";
         }
     }
 
@@ -162,7 +173,7 @@ public sealed partial class InterfacesViewModel : ObservableObject
     /// </summary>
     private async Task AutoConnectAsync()
     {
-        if (_qualifyVwTp20 || _sessions is null || _connectedInterfaceIds.Count > 0)
+        if (IsQualification || _sessions is null || _connectedInterfaceIds.Count > 0)
         {
             return;
         }

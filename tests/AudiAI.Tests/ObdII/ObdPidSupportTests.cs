@@ -61,13 +61,14 @@ public sealed class ObdPidSupportTests
     public void Supports_OutsideBitmapRange_IsFalse()
     {
         Assert.False(ObdPidSupport.Supports(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }, 0x00));
-        Assert.False(ObdPidSupport.Supports(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }, 0x81));
+        Assert.True(ObdPidSupport.Supports(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }, 0x81));
     }
 
     [Fact]
     public void BlockPidFor_OutsideRange_Throws()
     {
         Assert.Throws<ObdIIProtocolException>(() => ObdPidSupport.BlockPidFor(0x00));
-        Assert.Throws<ObdIIProtocolException>(() => ObdPidSupport.BlockPidFor(0x81));
+        Assert.Equal(0x80, ObdPidSupport.BlockPidFor(0x81));
+        Assert.Equal(0xE0, ObdPidSupport.BlockPidFor(0xFF));
     }
 }

@@ -41,7 +41,7 @@ public sealed class FreezeFrameService
 
     public FreezeFrameService(IOBDIIClient client, ILogger<FreezeFrameService> logger)
     {
-        _client = client ?? throw new ArgumentNullException(nameof(client));
+        _client = ObdRequestBoundary.Ensure(client ?? throw new ArgumentNullException(nameof(client)));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -64,7 +64,7 @@ public sealed class FreezeFrameService
             return ReadResult<FreezeFrameData>.Error("DTC-index måste vara >= 0.");
         }
 
-        var request = new ObdIIRequest(ModeFreezeFrame, 0, new[] { (byte)dtcIndex });
+        var request = new ObdIIRequest(ModeFreezeFrame, 0x02, new[] { (byte)dtcIndex });
         var timeoutValue = timeout ?? TimeSpan.FromSeconds(5);
 
         var result = await _client.SendRequestAsync(request, timeoutValue, cancellationToken).ConfigureAwait(false);
@@ -82,10 +82,12 @@ public sealed class FreezeFrameService
             return ReadResult<FreezeFrameData>.Error("Tomt svar från ECU");
         }
 
-        if (!response.EchoesMode(ModeFreezeFrame))
+        if (!response.EchoesMode(ModeFreezeFrame) || response.Pid != request.Pid)
         {
-            _logger.LogWarning("Freeze Frame svarade med felaktigt mode: 0x{Mode:X2}", response.Mode);
-            return ReadResult<FreezeFrameData>.Error($"Felaktigt svar (mode 0x{response.Mode:X2})");
+            _logger.LogWarning("Freeze Frame svarade med felaktigt mode/PID: 0x{Mode:X2}/0x{Pid:X2}",
+                response.Mode, response.Pid);
+            return ReadResult<FreezeFrameData>.Error(
+                $"Felaktigt svar (mode 0x{response.Mode:X2}, PID 0x{response.Pid:X2})");
         }
 
         try

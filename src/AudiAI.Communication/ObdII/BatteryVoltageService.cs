@@ -21,7 +21,7 @@ public sealed class BatteryVoltageService
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public BatteryVoltageService(IOBDIIClient client) =>
-        _client = client ?? throw new ArgumentNullException(nameof(client));
+        _client = ObdRequestBoundary.Ensure(client ?? throw new ArgumentNullException(nameof(client)));
 
     /// <summary>
     /// Reads the control module voltage once. Never returns a stale value: only a

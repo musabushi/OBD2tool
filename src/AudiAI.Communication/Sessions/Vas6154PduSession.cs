@@ -399,8 +399,8 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         }
 
         return dtcRead
-            ? ObdResponseParser.ParseCanDtcs(response.Data, request.Mode)
-            : ObdResponseParser.Parse(response.Data, request.Mode);
+            ? ObdResponseParser.ParseCanDtcs(response.Data, request.Mode, (int)_address.Response)
+            : ObdResponseParser.Parse(response.Data, request.Mode, (int)_address.Response);
     }
 
     public async Task<UdsResult> SendUdsRequestAsync(

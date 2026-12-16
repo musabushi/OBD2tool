@@ -19,13 +19,13 @@ public sealed class LiveDataService
 {
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(2);
 
-    private static readonly byte[] BitmapBlockPids = [0x00, 0x20, 0x40, 0x60];
+    private static readonly byte[] BitmapBlockPids = [0x00, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0xE0];
 
     private readonly IOBDIIClient _client;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public LiveDataService(IOBDIIClient client) =>
-        _client = client ?? throw new ArgumentNullException(nameof(client));
+        _client = ObdRequestBoundary.Ensure(client ?? throw new ArgumentNullException(nameof(client)));
 
     /// <summary>True when the underlying client is attached to an open session.</summary>
     public bool IsOpen => _client.IsOpen;
@@ -72,9 +72,9 @@ public sealed class LiveDataService
     }
 
     /// <summary>
-    /// Reads the supported-PID bitmap blocks (0x00/0x20/0x40/0x60). Later blocks that answer
-    /// negatively just end the scan; if the very first block fails the result is classified
-    /// (Unsupported on a negative answer, otherwise Error).
+    /// Reads Mode 01 PID 0x00 first and follows only advertised bitmap links. An advertised block
+    /// that fails or answers malformed data is an error, not a silently truncated support list.
+    /// The request boundary caches the verified blocks for the current session and responder.
     /// </summary>
     public async Task<ReadResult<IReadOnlyList<byte>>> ReadSupportedPidsAsync(
         TimeSpan? timeout = null,
@@ -107,26 +107,13 @@ public sealed class LiveDataService
 
                 if (!result.Success || result.Response is null)
                 {
-                    if (block > 0)
-                    {
-                        break; // ECU has no further bitmap block: normal end of scan
-                    }
-
-                    return ClassifyFailure<IReadOnlyList<byte>>(firstBlock: true, result.Message);
+                    return result.Failure == DiagnosticReadFailure.Unsupported
+                        ? ReadResult<IReadOnlyList<byte>>.Unsupported(result.Message)
+                        : ClassifyFailure<IReadOnlyList<byte>>(firstBlock: block == 0, result.Message);
                 }
 
                 var data = result.Response.Data;
-                if (data.Count < 4)
-                {
-                    if (block > 0)
-                    {
-                        break;
-                    }
-
-                    return ReadResult<IReadOnlyList<byte>>.Error("Stödda-PID-svaret är för kort.");
-                }
-
-                for (var i = 0; i < 4; i++)
+                for (var i = 0; i < ObdPidSupport.BitmapLength; i++)
                 {
                     for (var bit = 0; bit < 8; bit++)
                     {
@@ -141,6 +128,17 @@ public sealed class LiveDataService
                             pids.Add((byte)pid);
                         }
                     }
+                }
+
+                if (block == BitmapBlockPids.Length - 1)
+                {
+                    break;
+                }
+
+                var nextBlock = BitmapBlockPids[block + 1];
+                if (!ObdPidSupport.Supports(data, nextBlock))
+                {
+                    break;
                 }
             }
 
@@ -189,6 +187,11 @@ public sealed class LiveDataService
                 return ClassifyFailure<string>(firstBlock: true, support.Message);
             }
 
+            if (!support.Response.EchoesMode(ObdIIMode.RequestVehicleInformation) || support.Response.Pid != 0x00)
+            {
+                return ReadResult<string>.Error("Mode 09 PID 00-svaret matchar inte förfrågan.");
+            }
+
             if (support.Response.Data.Count < ObdPidSupport.BitmapLength)
             {
                 return ReadResult<string>.Error(
@@ -217,6 +220,11 @@ public sealed class LiveDataService
             if (!result.Success || result.Response is null)
             {
                 return ClassifyFailure<string>(firstBlock: true, result.Message);
+            }
+
+            if (!result.Response.EchoesMode(ObdIIMode.RequestVehicleInformation) || result.Response.Pid != 0x02)
+            {
+                return ReadResult<string>.Error("VIN-svaret matchar inte Mode 09 PID 0x02-förfrågan.");
             }
 
             var data = result.Response.Data.ToArray();
@@ -279,6 +287,11 @@ public sealed class LiveDataService
             if (!result.Success || result.Response is null)
             {
                 return ClassifyFailure<IReadOnlyList<byte>>(firstBlock: true, result.Message);
+            }
+
+            if (!result.Response.EchoesMode(ObdIIMode.ShowFreezeFrameData) || result.Response.Pid != pid)
+            {
+                return ReadResult<IReadOnlyList<byte>>.Error("Freeze-frame-svaret matchar inte förfrågad PID.");
             }
 
             return ReadResult<IReadOnlyList<byte>>.Live(result.Response.Data.ToList());

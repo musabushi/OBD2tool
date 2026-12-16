@@ -91,7 +91,6 @@ public sealed class ObdIIViewModelTests
         Assert.Equal(
             [
                 new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00),
-                new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x20),
                 new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C)
             ],
             fakeClient.SentRequests);
@@ -111,7 +110,7 @@ public sealed class ObdIIViewModelTests
         Assert.Empty(vm.Measurements);
         Assert.Contains("annonseras inte", vm.ObdIIResponseText, StringComparison.Ordinal);
         Assert.Equal(
-            [new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00), new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x20)],
+            [new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00)],
             fakeClient.SentRequests);
     }
 
@@ -212,6 +211,10 @@ public sealed class ObdIIViewModelTests
     public async Task ReadConfirmedDtcs_Live_FillsDtcList()
     {
         var fakeClient = new FakeObdIIClient { IsOpen = true };
+        // ObdRequestBoundary will request PID 0x00 first to discover support
+        // Bitmap 0x00: byte 0 bit 7 (0x80) = PID 0x01, byte 1 bit 3 (0x10) = PID 0x0C
+        fakeClient.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00)] =
+            new ObdIIResponse(0x41, 0x00, [0x80, 0x10, 0x00, 0x00]); // announces PID 0x01 and PID 0x0C
         fakeClient.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x01)] =
             new ObdIIResponse(0x41, 0x01, [0x81, 0x07, 0x65]);
         fakeClient.Responses[new ObdIIRequest(ObdIIMode.ShowConfirmedDTCs, 0x00)] =

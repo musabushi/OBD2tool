@@ -328,6 +328,10 @@ public sealed class VehicleWorkflowTests
         var response = new TaskCompletionSource<ObdIIResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
         var rpm = ObdIIResult.Ok(new(0x41, 0x0C, [0x0B, 0xB8]));
+        // ObdRequestBoundary will request PID 0x00 first for bitmap support
+        session.Setup(s => s.SendObdRequestAsync(It.Is<ObdIIRequest>(request => request.Mode == 1 && request.Pid == 0x00),
+            It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ObdIIResult.Ok(new ObdIIResponse(0x41, 0x00, [0x00, 0x10, 0x00, 0x00]))); // announces PID 0x0C
         session.Setup(s => s.SendObdRequestAsync(It.Is<ObdIIRequest>(request => request.Mode == 1 && request.Pid == 0x0C),
             It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>())).Returns(() =>
                 ++calls == 1 ? Task.FromResult(rpm) : response.Task);

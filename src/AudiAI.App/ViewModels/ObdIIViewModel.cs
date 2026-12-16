@@ -24,12 +24,6 @@ public sealed partial class ObdIIViewModel : ObservableObject
     private readonly IReadOnlyList<SensorDefinition> _sensors;
     private readonly string? _outputDirectory;
 
-    /// <summary>
-    /// PID:er som ECU:n annonserade vid senaste stödavsökningen i den här sessionen. Null betyder
-    /// att avsökningen inte är gjord ännu; en enskild PID läses aldrig innan stödet är känt.
-    /// </summary>
-    private HashSet<byte>? _supportedPids;
-
     /// <summary>Sensorkatalogen som knapparna i vyn listar.</summary>
     public IReadOnlyList<SensorDefinition> Sensors => _sensors;
 
@@ -58,7 +52,6 @@ public sealed partial class ObdIIViewModel : ObservableObject
     /// </summary>
     public async Task RefreshStateAsync()
     {
-        _supportedPids = null; // en ny/annan session kan annonsera ett annat PID-stöd
         try
         {
             await _service.AttachAsync();
@@ -96,21 +89,19 @@ public sealed partial class ObdIIViewModel : ObservableObject
 
         // ISO 15031-5: en PID får bara begäras när stödbitmappen har annonserat den.
         // Avsökningen görs en gång per session och återanvänds av efterföljande läsningar.
+        HashSet<byte> supportedPids;
         try
         {
-            if (_supportedPids is null)
+            var bitmap = await _service.ReadSupportedPidsAsync();
+            if (bitmap.Status != ReadingStatus.Live || bitmap.Value is null)
             {
-                var bitmap = await _service.ReadSupportedPidsAsync();
-                if (bitmap.Status != ReadingStatus.Live || bitmap.Value is null)
-                {
-                    ObdIIResponseText = bitmap.Status == ReadingStatus.Unsupported
-                        ? "ECU stöder inte PID-bitmap-läsning; PID-förfrågan skickades inte."
-                        : $"Kunde inte verifiera PID-stöd: {bitmap.Message}. PID-förfrågan skickades inte.";
-                    return;
-                }
-
-                _supportedPids = new HashSet<byte>(bitmap.Value);
+                ObdIIResponseText = bitmap.Status == ReadingStatus.Unsupported
+                    ? "ECU stöder inte PID-bitmap-läsning; PID-förfrågan skickades inte."
+                    : $"Kunde inte verifiera PID-stöd: {bitmap.Message}. PID-förfrågan skickades inte.";
+                return;
             }
+
+            supportedPids = new HashSet<byte>(bitmap.Value);
         }
         catch (Exception ex)
         {
@@ -118,7 +109,7 @@ public sealed partial class ObdIIViewModel : ObservableObject
             return;
         }
 
-        if (!_supportedPids.Contains(pid))
+        if (!supportedPids.Contains(pid))
         {
             ObdIIResponseText =
                 $"{sensor.DisplayName}: stöds ej av denna ECU (PID 0x{pid:X2} annonseras inte).";
@@ -193,7 +184,6 @@ public sealed partial class ObdIIViewModel : ObservableObject
         }
 
         var supportedPids = new HashSet<byte>(bitmap.Value);
-        _supportedPids = supportedPids;
         if (supportedPids.Count == 0)
         {
             ObdIIResponseText = "ECU rapporterade inga stödda PIDs.";

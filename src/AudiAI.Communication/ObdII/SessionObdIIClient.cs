@@ -1,4 +1,5 @@
 using AudiAI.Communication.Sessions;
+using AudiAI.Core.Abstractions;
 using AudiAI.Core.ObdII;
 
 namespace AudiAI.Communication.ObdII;
@@ -9,7 +10,7 @@ namespace AudiAI.Communication.ObdII;
 /// en anslutning till bilen: den ansluter bara till en session som användaren
 /// redan öppnat via gränssnittsvyn.
 /// </summary>
-public sealed class SessionObdIIClient : IOBDIIClient
+public sealed class SessionObdIIClient : IOBDIIClient, IObdSessionContext
 {
     private readonly IDiagnosticSessionManager _sessions;
     private string? _interfaceId;
@@ -22,6 +23,10 @@ public sealed class SessionObdIIClient : IOBDIIClient
 
     /// <summary>True när en redan öppnad session hittades vid senaste <see cref="OpenAsync"/>.</summary>
     public bool IsOpen => _isOpen;
+
+    public Guid? SessionId => _isOpen && _interfaceId is { } id
+        ? _sessions.TryGetOpenSession(id)?.Id
+        : null;
 
     /// <summary>Identifierar den öppna sessionen. Öppnar ingen ny anslutning.</summary>
     public async Task OpenAsync(CancellationToken cancellationToken = default)
