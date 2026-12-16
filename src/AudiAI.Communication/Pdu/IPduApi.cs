@@ -8,6 +8,7 @@ internal interface ITp20PduApi : IPduApi
 {
     uint ReadInitValue(uint module, uint link, uint id, out uint value);
     uint StartChannelCommunication(uint module, uint link, out uint cop);
+    uint StopChannelCommunication(uint module, uint link, out uint cop);
 }
 
 /// <summary>An MVCI protocol module reported by <c>PDUGetModuleIds</c>.</summary>

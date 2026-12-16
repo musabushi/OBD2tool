@@ -71,6 +71,7 @@ public sealed class VwTp20IdentificationTests
         Assert.Equal(new byte[] { 0x1A, 0x9B }, Assert.Single(api.Sent));
         Assert.Equal(1u, Assert.Single(api.ExpectedResponseIds));
         Assert.True(api.Calls.IndexOf("StartChannel") < api.Calls.IndexOf("StartSendReceive"));
+        Assert.True(api.Calls.IndexOf("StopChannel") < api.Calls.IndexOf("Disconnect"));
         Assert.Contains("Destruct", api.Calls);
     }
 

@@ -42,10 +42,267 @@ public sealed class Vas6154Tp20SessionTests
 
         Assert.True((await session.CloseAsync()).Success);
         Assert.False(session.IsOpen);
+        Assert.Contains("StopChannel", api.Calls);
         Assert.Equal(new[] { "Disconnect", "DestroyComLogicalLink", "ModuleDisconnect", "Destruct" },
             api.Calls.TakeLast(4));
         Assert.True((await session.CloseAsync()).Success);
         Assert.Equal(1, api.Calls.Count(call => call == "Destruct"));
+    }
+
+    [Fact]
+    public async Task StopsCommunicationBeforeDisconnectingStartedLink()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        var trace = new List<string>();
+        await using var session = new Vas6154Tp20Session(api, trace.Add);
+        Assert.True((await session.OpenAsync()).Success);
+
+        Assert.True((await session.CloseAsync()).Success);
+
+        var stop = api.Calls.IndexOf("StopChannel");
+        var disconnect = api.Calls.IndexOf("Disconnect");
+        var destroy = api.Calls.IndexOf("DestroyComLogicalLink");
+        var module = api.Calls.IndexOf("ModuleDisconnect");
+        var destruct = api.Calls.IndexOf("Destruct");
+        Assert.True(stop >= 0 && stop < disconnect && disconnect < destroy && destroy < module && module < destruct);
+        Assert.Contains(trace, line =>
+            line.Contains("PDUStartComPrimitive(STOPCOMM)=0x00000000", StringComparison.Ordinal));
+        Assert.Contains(trace, line => line.Contains("status=0x00008012", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ModuleCommunicationLossSkipsStaleLinkTeardownAndReleasesModule()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+        api.StatusAfterConnect = PduConstants.ModuleStatusNotAvailable;
+        api.CllStatus = PduConstants.CllStatusOffline;
+        api.DisconnectResult = PduConstants.ErrCommPcToVciFailed;
+        api.DestroyResult = PduConstants.ErrCommPcToVciFailed;
+
+        var result = await session.CloseAsync();
+
+        Assert.True(result.Success);
+        Assert.Contains("0x00008062", result.Message);
+        Assert.DoesNotContain("StopChannel", api.Calls);
+        Assert.DoesNotContain("Disconnect", api.Calls);
+        Assert.DoesNotContain("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task LostModuleCommunicationReportedByStatusSkipsStaleLinkTeardown()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+        api.ModuleStatusResult = PduConstants.ErrCommPcToVciFailed;
+
+        var result = await session.CloseAsync();
+
+        Assert.True(result.Success);
+        Assert.Contains("0x00000011", result.Message);
+        Assert.DoesNotContain("StopChannel", api.Calls);
+        Assert.DoesNotContain("Disconnect", api.Calls);
+        Assert.DoesNotContain("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task OfflineLinkSkipsDisconnectButDestroysLink()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+        api.CllStatus = PduConstants.CllStatusOffline;
+
+        Assert.True((await session.CloseAsync()).Success);
+
+        Assert.DoesNotContain("StopChannel", api.Calls);
+        Assert.DoesNotContain("Disconnect", api.Calls);
+        Assert.Contains("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task StaleClHandleIsPreservedAndModuleIsStillReleased()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+        api.CllStatusResult = PduConstants.ErrInvalidHandle;
+
+        var result = await session.CloseAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains("0x00000060", result.Message);
+        Assert.DoesNotContain("StopChannel", api.Calls);
+        Assert.DoesNotContain("Disconnect", api.Calls);
+        Assert.DoesNotContain("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task InvalidDisconnectHandleIsPreservedAndLaterCleanupRuns()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+        api.DisconnectResult = PduConstants.ErrInvalidHandle;
+
+        var result = await session.CloseAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains("0x00000060", result.Message);
+        Assert.Contains("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task StopCommunicationTimeoutPreservesFailureAndStillReleasesEverything()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        api.StopChannelEmitsEvent = false;
+        await using var session = new Vas6154Tp20Session(api, cleanupTimeout: TimeSpan.FromMilliseconds(120));
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.CloseAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains("STOPCOMM", result.Message);
+        Assert.Contains("Disconnect", api.Calls);
+        Assert.Contains("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task StopCommunicationNativeFailurePreservesCodeAndStillReleasesEverything()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        api.StopChannelResult = 0x63;
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.CloseAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains("0x00000063", result.Message);
+        Assert.Contains("Disconnect", api.Calls);
+        Assert.Contains("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task CancelledStopCommunicationIsReportedAndDisconnectStillRuns()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        api.StopChannelStatus = PduConstants.CoPStatusCancelled;
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.CloseAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains("0x00008013", result.Message);
+        Assert.Contains("Disconnect", api.Calls);
+        Assert.Contains("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task StopCommunicationLossSkipsStaleCallsAndReleasesModule()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        api.StopChannelResult = PduConstants.ErrCommPcToVciFailed;
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.CloseAsync();
+
+        Assert.True(result.Success);
+        Assert.Contains("0x00000011", result.Message);
+        Assert.DoesNotContain("Disconnect", api.Calls);
+        Assert.DoesNotContain("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task DisconnectLossSkipsDestroyAndReleasesModule()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        api.DisconnectResult = PduConstants.ErrCommPcToVciFailed;
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var result = await session.CloseAsync();
+
+        Assert.True(result.Success);
+        Assert.Contains("0x00000011", result.Message);
+        Assert.Contains("Disconnect", api.Calls);
+        Assert.DoesNotContain("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task NotConnectedLinkDuringStopSkipsDisconnectButDestroysLink()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        api.StopChannelResult = PduConstants.ErrCllNotConnected;
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        Assert.True((await session.CloseAsync()).Success);
+
+        Assert.DoesNotContain("Disconnect", api.Calls);
+        Assert.Contains("DestroyComLogicalLink", api.Calls);
+        Assert.Contains("ModuleDisconnect", api.Calls);
+        Assert.Contains("Destruct", api.Calls);
+    }
+
+    [Fact]
+    public async Task ConcurrentCloseRunsNativeTeardownOnce()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        await using var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => session.CloseAsync()));
+
+        Assert.All(results, result => Assert.True(result.Success));
+        Assert.Equal(1, api.Calls.Count(call => call == "StopChannel"));
+        Assert.Equal(1, api.Calls.Count(call => call == "Disconnect"));
+        Assert.Equal(1, api.Calls.Count(call => call == "DestroyComLogicalLink"));
+        Assert.Equal(1, api.Calls.Count(call => call == "ModuleDisconnect"));
+        Assert.Equal(1, api.Calls.Count(call => call == "Destruct"));
+    }
+
+    [Fact]
+    public async Task DuplicateDisposeRunsNativeTeardownAndDisposesApiOnce()
+    {
+        var api = VwTp20IdentificationTests.Profile();
+        var session = new Vas6154Tp20Session(api);
+        Assert.True((await session.OpenAsync()).Success);
+
+        await session.DisposeAsync();
+        await session.DisposeAsync();
+
+        Assert.Equal(1, api.Calls.Count(call => call == "StopChannel"));
+        Assert.Equal(1, api.Calls.Count(call => call == "Disconnect"));
+        Assert.Equal(1, api.Calls.Count(call => call == "DestroyComLogicalLink"));
+        Assert.Equal(1, api.Calls.Count(call => call == "ModuleDisconnect"));
+        Assert.Equal(1, api.Calls.Count(call => call == "Destruct"));
+        Assert.Equal(1, api.Calls.Count(call => call == "Dispose"));
     }
 
     [Fact]

@@ -10,26 +10,34 @@ namespace AudiAI.Communication.Sessions;
 /// <summary>Owns one explicit, qualified VW TP2.0 channel and its read-only identification.</summary>
 internal sealed class Vas6154Tp20Session(
     ITp20PduApi api, Action<string>? trace = null, bool ownsApi = true, Action? releaseLease = null,
-    TimeSpan? readTimeout = null, uint? requiredResourceId = null)
+    TimeSpan? readTimeout = null, uint? requiredResourceId = null, TimeSpan? cleanupTimeout = null)
     : IKwpIdentificationSession
 {
     internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(8);
+    internal static readonly TimeSpan DefaultCleanupTimeout = TimeSpan.FromSeconds(2);
     // Phase 5B verified this runtime ID on the qualified VW OS 34.0.0 installation.
     internal const uint QualifiedEcu01ResourceId = 0x30030005;
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(5);
     private static readonly TimeSpan CancelObservation = TimeSpan.FromMilliseconds(250);
+    private readonly TimeSpan _cleanupTimeout = cleanupTimeout ?? DefaultCleanupTimeout;
     private const byte EngineAddress = 1;
     private const uint Urid = 1;
     private const uint CommunicationStarted = 0x8052;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly Stack<(string Step, Func<uint> Release)> _cleanup = new();
     private uint _module;
     private uint _link;
     private uint _resource;
     private volatile bool _open;
     private bool _disposed;
     private bool _readStarted;
+    private bool _constructed;
+    private bool _moduleConnected;
+    private bool _cllCreated;
+    private bool _connected;
+    private bool _communicationStarted;
+    private bool _cleanupComplete;
     private string? _cleanupFailure;
+    private string? _expectedLossMessage;
 
     public Guid Id { get; } = Guid.NewGuid();
     public string InterfaceName => "VAS 6154A USB · VW TP2.0";
@@ -86,7 +94,7 @@ internal sealed class Vas6154Tp20Session(
 
         CheckBudget(clock, budget, token);
         Check("PDUConstruct", api.Construct());
-        _cleanup.Push(("PDUDestruct", api.Destruct));
+        _constructed = true;
         CheckBudget(clock, budget, token);
         var modules = Require("PDUGetModuleIds", api.GetModules());
         var candidates = modules.Where(module => module.ModuleTypeId == Vas6154ModuleTypeId ||
@@ -101,7 +109,7 @@ internal sealed class Vas6154Tp20Session(
         Log($"VAS-modul typ=0x{vas.ModuleTypeId:X} status=0x{vas.Status:X8}");
         CheckBudget(clock, budget, token);
         Check("PDUModuleConnect", api.ModuleConnect(_module));
-        _cleanup.Push(("PDUModuleDisconnect", () => api.ModuleDisconnect(_module)));
+        _moduleConnected = true;
         CheckBudget(clock, budget, token);
         RequireStatus(HandleUndefined, ModuleStatusReady);
         CheckBudget(clock, budget, token);
@@ -127,11 +135,11 @@ internal sealed class Vas6154Tp20Session(
         CheckBudget(clock, budget, token);
         Check("PDUCreateComLogicalLink", api.CreateComLogicalLink(_module, resource.BusTypeId,
             resource.ProtocolId, resource.Pins, _resource, out _link), $" resurs=0x{_resource:X8}");
-        _cleanup.Push(("PDUDestroyComLogicalLink", () => api.DestroyComLogicalLink(_module, _link)));
+        _cllCreated = true;
         ConfigureAddress(clock, budget, token);
         CheckBudget(clock, budget, token);
         Check("PDUConnect", api.Connect(_module, _link));
-        _cleanup.Push(("PDUDisconnect", () => api.Disconnect(_module, _link)));
+        _connected = true;
         CheckBudget(clock, budget, token);
 
         var elapsed = Stopwatch.StartNew();
@@ -139,6 +147,7 @@ internal sealed class Vas6154Tp20Session(
         Check("PDUStartComPrimitive(STARTCOMM)", status, $" CoP=0x{start:X8}");
         await WaitForPrimitiveAsync(start, false, clock, budget, elapsed, token).ConfigureAwait(false);
         RequireStatus(_link, CommunicationStarted);
+        _communicationStarted = true;
         CheckBudget(clock, budget, token);
         _readStarted = false;
         _open = true;
@@ -468,27 +477,189 @@ internal sealed class Vas6154Tp20Session(
 
     private void Cleanup()
     {
-        _open = false;
-        var errors = new List<string>();
-        while (_cleanup.TryPop(out var entry))
+        if (_cleanupComplete)
         {
-            try
+            return;
+        }
+        _cleanupComplete = true;
+        _open = false;
+
+        var expectedLossMessages = new List<string>();
+        var unexpectedErrors = new List<string>();
+
+        // STOPCOMM before disconnect if communication was started and still appears viable
+        if (_communicationStarted)
+        {
+            // Refresh native status before deciding
+            var moduleStatusCode = api.GetStatus(_module, HandleUndefined, HandleUndefined, out var moduleState, out var moduleExtra);
+            var cllStatusCode = api.GetStatus(_module, _link, HandleUndefined, out var cllState, out var cllExtra);
+            Log($"PDUGetStatus(module)=0x{moduleStatusCode:X8} status=0x{moduleState:X8} extra=0x{moduleExtra:X8}");
+            Log($"PDUGetStatus(CLL)=0x{cllStatusCode:X8} status=0x{cllState:X8} extra=0x{cllExtra:X8}");
+
+            // Module gone: status query returns ErrCommPcToVciFailed OR module state is NotAvailable
+            bool moduleGone = moduleStatusCode == ErrCommPcToVciFailed
+                || moduleState == ModuleStatusNotAvailable;
+
+            // CLL handle invalid: status query returns ErrInvalidHandle
+            bool cllHandleInvalid = cllStatusCode == ErrInvalidHandle;
+
+            // CLL offline: status query succeeds but state is Offline
+            bool cllOffline = cllStatusCode == StatusNoError && cllState == CllStatusOffline;
+
+            if (moduleGone)
             {
-                Check(entry.Step, entry.Release());
+                // Module gone: expected loss, skip STOPCOMM, skip Disconnect, skip Destroy
+                var msg = moduleStatusCode == ErrCommPcToVciFailed
+                    ? "module status query 0x00000011"
+                    : $"module status 0x{moduleState:X8}";
+                expectedLossMessages.Add(msg);
+                _connected = false;
+                _cllCreated = false;
             }
-            catch (Exception ex)
+            else if (cllHandleInvalid)
             {
-                errors.Add(ex.Message);
+                // Stale/invalid CLL handle: programming error, skip STOPCOMM, skip Disconnect, skip Destroy
+                unexpectedErrors.Add($"CLL status query 0x{cllStatusCode:X8}");
+                _connected = false;
+                _cllCreated = false;
+            }
+            else if (cllOffline)
+            {
+                // CLL offline but handle valid: expected loss, skip STOPCOMM, skip Disconnect, DO Destroy
+                expectedLossMessages.Add($"CLL status 0x{cllState:X8}");
+                _connected = false;
+                // Keep _cllCreated = true so we still call DestroyComLogicalLink
+            }
+            else
+            {
+                // Issue STOPCOMM with bounded wait
+                var stopStatus = api.StopChannelCommunication(_module, _link, out var stopCop);
+                Log($"PDUStartComPrimitive(STOPCOMM)=0x{stopStatus:X8} CoP=0x{stopCop:X8}");
+                if (stopStatus == StatusNoError)
+                {
+                    var clock = Stopwatch.StartNew();
+                    while (clock.Elapsed < _cleanupTimeout)
+                    {
+                        var result = api.GetEventItem(_module, _link, out var item);
+                        if (result == ErrEventQueueEmpty)
+                        {
+                            Task.Delay(PollInterval).Wait();
+                            continue;
+                        }
+                        if (result != StatusNoError)
+                        {
+                            Log($"PDUGetEventItem STOPCOMM=0x{result:X8}");
+                            break;
+                        }
+                        if (item.HCop == stopCop && item.ItemType == ItemTypeStatus)
+                        {
+                            Log($"STOPCOMM CoP=0x{stopCop:X8} status=0x{item.Status:X8}");
+                            if (item.Status is CoPStatusFinished or CoPStatusCancelled)
+                            {
+                                if (item.Status == CoPStatusCancelled)
+                                {
+                                    unexpectedErrors.Add($"STOPCOMM cancelled 0x{item.Status:X8}");
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    if (clock.Elapsed >= _cleanupTimeout)
+                    {
+                        unexpectedErrors.Add("STOPCOMM timeout");
+                    }
+                }
+                else if (stopStatus == ErrCommPcToVciFailed)
+                {
+                    // Communication lost during STOPCOMM: expected loss, skip Disconnect, skip Destroy
+                    expectedLossMessages.Add($"STOPCOMM 0x{stopStatus:X8}");
+                    _connected = false;
+                    _cllCreated = false;
+                }
+                else if (stopStatus == ErrCllNotConnected)
+                {
+                    // Not connected: expected loss, skip Disconnect, DO Destroy
+                    expectedLossMessages.Add($"STOPCOMM 0x{stopStatus:X8}");
+                    _connected = false;
+                    // Keep _cllCreated = true
+                }
+                else
+                {
+                    // Other STOPCOMM error: unexpected
+                    unexpectedErrors.Add($"STOPCOMM 0x{stopStatus:X8}");
+                }
             }
         }
-        if (errors.Count != 0)
+
+        // Disconnect
+        if (_connected)
         {
-            _cleanupFailure = string.Join(" ", errors);
+            var code = api.Disconnect(_module, _link);
+            Log($"PDUDisconnect=0x{code:X8}");
+            if (code != StatusNoError)
+            {
+                if (code == ErrCommPcToVciFailed)
+                {
+                    // Communication lost: expected loss, skip Destroy
+                    expectedLossMessages.Add($"PDUDisconnect 0x{code:X8}");
+                    _cllCreated = false;
+                }
+                else
+                {
+                    // Other disconnect error: unexpected
+                    unexpectedErrors.Add($"PDUDisconnect 0x{code:X8}");
+                }
+            }
+        }
+
+        // Destroy CLL
+        if (_cllCreated)
+        {
+            var code = api.DestroyComLogicalLink(_module, _link);
+            Log($"PDUDestroyComLogicalLink=0x{code:X8}");
+            if (code != StatusNoError)
+            {
+                unexpectedErrors.Add($"PDUDestroyComLogicalLink 0x{code:X8}");
+            }
+        }
+
+        // Module disconnect
+        if (_moduleConnected)
+        {
+            var code = api.ModuleDisconnect(_module);
+            Log($"PDUModuleDisconnect=0x{code:X8}");
+            if (code != StatusNoError)
+            {
+                unexpectedErrors.Add($"PDUModuleDisconnect 0x{code:X8}");
+            }
+        }
+
+        // Destruct
+        if (_constructed)
+        {
+            var code = api.Destruct();
+            Log($"PDUDestruct=0x{code:X8}");
+            if (code != StatusNoError)
+            {
+                unexpectedErrors.Add($"PDUDestruct 0x{code:X8}");
+            }
+        }
+
+        if (expectedLossMessages.Count > 0)
+        {
+            _expectedLossMessage = string.Join(" ", expectedLossMessages);
+        }
+        if (unexpectedErrors.Count > 0)
+        {
+            _cleanupFailure = string.Join(" ", unexpectedErrors);
         }
     }
 
-    private string WithCleanup(string primary) =>
-        _cleanupFailure is null ? primary : $"{primary} Städning: {_cleanupFailure}";
+    private string WithCleanup(string primary)
+    {
+        var cleanup = _cleanupFailure ?? _expectedLossMessage;
+        return cleanup is null ? primary : $"{primary} Städning: {cleanup}";
+    }
 
     public async Task<OperationResult> CloseAsync(CancellationToken cancellationToken = default)
     {
@@ -496,7 +667,17 @@ internal sealed class Vas6154Tp20Session(
         try
         {
             await Task.Run(Cleanup, CancellationToken.None).ConfigureAwait(false);
-            return _cleanupFailure is null ? OperationResult.Ok() : OperationResult.Failed(_cleanupFailure);
+            // Expected loss (communication loss, offline) returns Success with message
+            // Unexpected errors return Failed
+            if (_cleanupFailure is not null)
+            {
+                return OperationResult.Failed(_expectedLossMessage is null
+                    ? _cleanupFailure
+                    : $"{_expectedLossMessage} {_cleanupFailure}");
+            }
+            return _expectedLossMessage is null
+                ? OperationResult.Ok()
+                : OperationResult.Ok(_expectedLossMessage);
         }
         finally
         {

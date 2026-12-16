@@ -291,12 +291,18 @@ internal sealed class PduApi : ITp20PduApi
     private delegate uint StartChannel(uint module, uint link, uint type, uint size,
         IntPtr data, IntPtr control, IntPtr tag, out uint cop);
 
-    public uint StartChannelCommunication(uint module, uint link, out uint cop)
+    public uint StartChannelCommunication(uint module, uint link, out uint cop) =>
+        StartComPrimitive(module, link, PduConstants.CoPStartComm, out cop);
+
+    public uint StopChannelCommunication(uint module, uint link, out uint cop) =>
+        StartComPrimitive(module, link, PduConstants.CoPStopComm, out cop);
+
+    private uint StartComPrimitive(uint module, uint link, uint type, out uint cop)
     {
-        // PDU_COPT_STARTCOMM without an application payload or control structure.
+        // STARTCOMM/STOPCOMM without an application payload or control structure.
         var start = Marshal.GetDelegateForFunctionPointer<StartChannel>(
             NativeLibrary.GetExport(_library, "PDUStartComPrimitive"));
-        return start(module, link, 0x8001, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out cop);
+        return start(module, link, type, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out cop);
     }
 
     public uint ReadInitValue(uint module, uint link, uint id, out uint value)

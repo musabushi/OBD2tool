@@ -14,6 +14,9 @@ internal sealed class FakePduApi : ITp20PduApi
     public uint Destination { get; set; } = 1;
     public uint StartChannelResult { get; set; }
     public uint StartChannelStatus { get; set; } = PduConstants.CoPStatusFinished;
+    public uint StopChannelResult { get; set; }
+    public uint StopChannelStatus { get; set; } = PduConstants.CoPStatusFinished;
+    public bool StopChannelEmitsEvent { get; set; } = true;
 
     public uint ReadInitValue(uint module, uint link, uint id, out uint value)
     {
@@ -30,6 +33,17 @@ internal sealed class FakePduApi : ITp20PduApi
             Events.Enqueue(new(PduConstants.ItemTypeStatus, cop, StartChannelStatus, 0, 0, []));
         }
         return StartChannelResult;
+    }
+
+    public uint StopChannelCommunication(uint module, uint link, out uint cop)
+    {
+        Calls.Add("StopChannel");
+        cop = _nextCopHandle++;
+        if (StopChannelResult == 0 && StopChannelEmitsEvent)
+        {
+            Events.Enqueue(new(PduConstants.ItemTypeStatus, cop, StopChannelStatus, 0, 0, []));
+        }
+        return StopChannelResult;
     }
     public const uint CopHandle = 0x2001;
     public const uint HMod = 0x1000_0001;
@@ -67,6 +81,8 @@ internal sealed class FakePduApi : ITp20PduApi
     public uint CancelResult { get; set; }
     public Action<uint>? OnCancel { get; set; }
     public uint DisconnectResult { get; set; }
+    public uint DestroyResult { get; set; }
+    public uint ModuleDisconnectResult { get; set; }
     public uint LastErrorLink { get; private set; }
     public Action? OnModuleConnect { get; set; }
     public Action? OnStartSendReceive { get; set; }
@@ -82,6 +98,13 @@ internal sealed class FakePduApi : ITp20PduApi
 
     /// <summary>Module status reported by <see cref="GetStatus"/> after connect.</summary>
     public uint StatusAfterConnect { get; set; } = PduConstants.ModuleStatusReady;
+
+    /// <summary>CLL status reported by <see cref="GetStatus"/> once a link exists.</summary>
+    public uint CllStatus { get; set; } = PduConstants.CllStatusCommStarted;
+
+    public uint? ModuleStatusResult { get; set; }
+
+    public uint? CllStatusResult { get; set; }
 
     public uint GetStatusResult { get; set; } = PduConstants.StatusNoError;
 
@@ -143,7 +166,7 @@ internal sealed class FakePduApi : ITp20PduApi
     public uint ModuleDisconnect(uint hMod)
     {
         Calls.Add("ModuleDisconnect");
-        return PduConstants.StatusNoError;
+        return ModuleDisconnectResult;
     }
 
     public uint GetObjectId(uint objectType, string shortName, out uint objectId)
@@ -224,9 +247,12 @@ internal sealed class FakePduApi : ITp20PduApi
         out uint extraInfo)
     {
         Calls.Add("GetStatus");
-        status = cllHandle == PduConstants.HandleUndefined ? StatusAfterConnect : 0x8052;
+        var moduleStatus = cllHandle == PduConstants.HandleUndefined;
+        status = moduleStatus ? StatusAfterConnect : CllStatus;
         extraInfo = GetStatusExtraInfo;
-        return GetStatusResult;
+        return moduleStatus
+            ? ModuleStatusResult ?? GetStatusResult
+            : CllStatusResult ?? GetStatusResult;
     }
 
     public uint GetLastError(
@@ -251,7 +277,7 @@ internal sealed class FakePduApi : ITp20PduApi
     public uint DestroyComLogicalLink(uint hMod, uint cllHandle)
     {
         Calls.Add("DestroyComLogicalLink");
-        return PduConstants.StatusNoError;
+        return DestroyResult;
     }
 
     public uint StartSendReceive(
