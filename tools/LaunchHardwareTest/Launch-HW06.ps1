@@ -21,7 +21,7 @@ Write-Host '=== HW-06 · Styrdonsspänning (PID 0x42) ===' -ForegroundColor Cyan
 Write-Host 'Tändning PÅ.' -ForegroundColor Yellow
 Write-Host 'Anslut VAS 6154-raden, öppna OBD-II och tryck "Styrdonsspänning" en gång.' -ForegroundColor Yellow
 
-Start-DiagCoreApp -DataDirectory $data
+Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-vas")
 
 Write-EvidenceHint -TestId 'HW-06' -DataDirectory $data `
     -Description 'Enskild läsning av styrdonsspänning (Mode 01 PID 0x42) när 0x40-blocket annonserar den'

@@ -22,7 +22,7 @@ Write-Host '=== HW-09 · VIN via OBD-II (Mode 09) ===' -ForegroundColor Cyan
 Write-Host 'Tändning PÅ.' -ForegroundColor Yellow
 Write-Host 'Anslut VAS 6154-raden, öppna OBD-II och tryck "Läs VIN (Mode 09)" en gång.' -ForegroundColor Yellow
 
-Start-DiagCoreApp -DataDirectory $data
+Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-vas")
 
 Write-EvidenceHint -TestId 'HW-09' -DataDirectory $data `
     -Description 'VIN via OBD-II (Mode 09 PID 0x02), endast när PID 00-bitmappen annonserar den'

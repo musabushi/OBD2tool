@@ -21,7 +21,7 @@ Write-Host 'Tändning PÅ.' -ForegroundColor Yellow
 Write-Host 'Anslut MongoosePro JLR-raden, läs bekräftade DTC och därefter VIN.' -ForegroundColor Yellow
 Write-Host 'Rensa INTE felkoder.' -ForegroundColor Red
 
-Start-DiagCoreApp -DataDirectory $data
+Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-j2534")
 
 Write-EvidenceHint -TestId 'HW-12' -DataDirectory $data `
     -Adapter 'MongoosePro JLR (J2534)' -Transport 'J2534 ISO15765 500 kbit/s' `
