@@ -22,4 +22,4 @@ Välj sidan som motsvarar arbetsuppgiften. [AGENTS.md](../../AGENTS.md) innehål
 - **Antagen** betyder en hypotes som kan undersökas. Ange vilket bevis som skulle avgöra frågan.
 - **Obekräftad** betyder att tillräckligt underlag för påståendet saknas.
 
-Utgångspunkt är inventeringen den 12 december 2026 vid `51e8aaa`. Lägg till källhänvisning och avgränsning när en uppgift ändras. Märk tester, loggar och fångster med faktisk proveniens. Använd sanerade utdrag när beviset innehåller fordons- eller enhetsidentifierare.
+Utgångspunkt är inventeringen den 12 december 2026 vid `51e8aaa`. Nuvarande kodbasbaslinje: `01b10a4` (Gate C hardware qualification enforced). Lägg till källhänvisning och avgränsning när en uppgift ändras. Märk tester, loggar och fångster med faktisk proveniens. Använd sanerade utdrag när beviset innehåller fordons- eller enhetsidentifierare.

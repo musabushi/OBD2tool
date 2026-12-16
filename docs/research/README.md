@@ -52,14 +52,14 @@ Per [knowledge-base/README.md](../knowledge-base/README.md):
 - **Assumed** — Hypothesis that can be investigated. State what evidence would decide it.
 - **Unconfirmed** — Insufficient evidence for the claim.
 
-## Current Baseline (from `e0ed0b4` / `3395557`)
+## Current Baseline (from `01b10a4`)
 
 - **Project**: Audi AI Diagnostic System (.NET 10 / WPF / CommunityToolkit.Mvvm)
 - **Target vehicle**: Audi A3 8P (BSE/SIMOS71 physically verified; BGU catalog profile)
 - **Adapters**: VAS 6154A (USB, RNDIS, DoIP), MongoosePro JLR (J2534)
 - **APIs**: VW D-PDU API 34.0.0 (OE/OS/VCTool), J2534 (x86 host)
-- **Implemented**: OBD-II Modes 01/02/03/07/09, UDS 0x22/0x19, Auto Scan (simulated), TP2.0 transport + KWP2000 `1A 9B` (physically verified on BSE/SIMOS71)
-- **Verified**: D-PDU CLL with URID table, J2534 11-bit ISO-TP framing with test doubles, TP2.0 STARTCOMM + KWP2000 `1A 9B` → `5A 9B` (BSE/SIMOS71)
+- **Implemented**: OBD-II Modes 01/02/03/07/09, UDS 0x22/0x19, Auto Scan (simulated), TP2.0 transport + KWP2000 `1A 9B` (physically verified on BSE/SIMOS71), OBD-II qualification mode (`--qualify-obd2-vas` / `--qualify-obd2-j2534`)
+- **Verified**: D-PDU CLL with URID table, J2534 11-bit ISO-TP framing with test doubles, TP2.0 STARTCOMM + KWP2000 `1A 9B` → `5A 9B` (BSE/SIMOS71), controlled OBD-II request boundary with bitmap discovery
 - **Unconfirmed**: KWP2000 DTC/MWB/VIN on BSE/SIMOS71, DoIP end-to-end, MQB/MEB platforms
 
 ## R6 research and protocol references
