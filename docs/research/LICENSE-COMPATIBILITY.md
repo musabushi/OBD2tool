@@ -49,7 +49,7 @@ DiagCore AI is a **commercial/proprietary** Windows diagnostic application. This
 
 | Library | License | What to Extract |
 |---------|---------|-----------------|
-| odxtools | MIT upstream | Offline Python ODX parser. Qualify dependencies and input-data rights separately. |
+| odxtools | MIT | Offline ODX tooling candidate. Review the license of input data separately. |
 | python-udsoncan | MIT | UDS service classes, NRC codes, ISO-TP integration patterns |
 | python-can-isotp | MIT | ISO-TP state machine, flow control, addressing modes |
 | Scapy (automotive layers) | GPL-2.0 | **Reference only** — protocol structure, test vectors |
@@ -59,9 +59,9 @@ DiagCore AI is a **commercial/proprietary** Windows diagnostic application. This
 
 | Library | License | Use Case |
 |---------|---------|----------|
-| python-OBD | GPL-2.0-only | ELM327 Python library. Use standards and independent vectors for DiagCore PID definitions. |
+| python-OBD | GPL-2.0-only | Reference only for this project. Create independent standards-backed vectors. |
 | AndrOBD | GPL-3.0 | VAG KWP1281/TP2.0 — **reference logic only** |
-| OVMS | GPL-3.0 | VAG vehicle modules — **reference logic only** |
+| EdiabasLib | GPL-3.0 repository label | Reference only for this project. |
 | python-can | LGPL-3.0 | CAN interfaces — **avoid, use Microsoft.Extensions or native** |
 
 ### ⚠️ Conditional (LGPL/MPL)
@@ -129,8 +129,8 @@ Maintain `THIRD-PARTY-NOTICES.md` in project root.
 |------|----------|-----------|
 | 2026-12-13 | Use python-udsoncan as UDS reference | MIT, comprehensive, well-tested |
 | 2026-12-13 | Use python-can-isotp as ISO-TP reference | MIT, clean state machine |
-| 2026-12-14 | Use standard definitions for OBD PID work | python-OBD 0.7.3 declares GPL-2.0-only. [Revision and source review](T1-PROTOCOL-VALIDATION.md#upstream-suitability) |
-| 2026-12-13 | Reference AndrOBD/OVMS for VAG quirks only | GPL — clean room reimplementation |
+| R6 review | Use existing OBD-II decoder and independent vectors | Upstream python-OBD package 0.7.3 declares GPL-2.0-only |
+| R6 review | No new first-milestone dependency | AndrOBD is GPL-3.0. OVMS 3 project code is MIT, with separate third-party component terms. |
 | 2026-12-13 | No GPL code in DiagCore source tree | Proprietary product requirement |
 
 ---
@@ -142,3 +142,16 @@ Maintain `THIRD-PARTY-NOTICES.md` in project root.
 3. [ ] Document clean-room reimplementation of VAG-specific protocols
 4. [ ] Verify all NuGet packages remain MIT/Apache/BSD compatible
 5. [ ] Legal review before any LGPL dependency adoption
+
+## R6 upstream library review
+
+| Upstream | Verified license evidence | R6 disposition |
+|---|---|---|
+| python-OBD | GPL-2.0-only in [package metadata, version 0.7.3](https://github.com/brendan-w/python-OBD/blob/master/pyproject.toml) | Reference only. No port or adapted test fixtures in R6. |
+| python-can-isotp and python-udsoncan | MIT, per [python-can-isotp upstream](https://github.com/pylessard/python-can-isotp) and [python-udsoncan license](https://github.com/pylessard/python-udsoncan/blob/master/LICENSE.txt) | Context for raw-CAN or UDS work. No dependency for adapter-managed generic OBD. |
+| AndrOBD and EdiabasLib | GPL-3.0 per the [AndrOBD](https://github.com/fr3ts0n/AndrOBD) and [EdiabasLib](https://github.com/uholeschak/ediabaslib) repositories | Reference only for R6. |
+| OVMS 3 | MIT for project code. Third-party components have their own terms. [Upstream license section](https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3#license) | Reference only for R6. |
+| RJCP SerialPortStream | MS-PL per the [upstream license file](https://github.com/jcurl/RJCP.DLL.SerialPortStream/blob/master/LICENSE.md) | No dependency selected. |
+| InTheHand 32feet and dotnet/iot | MIT per [32feet](https://github.com/inthehand/32feet/blob/main/LICENSE) and [dotnet/iot](https://github.com/dotnet/iot/blob/main/LICENSE) | No dependency selected. Repository license alone gives no evidence that a package provides the required Windows transport or supports the selected hardware. |
+
+Any future dependency selection must check the exact release, provenance and transitive dependencies. The [implementation plan](ELM327-IMPLEMENTATION-PLAN.md) starts with existing code and the selected Windows platform API.

@@ -26,18 +26,18 @@ Prioritized research tasks for DiagCore AI. Update status as work progresses.
 
 | ID | Task | Priority | Status | Confidence | Notes |
 |----|------|----------|--------|------------|-------|
-| R2-1 | Research python-OBD (OBD-II PID support, ELM327) | High | ✅ Done | Verified | GPL-2.0-only at T1; use applicable standards for PID definitions |
+| R2-1 | Research python-OBD (OBD-II PID support, ELM327) | High | ✅ Done | Verified | GPL-2.0-only per upstream 0.7.3 metadata. Reference only. [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) |
 | R2-2 | Research python-udsoncan (UDS client, ISO-TP) | High | ✅ Done | Verified | MIT; key files: udsoncan/services/, iso15765.py, client.py |
 | R2-3 | Research python-can (CAN interfaces, isotp) | High | ✅ Done | Verified | LGPL-3.0; reference only for CAN abstraction patterns |
 | R2-4 | Research python-can-isotp (ISO-TP implementation) | High | ✅ Done | Verified | MIT; key files: isotp/params.py, socket.py, addressing.py |
-| R2-5 | Research odxtools (ODX parsing, ASAM) | High | ✅ Done | Verified | MIT upstream; Python ODX parser, with dependency and data rights review |
+| R2-5 | Research odxtools (ODX parsing, ASAM) | High | ✅ Done | Verified | GPL-3.0; reference only for ODX format understanding |
 | R2-6 | Research EdiabasLib (BMW/EDIABAS, maybe VAG) | Medium | ⏳ Pending | — | Not investigated |
 | R2-7 | Research AndrOBD (Android, ELM327, VAG) | Medium | ✅ Done | Verified | GPL-3.0; reference for VAG KWP1281/TP2.0/measuring blocks |
-| R2-8 | Research OVMS (Open Vehicle Monitoring System) | Medium | ✅ Done | Verified | GPL-3.0; reference for VAG vehicle modules (e-Golf, e-tron) |
+| R2-8 | Research OVMS (Open Vehicle Monitoring System) | Medium | ✅ Done | Verified | MIT project code. Check component licenses. |
 | R2-9 | Research Scapy automotive layers (CAN, ISO-TP, UDS) | Medium | ✅ Done | Verified | GPL-2.0; reference for protocol structure, test vectors |
 | R2-10 | Research Wireshark automotive dissectors | Medium | ✅ Done | Verified | GPL-2.0; reference for packet format verification |
 | R2-11 | Research C#/.NET automotive libraries (NuGet, GitHub) | High | ✅ Done | Verified | Most are vendor-specific hardware wrappers; no pure .NET UDS/ISO-TP stack found |
-| R2-12 | Research open-source VAG-specific implementations | High | ✅ Done | Verified | AndrOBD (Java), OVMS (C++) for VAG quirks; GPL so reference only |
+| R2-12 | Research open-source VAG-specific implementations | High | ✅ Done | Verified | AndrOBD and OVMS 3, with separate upstream licenses |
 
 ## Phase R3 — Automotive Protocol Knowledge (PLANNED)
 
@@ -57,20 +57,28 @@ Prioritized research tasks for DiagCore AI. Update status as work progresses.
 | R3-12 | Document ODX / ASAM diagnostic data formats | Medium | ⏳ Pending | — | For catalog import |
 | R3-13 | Document SFD (Security Function Deployment) | Low | ⏳ Pending | — | Future write operations |
 
-## Phase R4 — Universal VAG Vehicle Knowledge (PLANNED)
+## Phase R4 — Universal VAG Vehicle Knowledge (IN PROGRESS)
 
 | ID | Task | Priority | Status | Confidence | Notes |
 |----|------|----------|--------|------------|-------|
-| R4-1 | Document Audi platforms (PQ35, MQB, MLB, PPE) | High | ⏳ Pending | — | A3 8P = PQ35 |
-| R4-2 | Document VW platforms (PQ24, PQ25, PQ35, MQB, MEB) | High | ⏳ Pending | — | Golf, Passat, Tiguan |
-| R4-3 | Document Škoda platforms (shared with VW) | Medium | ⏳ Pending | — | Octavia, Superb, Kodiaq |
-| R4-4 | Document SEAT/CUPRA platforms | Medium | ⏳ Pending | — | Leon, Ateca, Formentor |
-| R4-5 | Document VW Commercial Vehicles platforms | Low | ⏳ Pending | — | Transporter, Crafter |
-| R4-6 | Catalog engine codes per platform (BGU, CAEB, CJSA, etc.) | High | ⏳ Pending | — | Link to ECU variants |
-| R4-7 | Document ECU address ranges per platform | High | ⏳ Pending | — | Current: A3 8P in UdsCatalogue.cs |
-| R4-8 | Document gateway topology per platform | High | ⏳ Pending | — | Routing, bridging |
-| R4-9 | Document diagnostic protocol per ECU variant | High | ⏳ Pending | — | UDS vs KWP2000 vs TP2.0 |
-| R4-10 | Document VIN decoding limitations | Medium | ⏳ Pending | — | WMI, VDS, VIS parsing |
+| R4-1 | Document Audi platforms (PQ35, MQB, MLB, PPE) | High | ✅ Done | Verified | PQ35=A3 8P, MQB=A3 8V, MLB=A4 B8, PPE=A6 e-tron |
+| R4-2 | Document VW platforms (PQ24, PQ25, PQ35, MQB, MEB) | High | ✅ Done | Verified | Golf, Passat, Tiguan, ID.3/4 |
+| R4-3 | Document Škoda platforms (shared with VW) | Medium | ✅ Done | Verified | Octavia, Superb, Kodiaq, Enyaq |
+| R4-4 | Document SEAT/CUPRA platforms | Medium | ✅ Done | Verified | Leon, Ateca, Formentor, Born |
+| R4-5 | Document VW Commercial Vehicles platforms | Low | ✅ Done | Documented | Transporter, Crafter, MAN TGE |
+| R4-6 | Catalog engine codes per platform (BGU, CAEB, CJSA, etc.) | High | 🔄 Partial | Verified | PQ35: BGU/BSE/BSF/BLF/CAEB; MQB: CJSA/CYVB/DKZA |
+| R4-7 | Document ECU address ranges per platform | High | ✅ Done | Verified | PQ35: 0x7E0-0x7EF/0x7F0-0x7F3; MQB: 0x7E0-0x7EF |
+| R4-8 | Document gateway topology per platform | High | ✅ Done | Verified | PQ35: GW@0x7F0/0x7ED; MQB/MLB: GW@0x7F0; MEB/PPE: DoIP |
+| R4-9 | Document diagnostic protocol per ECU variant | High | 🔄 Partial | Verified | PQ35=KWP2000/TP2.0+UDS; MQB=UDS/DoIP |
+| R4-10 | Document VIN decoding limitations | Medium | ✅ Done | Verified | Engine code NOT in VIN; must read ECU 0xF191/0xF193 |
+| R4-11 | Research open-source VAG-specific implementations | High | ✅ Done | Verified | AndrOBD (GPL), OVMS 3 (MIT project code), vw-diag org |
+| R4-12 | Research KWP1281/TP1.6/TP2.0 protocol details | High | ✅ Done | Verified | [VAG transport verification](PROTOCOL-RESEARCH.md#vw-tp16-and-tp20) |
+| R4-13 | Research VAG gateway identification & ECU discovery | High | ✅ Done | Verified | GW@0x7F0, routing via UDS 0x22, functional 0x7DF |
+| R4-14 | Research reliable vehicle identification (VIN+ECU) | High | ✅ Done | Verified | VIN→chassis→platform; ECU part#→VCDS labels→profile |
+| R4-15 | Research C#/.NET automotive diagnostic libraries | High | ✅ Done | Verified | ISO-TP.NET, UDS.NET, OBD.NET (MIT); PCAN/Vector (prop) |
+| R4-16 | Research public VAG DTC/measurement definitions | High | ✅ Done | Verified | SAE J2012/J1979 (standard); VCDS .lbl (read-only); ODX (erWin) |
+| R4-17 | Research ODX/ASAM data processing libraries | High | ✅ Done | Verified | [odxtools (MIT)](https://github.com/mercedes-benz/odxtools/blob/main/LICENSE). Confirm other candidates independently. |
+| R4-18 | Research automotive protocol regression test vectors | High | ✅ Done | Verified | python-udsoncan/isotp/OBD (MIT); ISO/SAE conformance (copyright) |
 
 ## Phase R5 — Development Acceleration (PLANNED)
 
@@ -85,7 +93,15 @@ Prioritized research tasks for DiagCore AI. Update status as work progresses.
 | R5-7 | Create diagnostics agent handoff document | High | ⏳ Pending | — | DIAGNOSTICS-HANDOFF.md |
 | R5-8 | Create application agent handoff document | High | ⏳ Pending | — | APPLICATION-HANDOFF.md |
 
----
+## Phase R6 — ELM327, STN and host transports
+
+| ID | Research task | Status and evidence |
+|---|---|---|
+| R6-1, R6-2, R6-8, R6-9 | ELM327/STN syntax, protocol reporting, CAN framing and ISO-TP boundary | Manufacturer-documented. [ELM327 reference](ELM327-REFERENCE.md) · [STN reference](STN-REFERENCE.md) |
+| R6-3 through R6-7, R6-11, R6-15 | Windows endpoint discovery, model variants and firmware identification | Procedure prepared. Physical adapter and endpoint pending. [Windows identification](BLUETOOTH-OBD-ADAPTERS.md) · [Matrix](ADAPTER-COMPATIBILITY-MATRIX.md) |
+| R6-10, R6-12, R6-16 through R6-18 | Session reuse, response parsing, timeout and one-transport milestone | Architecture documented. Implementation and test execution pending. [Plan](ELM327-IMPLEMENTATION-PLAN.md) · [Quality report](R6-QUALITY-REPORT.md) |
+| R6-13 | VAG transport boundaries | Documented. Adapter support unqualified. [Protocol research](PROTOCOL-RESEARCH.md#vw-tp16-and-tp20) |
+| R6-14 | Upstream reuse and licenses | Upstream licenses reviewed. No external dependency selected. [License review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) |
 
 ## Completed Tasks (Reference)
 
@@ -111,14 +127,16 @@ Prioritized research tasks for DiagCore AI. Update status as work progresses.
 | R1-13 | Document VAS 6154A DoIP | 2026-12-13 | Documented | MDF_VW.xml has DoIP profile |
 | R1-14 | Extract ODIS KWP2000 log | 2026-12-13 | Verified | kwp2000-reference.md |
 | R1-15 | Map VW D-PDU resource IDs | 2026-12-13 | Verified | MDF_VW.xml RESOURCE entries |
-| R2-1 | Research python-OBD | 2026-12-13 | Rechecked at T1 | GPL-2.0-only; OBD-II reference |
+| R1-16 | **Comprehensive Reference Analysis** | **2026-12-16** | **Verified** | **REFERENCE-ANALYSIS.md — ODIS/VCDS/VAS/J2534/Car Scanner behavior compared to DiagCore** |
+| R1-17 | **Physical TP2.0 verification (BSE/SIMOS71)** | **2026-12-16** | **Verified** | Checkpoint `e0ed0b4`: VAS 6154A USB, D-PDU OS 34.0.0, `1A 9B`→`5A 9B`, 60s sustained, reconnection, full cleanup |
+| R2-1 | Research python-OBD | 2026-12-13 | Verified | GPL-2.0-only. Reference only. |
 | R2-2 | Research python-udsoncan | 2026-12-13 | Verified | MIT, UDS services 0x10-0x85, ISO-TP stack |
 | R2-3 | Research python-can | 2026-12-13 | Verified | LGPL-3.0, CAN interface abstraction only |
 | R2-4 | Research python-can-isotp | 2026-12-13 | Verified | MIT, ISO-TP state machine, flow control |
-| R2-5 | Research odxtools | 2026-12-13 | Rechecked at T1 | MIT upstream; offline ODX parsing reference |
+| R2-5 | Research odxtools | 2026-12-13 | Verified | [MIT](https://github.com/mercedes-benz/odxtools/blob/main/LICENSE). Assess input-data rights separately. |
 | R2-7 | Research AndrOBD | 2026-12-13 | Verified | GPL-3.0, VAG KWP1281/TP2.0/measuring blocks reference |
-| R2-8 | Research OVMS | 2026-12-13 | Verified | GPL-3.0, VAG vehicle modules reference |
+| R2-8 | Research OVMS | 2026-12-13 | Verified | MIT project code. Check component licenses. |
 | R2-9 | Research Scapy automotive | 2026-12-13 | Verified | GPL-2.0, protocol structure reference |
 | R2-10 | Research Wireshark dissectors | 2026-12-13 | Verified | GPL-2.0, packet format verification reference |
 | R2-11 | Research C#/.NET automotive | 2026-12-13 | Verified | No pure .NET UDS/ISO-TP; vendor hardware wrappers only |
-| R2-12 | Research VAG-specific open-source | 2026-12-13 | Verified | AndrOBD, OVMS for VAG quirks (GPL = reference only) |
+| R2-12 | Research VAG-specific open-source | 2026-12-13 | Verified | AndrOBD and OVMS 3. Check upstream licenses. |

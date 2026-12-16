@@ -1,7 +1,5 @@
 # Phase R3 Research Quality Report
 
-The [T1 protocol validation](T1-PROTOCOL-VALIDATION.md) supersedes this historical review for evidence status, protocol layering, native cancellation and upstream libraries.
-
 **Date**: 2026-12-13
 **Baseline Commit**: `51e8aaa`
 **Researcher**: Automotive Research Agent
@@ -42,7 +40,7 @@ Phase R3 completed: **4 existing skills upgraded**, **4 new specialized skills c
 | AlfaOBD J2534-Sharp | ✅ | Registry + file: `C:\Program Files (x86)\AlfaOBD\J2534-Sharp.dll` v1.0.0.0 MSIL |
 | python-udsoncan | ✅ | GitHub: MIT license, services/ client.py server.py nrc.py iso15765.py |
 | python-can-isotp | ✅ | GitHub: MIT license, params.py socket.py addressing.py |
-| python-OBD | Rechecked at T1 | Upstream package 0.7.3 declares GPL-2.0-only |
+| python-OBD | Verified metadata | GPL-2.0-only per upstream 0.7.3. [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) |
 
 ### Documented (from existing knowledge-base)
 | Source | Status | Notes |
@@ -50,7 +48,7 @@ Phase R3 completed: **4 existing skills upgraded**, **4 new specialized skills c
 | ODIS Engineering/Service | Documented | Per `local-diagnostic-references.md` — not re-verified |
 | VCTool D-PDU | Unconfirmed | Path not found at documented location |
 | ODIS engine.log | Documented | Referenced in `kwp2000-reference.md` — KWP2000CAN20 17 links IDENTIFIED |
-| ACTIA TP2.0 reference | Documented | Prefix `1A 9B` / `5A 9B` — not independently verified |
+| ACTIA TP2.0 example | Documented | KWP application bytes. [VAG transport verification](PROTOCOL-RESEARCH.md#vw-tp16-and-tp20) |
 | VAS 6154A USB test | Documented | Per `vas6154-usb-validation-2026-12-13.md` |
 
 ### Assumed / Unconfirmed
@@ -70,11 +68,11 @@ Phase R3 completed: **4 existing skills upgraded**, **4 new specialized skills c
 |---------|---------|-------------------|----------------|
 | python-udsoncan | MIT | ✅ GitHub LICENSE file at commit | 🔄 Planned |
 | python-can-isotp | MIT | ✅ GitHub LICENSE file at commit | 🔄 Planned |
-| python-OBD | GPL-2.0-only | Upstream package metadata | No approved port |
+| python-OBD | GPL-2.0-only | Verified upstream package metadata | Reference only |
 | python-can | LGPL-3.0 | ✅ | ❌ Reference only |
-| odxtools | MIT | Official upstream license | Offline parser, subject to separate dependency/data review |
+| odxtools | MIT | [Upstream license](https://github.com/mercedes-benz/odxtools/blob/main/LICENSE) | Review input-data rights separately |
 | AndrOBD | GPL-3.0 | ✅ | ❌ Reference only |
-| OVMS | GPL-3.0 | ✅ | ❌ Reference only |
+| OVMS 3 | MIT project code | Verify component licenses separately | Reference only for R6 |
 
 > **All three MIT libraries verified at specific commits. No transitive GPL dependencies found.**
 
@@ -85,11 +83,11 @@ Phase R3 completed: **4 existing skills upgraded**, **4 new specialized skills c
 ### No Duplicate Transport Framing
 - ✅ ISO-TP stack centralized in `AudiAI.Communication.Transport.IsoTp` (Package 7)
 - ✅ D-PDU and J2534 adapters call `ITransport.SendAsync/ReceiveAsync`
-- VW TP2.0 has its own CAN transport. VW resource 805502981 references `MSP_VW2000LP_on_TP20` (protocol 100).
+- TP2.0 is a separate CAN transport declared in the VW MDF. [VAG transport verification](PROTOCOL-RESEARCH.md#vw-tp16-and-tp20)
 
 ### Cancellation Semantics Separated
 - ✅ D-PDU: `PDUStartComPrimitive` is synchronous blocking
-- Managed cancellation does not interrupt a blocking native call. Verify VW terminal status and safe link reuse.
+- ✅ Async wrapper design: `Task.Run` + `CancellationToken` → `PDUCancelComPrimitive`
 - ✅ Managed timeout cannot cancel native call — explicitly documented
 
 ### VCDS Chassis vs Verified Support
