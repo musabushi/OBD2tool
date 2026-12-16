@@ -7,6 +7,7 @@ using AudiAI.App.ViewModels;
 using AudiAI.App.Views;
 using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Discovery;
+using AudiAI.Communication.Elm327;
 using AudiAI.Communication.J2534;
 using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Pdu;
@@ -58,8 +59,15 @@ public partial class App : Application
             var settings = new AppSettingsService();
             settings.Load();
 
-            _services = ConfigureServices(settings, e.Args.Contains("--offline", StringComparer.Ordinal),
-                e.Args.Contains("--qualify-vw-tp20-ecu01", StringComparer.Ordinal));
+            var qualifyTp20 = e.Args.Contains("--qualify-vw-tp20-ecu01", StringComparer.Ordinal);
+            var qualifyTp20Sustained = e.Args.Contains("--qualify-vw-tp20-ecu01-sustained", StringComparer.Ordinal);
+            var qualifyTp20Reconnect = e.Args.Contains("--qualify-vw-tp20-ecu01-reconnect", StringComparer.Ordinal);
+
+            _services = ConfigureServices(settings,
+                e.Args.Contains("--offline", StringComparer.Ordinal),
+                qualifyTp20,
+                qualifyTp20Sustained,
+                qualifyTp20Reconnect);
 
             InitializeDatabase();
 
@@ -131,10 +139,10 @@ public partial class App : Application
     }
 
     internal static ServiceProvider ConfigureServices(AppSettingsService settings, bool offline = false,
-        bool qualifyVwTp20 = false)
+        bool qualifyVwTp20 = false, bool qualifyVwTp20Sustained = false, bool qualifyVwTp20Reconnect = false)
     {
         var services = new ServiceCollection();
-        var qualificationMode = qualifyVwTp20 && !offline;
+        var qualificationMode = (qualifyVwTp20 || qualifyVwTp20Sustained || qualifyVwTp20Reconnect) && !offline;
 
         services.AddLogging(builder =>
         {
@@ -152,6 +160,7 @@ public partial class App : Application
         services.AddSingleton<IPnpDeviceEnumerator, WindowsPnpDeviceEnumerator>();
         services.AddSingleton<IUsbDevicePathResolver, SetupApiUsbDevicePathResolver>();
         services.AddSingleton<Vas6154Detector>();
+        services.AddSingleton<Elm327AdapterDetector>();
 
         if (offline)
         {
@@ -167,6 +176,11 @@ public partial class App : Application
         // client on each open; the session types themselves are not DI-registered because
         // their constructors take transport arguments (BridgeClient / host+port).
         var j2534ExePath = J2534HostLocator.Resolve();
+        Log.Information(
+            "J2534 host resolved to {HostPath} (exists: {HostExists}, data directory: {DataDirectory})",
+            j2534ExePath,
+            File.Exists(j2534ExePath),
+            AppPaths.RootDirectory);
         services.AddSingleton<IDiagnosticSessionManager>(sp =>
         {
             var discovery = sp.GetRequiredService<IInterfaceDiscoveryService>();
@@ -253,7 +267,9 @@ public partial class App : Application
             sp.GetRequiredService<IInterfaceDiscoveryService>(),
             sp.GetRequiredService<IDiagnosticSessionManager>(),
             sp.GetRequiredService<DiagnosticWorkspace>(),
-            qualificationMode));
+            qualifyVwTp20,
+            qualifyVwTp20Sustained,
+            qualifyVwTp20Reconnect));
         services.AddSingleton<VehicleViewModel>(sp => new VehicleViewModel(
             sp.GetRequiredService<VehicleProfileRegistry>(),
             sp.GetRequiredService<LocalizationService>(),

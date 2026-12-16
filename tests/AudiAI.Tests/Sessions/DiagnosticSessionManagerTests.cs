@@ -424,7 +424,16 @@ public sealed class DiagnosticSessionManagerTests
     [Fact]
     public async Task Manager_ExposesCorrelatedDtcReadsThroughLiveDataService()
     {
-        var api = new FakePduApi { NextResponse = [0x43, 0x01, 0x03, 0x00] };
+        var api = new FakePduApi
+        {
+            ResponseFactory = request => request[0] switch
+            {
+                0x01 => [0x41, 0x01, 0x81, 0x07, 0x65, 0x00], // Mode 01 PID 0x01: MIL on, 1 confirmed DTC
+                0x03 => [0x43, 0x01, 0x03, 0x00],       // Mode 03: count 1, P0300
+                0x07 => [0x47, 0x00],                   // Mode 07: no pending DTCs
+                _ => null,
+            },
+        };
         var manager = new DiagnosticSessionManager(
             new FakeDiscoveryService(VasDescriptor()), "unused", (_, _) => throw new InvalidOperationException(),
             pduApiFactory: () => api);
@@ -436,15 +445,17 @@ public sealed class DiagnosticSessionManagerTests
             api.NextResponse = [0x47, 0x00];
             var pending = await service.ReadPendingDtcsAsync();
 
+            Assert.True(stored.Status == ReadingStatus.Live, $"stored: {stored.Status} {stored.Message}");
             var fault = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<DtcRecord>>(stored.Value));
-            Assert.Equal(ReadingStatus.Live, stored.Status);
             Assert.True(stored.CorrelatedResponse);
             Assert.Equal("P0300", fault.Code);
             Assert.Equal(DtcStatus.Stored, fault.Status);
             Assert.Equal(ReadingStatus.Live, pending.Status);
             Assert.True(pending.CorrelatedResponse);
             Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<DtcRecord>>(pending.Value));
-            Assert.Collection(api.Sent, storedRequest => Assert.Equal(new byte[] { 0x03 }, storedRequest),
+            Assert.Collection(api.Sent,
+                monitor => Assert.Equal(new byte[] { 0x01, 0x01 }, monitor),
+                storedRequest => Assert.Equal(new byte[] { 0x03 }, storedRequest),
                 pendingRequest => Assert.Equal(new byte[] { 0x07 }, pendingRequest));
         }
         finally

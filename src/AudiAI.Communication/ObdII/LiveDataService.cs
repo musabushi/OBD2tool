@@ -152,7 +152,11 @@ public sealed class LiveDataService
         }
     }
 
-    /// <summary>Reads the VIN (Mode 09, PID 0x02). Handles the leading count byte real ECUs send.</summary>
+    /// <summary>
+    /// Reads the VIN (Mode 09, PID 0x02). Eligibility is protocol-specific: Mode 09 PID 0x00 is
+    /// read first, and the VIN request is only sent when that bitmap advertises PID 0x02. Real
+    /// ECUs then answer "49 02 01 &lt;17 ASCII bytes&gt;", so a leading count byte is skipped.
+    /// </summary>
     public async Task<ReadResult<string>> ReadVinAsync(
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default)
@@ -163,6 +167,38 @@ public sealed class LiveDataService
             if (!await EnsureAttachedAsync(cancellationToken).ConfigureAwait(false))
             {
                 return ReadResult<string>.Disconnected();
+            }
+
+            // ISO 15031-5: Mode 09 PID 0x00 advertises which vehicle-information PIDs are supported.
+            // Checking it keeps a VIN request off ECUs that do not advertise PID 0x02.
+            ObdIIResult support;
+            try
+            {
+                support = await _client.SendRequestAsync(
+                    new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x00),
+                    timeout ?? DefaultTimeout,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                return ReadResult<string>.Error($"Kommunikationsfel: {ex.Message}");
+            }
+
+            if (!support.Success || support.Response is null)
+            {
+                return ClassifyFailure<string>(firstBlock: true, support.Message);
+            }
+
+            if (support.Response.Data.Count < ObdPidSupport.BitmapLength)
+            {
+                return ReadResult<string>.Error(
+                    $"Mode 09 PID 00-svaret är för kort ({support.Response.Data.Count} byte, väntade 4).");
+            }
+
+            if (!ObdPidSupport.Supports(support.Response.Data, 0x02))
+            {
+                return ReadResult<string>.Unsupported(
+                    "ECU:n annonserar inte VIN (Mode 09 PID 0x02) i sin PID 00-bitmapp.");
             }
 
             ObdIIResult result;
@@ -266,6 +302,41 @@ public sealed class LiveDataService
                 return ReadResult<IReadOnlyList<DtcRecord>>.Disconnected();
             }
 
+            // ISO 15031-5: Mode 01 PID 0x01 is mandatory and carries the MIL state and the number of
+            // confirmed DTCs. Requiring it keeps Mode 03 on an ECU that is actually OBD-qualified and
+            // gives a count to cross-check the Mode 03 answer against.
+            int? monitorDtcCount = null;
+            if (mode == ObdIIMode.ShowConfirmedDTCs)
+            {
+                ObdIIResult monitor;
+                try
+                {
+                    monitor = await _client.SendRequestAsync(
+                        new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x01),
+                        timeout ?? DefaultTimeout,
+                        cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    return ReadResult<IReadOnlyList<DtcRecord>>.Error($"Kommunikationsfel: {ex.Message}");
+                }
+
+                if (!monitor.Success || monitor.Response is null)
+                {
+                    return monitor.Failure == DiagnosticReadFailure.Unsupported
+                        ? ReadResult<IReadOnlyList<DtcRecord>>.Unsupported(
+                            "ECU:n svarar inte på Mode 01 PID 0x01 (OBD-kvalificering saknas).")
+                        : ClassifyFailure<IReadOnlyList<DtcRecord>>(firstBlock: true, monitor.Message);
+                }
+
+                if (monitor.Response.Data.Count < 1)
+                {
+                    return ReadResult<IReadOnlyList<DtcRecord>>.Error("Mode 01 PID 0x01-svaret saknar data.");
+                }
+
+                monitorDtcCount = monitor.Response.Data[0] & 0x7F;
+            }
+
             ObdIIResult result;
             try
             {
@@ -293,6 +364,8 @@ public sealed class LiveDataService
             {
                 return ReadResult<IReadOnlyList<DtcRecord>>.Error("OBD-svaret gäller en annan felkodstjänst.");
             }
+
+            var status = mode == ObdIIMode.ShowConfirmedDTCs ? DtcStatus.Stored : DtcStatus.Pending;
             if (result.Response.DtcCount is { } count)
             {
                 if (result.Response.Data.Count != count * 2)
@@ -300,7 +373,12 @@ public sealed class LiveDataService
                     return ReadResult<IReadOnlyList<DtcRecord>>.Error("DTC-antalet matchar inte OBD-svarets längd.");
                 }
 
-                var status = mode == ObdIIMode.ShowConfirmedDTCs ? DtcStatus.Stored : DtcStatus.Pending;
+                if (monitorDtcCount is { } advertised && advertised != count)
+                {
+                    return ReadResult<IReadOnlyList<DtcRecord>>.Error(
+                        $"Mode 03 anger {count} felkoder men Mode 01 PID 0x01 anger {advertised}.");
+                }
+
                 var timestamp = DateTimeOffset.UtcNow;
                 var dtcs = new DtcRecord[count];
                 for (var index = 0; index < count; index++)
@@ -315,7 +393,15 @@ public sealed class LiveDataService
                 return ReadResult<IReadOnlyList<DtcRecord>>.Live(dtcs) with { CorrelatedResponse = true };
             }
 
-            return ReadResult<IReadOnlyList<DtcRecord>>.Live(ParseDtcs(result.Response.Data));
+            // Transport that does not validate the count byte (for example the VAS USB path):
+            // parse ISO 15031-5 framing here instead of assuming three-byte UDS records.
+            if (!TryParseDtcs(result.Response.Data, status, monitorDtcCount, out var parsed))
+            {
+                return ReadResult<IReadOnlyList<DtcRecord>>.Error(
+                    "DTC-svarets längd matchar varken ISO 15031-5-räkning eller hela tvåbytekoder.");
+            }
+
+            return ReadResult<IReadOnlyList<DtcRecord>>.Live(parsed);
         }
         finally
         {
@@ -400,27 +486,61 @@ public sealed class LiveDataService
     private static bool IsNegativeResponse(string message) =>
         message.Contains("negative response", StringComparison.OrdinalIgnoreCase);
 
-    private static IReadOnlyList<DtcRecord> ParseDtcs(IReadOnlyList<byte> data)
+    /// <summary>
+    /// Parses a Mode 03/07 payload that arrived without a validated <c>DtcCount</c>.
+    /// ISO 15031-5 frames CAN answers as "&lt;count&gt; &lt;two-byte DTC&gt;..." and a payload of
+    /// whole two-byte codes is also accepted. Three-byte UDS records are never assumed here:
+    /// that would turn a valid Mode 03 answer into a wrong fault code.
+    /// </summary>
+    private static bool TryParseDtcs(
+        IReadOnlyList<byte> data,
+        DtcStatus status,
+        int? monitorDtcCount,
+        out IReadOnlyList<DtcRecord> dtcs)
     {
-        var dtcs = new List<DtcRecord>();
-        // Each DTC is 3 bytes: high, low, status.
-        for (var i = 0; i + 2 < data.Count; i += 3)
+        dtcs = Array.Empty<DtcRecord>();
+
+        int count;
+        int offset;
+        if (data.Count == 0)
         {
-            var code = ObdIIProtocol.DecodeDtc(data[i], data[i + 1]);
-            var status = data[i + 2] switch
-            {
-                0x18 => DtcStatus.Stored,
-                0x10 => DtcStatus.Pending,
-                _ => DtcStatus.Unknown
-            };
-            dtcs.Add(new DtcRecord
-            {
-                Code = code,
-                Status = status,
-                DetectedUtc = DateTimeOffset.UtcNow
-            });
+            // Valid empty result: the ECU answered with no stored codes.
+            return true;
         }
 
-        return dtcs;
+        if (data[0] <= 0x7F && data.Count == 1 + (data[0] * 2))
+        {
+            count = data[0];
+            offset = 1;
+        }
+        else if (data.Count % 2 == 0)
+        {
+            count = data.Count / 2;
+            offset = 0;
+        }
+        else
+        {
+            return false;
+        }
+
+        if (monitorDtcCount is { } advertised && advertised != count)
+        {
+            return false;
+        }
+
+        var timestamp = DateTimeOffset.UtcNow;
+        var records = new DtcRecord[count];
+        for (var index = 0; index < count; index++)
+        {
+            records[index] = new DtcRecord
+            {
+                Code = ObdIIProtocol.DecodeDtc(data[offset + (index * 2)], data[offset + (index * 2) + 1]),
+                Status = status,
+                DetectedUtc = timestamp,
+            };
+        }
+
+        dtcs = records;
+        return true;
     }
 }

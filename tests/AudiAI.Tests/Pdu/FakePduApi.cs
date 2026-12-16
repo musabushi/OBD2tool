@@ -76,6 +76,9 @@ internal sealed class FakePduApi : ITp20PduApi
 
     /// <summary>Response payload returned as a PDU_IT_RESULT on the next send.</summary>
     public byte[]? NextResponse { get; set; }
+
+    /// <summary>Returns the response for one request, so a scenario can answer by service.</summary>
+    public Func<byte[], byte[]?>? ResponseFactory { get; set; }
     public uint? ResponseIdentifierOverride { get; set; }
     public uint EmptyEventResult { get; set; } = PduConstants.ErrEventQueueEmpty;
     public uint CancelResult { get; set; }
@@ -303,7 +306,18 @@ internal sealed class FakePduApi : ITp20PduApi
             return PduConstants.StatusNoError;
         }
 
-        if (NextResponse is not null)
+        if (ResponseFactory?.Invoke(data) is { } factoryResponse)
+        {
+            Events.Enqueue(new PduEvent(
+                PduConstants.ItemTypeResult,
+                copHandle,
+                0,
+                0,
+                0,
+                factoryResponse,
+                ResponseIdentifierOverride ?? _activeResponseId));
+        }
+        else if (NextResponse is not null)
         {
             Events.Enqueue(new PduEvent(
                 PduConstants.ItemTypeResult,

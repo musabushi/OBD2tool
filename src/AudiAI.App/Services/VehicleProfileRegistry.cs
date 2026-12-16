@@ -22,6 +22,7 @@ public sealed partial class VehicleProfileRegistry : ObservableObject
     {
         var registry = new VehicleProfileRegistry();
         registry.Register("audi-a3-8p-2007-bgu", AudiA3_8P_Bgu.Create());
+        registry.Register("audi-a3-8p-2007-bse", AudiA3_8P_Bse.Create());
         registry.Register("vw-golf-1k-2003-apf", VwGolf1K_Apf.Create());
         registry.Register("audi-a4-b6-2001-avl", AudiA4B6_Avl.Create());
         registry.Register("seat-leon-1m", SeatLeon1M_Ayz.Create());

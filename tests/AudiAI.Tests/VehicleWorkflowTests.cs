@@ -147,7 +147,9 @@ public sealed class VehicleWorkflowTests
         await selector.IdentifyCommand.ExecuteAsync(null);
         Assert.Equal(KnownVin, selector.VinText);
         Assert.Null(fixture.Registry.SelectedProfile);
-        selector.ConfirmMatchCommand.Execute(Assert.Single(selector.MatchedProfiles));
+        // Now matches 2 profiles: BGU and BSE (both A3 8P 2007)
+        var matched = Assert.Single(selector.MatchedProfiles, p => p.EngineCode == "BGU");
+        selector.ConfirmMatchCommand.Execute(matched);
 
         Assert.NotNull(fixture.Registry.SelectedProfile);
         var identity = Assert.IsType<VehicleIdentityObservation>(fixture.Workspace.Identity);
@@ -189,7 +191,8 @@ public sealed class VehicleWorkflowTests
         var selector = fixture.CreateSelector();
         await selector.IdentifyCommand.ExecuteAsync(null);
 
-        Assert.Equal(2, selector.MatchedProfiles.Count);
+        // Now matches 3 profiles: BGU (manual), BSE (manual), and BGU variant (automatic)
+        Assert.Equal(3, selector.MatchedProfiles.Count);
         var localizedMatchChanged = false;
         selector.PropertyChanged += (_, args) => localizedMatchChanged |= args.PropertyName == nameof(selector.MatchText);
         selector.Text.SetCulture("en-US");
@@ -376,9 +379,18 @@ public sealed class VehicleWorkflowTests
     private static ObdIIResult PositiveVin(string vin) =>
         ObdIIResult.Ok(new(0x49, 0x02, [0x01, .. Encoding.ASCII.GetBytes(vin)]));
 
-    private static void SetupObd(Mock<IDiagnosticSession> session, Func<Task<ObdIIResult>> response) =>
-        session.Setup(s => s.SendObdRequestAsync(It.Is<ObdIIRequest>(request => request.Mode == 0x09 && request.Pid == 0x02),
-            It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>())).Returns(response);
+    private static void SetupObd(Mock<IDiagnosticSession> session, Func<Task<ObdIIResult>> response)
+    {
+        // ISO 15031-5: Mode 09 PID 0x00 must advertise PID 0x02 before the VIN is requested.
+        session.Setup(s => s.SendObdRequestAsync(
+                It.Is<ObdIIRequest>(request => request.Mode == 0x09 && request.Pid == 0x00),
+                It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ObdIIResult.Ok(new ObdIIResponse(0x49, 0x00, [0x40, 0x00, 0x00, 0x00])));
+        session.Setup(s => s.SendObdRequestAsync(
+                It.Is<ObdIIRequest>(request => request.Mode == 0x09 && request.Pid == 0x02),
+                It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()))
+            .Returns(response);
+    }
 
     private static Mock<IDiagnosticSession> CreateSession(bool simulated = false)
     {

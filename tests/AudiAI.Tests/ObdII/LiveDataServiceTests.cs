@@ -216,6 +216,8 @@ public sealed class LiveDataServiceTests
     {
         var client = new FakeClient { IsOpen = true };
         var vinBytes = System.Text.Encoding.ASCII.GetBytes("WAUZZZ8P37A123456"); // 17 chars
+        client.Responses[new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x00)] =
+            new ObdIIResponse(0x49, 0x00, [0x40, 0x00, 0x00, 0x00]); // advertises PID 0x02 (VIN)
         client.Responses[new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x02)] =
             new ObdIIResponse(0x49, 0x02, [0x01, .. vinBytes]);
         var service = new LiveDataService(client);
@@ -231,6 +233,8 @@ public sealed class LiveDataServiceTests
     {
         var client = new FakeClient { IsOpen = true };
         var vinBytes = System.Text.Encoding.ASCII.GetBytes("WAUZZZ8P37A123456");
+        client.Responses[new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x00)] =
+            new ObdIIResponse(0x49, 0x00, [0x40, 0x00, 0x00, 0x00]);
         client.Responses[new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x02)] =
             new ObdIIResponse(0x49, 0x02, vinBytes);
         var service = new LiveDataService(client);
@@ -245,6 +249,8 @@ public sealed class LiveDataServiceTests
     public async Task ReadVin_NegativeResponse_ReturnsUnsupported()
     {
         var client = new FakeClient { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x00)] =
+            new ObdIIResponse(0x49, 0x00, [0x40, 0x00, 0x00, 0x00]);
         client.Failures[new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x02)] =
             ObdIIResult.Failed("ECU negative response: mode 0x09, error 0x31.");
         var service = new LiveDataService(client);
@@ -256,11 +262,42 @@ public sealed class LiveDataServiceTests
     }
 
     [Fact]
-    public async Task ReadConfirmedDtcs_ParsesTriples()
+    public async Task ReadVin_NotAdvertisedInMode09Pid00_ReturnsUnsupported_WithoutVinRequest()
     {
         var client = new FakeClient { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x00)] =
+            new ObdIIResponse(0x49, 0x00, [0x00, 0x00, 0x00, 0x00]); // advertises nothing
+        var service = new LiveDataService(client);
+
+        var result = await service.ReadVinAsync();
+
+        Assert.Equal(ReadingStatus.Unsupported, result.Status);
+        Assert.Null(result.Value);
+        Assert.Equal(1, client.SendCalls); // only the PID 00 eligibility read went out
+    }
+
+    [Fact]
+    public async Task ReadVin_ShortMode09Bitmap_ReturnsError_WithoutVinRequest()
+    {
+        var client = new FakeClient { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x00)] =
+            new ObdIIResponse(0x49, 0x00, [0x40, 0x00]);
+        var service = new LiveDataService(client);
+
+        var result = await service.ReadVinAsync();
+
+        Assert.Equal(ReadingStatus.Error, result.Status);
+        Assert.Equal(1, client.SendCalls);
+    }
+
+    [Fact]
+    public async Task ReadConfirmedDtcs_ParsesCountFramedTwoByteCodes()
+    {
+        var client = new FakeClient { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x01)] =
+            new ObdIIResponse(0x41, 0x01, [0x81, 0x07, 0x65]); // MIL on, 1 confirmed DTC
         client.Responses[new ObdIIRequest(ObdIIMode.ShowConfirmedDTCs, 0x00)] =
-            new ObdIIResponse(0x43, 0x00, [0x03, 0x00, 0x18]); // P0300, stored
+            new ObdIIResponse(0x43, 0x00, [0x01, 0x03, 0x00]); // count 1, P0300
         var service = new LiveDataService(client);
 
         var result = await service.ReadConfirmedDtcsAsync();
@@ -272,11 +309,71 @@ public sealed class LiveDataServiceTests
     }
 
     [Fact]
-    public async Task ReadPendingDtcs_ParsesTriples()
+    public async Task ReadConfirmedDtcs_RequiresMode01Pid01Qualification_WithoutMode03Traffic()
+    {
+        var client = new FakeClient { IsOpen = true };
+        client.Failures[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x01)] =
+            ObdIIResult.NotSupported("NRC 0x12 for service 0x01.");
+        var service = new LiveDataService(client);
+
+        var result = await service.ReadConfirmedDtcsAsync();
+
+        Assert.Equal(ReadingStatus.Unsupported, result.Status);
+        Assert.Equal(1, client.SendCalls); // no Mode 03 request was sent
+    }
+
+    [Fact]
+    public async Task ReadConfirmedDtcs_EmptyResult_IsLiveEmpty()
+    {
+        var client = new FakeClient { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x01)] =
+            new ObdIIResponse(0x41, 0x01, [0x00, 0x07, 0x65]);
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowConfirmedDTCs, 0x00)] =
+            new ObdIIResponse(0x43, 0x00, [0x00]);
+        var service = new LiveDataService(client);
+
+        var result = await service.ReadConfirmedDtcsAsync();
+
+        Assert.Equal(ReadingStatus.Live, result.Status);
+        Assert.Empty(result.Value!);
+    }
+
+    [Fact]
+    public async Task ReadConfirmedDtcs_MonitorCountMismatch_ReturnsError()
+    {
+        var client = new FakeClient { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x01)] =
+            new ObdIIResponse(0x41, 0x01, [0x83, 0x07, 0x65]); // 3 confirmed DTCs
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowConfirmedDTCs, 0x00)] =
+            new ObdIIResponse(0x43, 0x00, [0x01, 0x03, 0x00]);
+        var service = new LiveDataService(client);
+
+        var result = await service.ReadConfirmedDtcsAsync();
+
+        Assert.Equal(ReadingStatus.Error, result.Status);
+    }
+
+    [Fact]
+    public async Task ReadConfirmedDtcs_OddLengthPayload_ReturnsError()
+    {
+        var client = new FakeClient { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x01)] =
+            new ObdIIResponse(0x41, 0x01, [0x83, 0x07, 0x65]);
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowConfirmedDTCs, 0x00)] =
+            new ObdIIResponse(0x43, 0x00, [0x03, 0x00, 0x18]); // not count-framed and odd length
+        var service = new LiveDataService(client);
+
+        var result = await service.ReadConfirmedDtcsAsync();
+
+        Assert.Equal(ReadingStatus.Error, result.Status);
+    }
+
+    [Fact]
+    public async Task ReadPendingDtcs_ParsesCountFramedTwoByteCodes()
     {
         var client = new FakeClient { IsOpen = true };
         client.Responses[new ObdIIRequest(ObdIIMode.ShowPendingDTCs, 0x00)] =
-            new ObdIIResponse(0x47, 0x00, [0x03, 0x00, 0x10]); // P0300, pending
+            new ObdIIResponse(0x47, 0x00, [0x01, 0x03, 0x00]); // count 1, P0300
         var service = new LiveDataService(client);
 
         var result = await service.ReadPendingDtcsAsync();
