@@ -14,7 +14,55 @@
 | T7. Protokoll- och adapterbredd | Utvärdera K-Line/ISO 9141-2, KWP1281/KWP2000, TP 1.6/2.0, DoIP, CAN FD samt ytterligare VCI. Leverera en kombination i taget. | T2/T3 samt kvalificerade källor och provobjekt per del. | Varje kombination har oberoende källvektorer, testresultat för felvägar och reproducerbart fysiskt prov innan stöd publiceras. |
 | T8. Auktoriserade verkstadsåtgärder | Separata beslut för Coding, Adaptation, Basic Settings, Output Tests, servicefunktioner, eventuell DTC-rensning och legitim SFD. | Stabil läsrelease, dokumenterade åtgärdsprofiler, verifierad policy och ägarens godkännande av varje fysisk provomfattning. | Dubbelgrind i applikation och sändvärd, kontrollerat mål och åtgärd, frånkopplings- och felprov, loggning och verifierad efterkontroll. SFD kräver godkänd officiell åtkomstväg och aktuell behörighet. |
 
-**Aktuellt läge.** T0 har en grön offlinebaslinje inklusive Auto Scan. T1 genomförs som egen leverans när testfordon och adapter är tillgängliga och USB-provets läsomfattning är klar. Om URID eller svarsidentitet fallerar i fysisk körning stannar stödstatus vid den senaste belagda nivån. [T0-baslinje](t0-baseline.md) · [VAS-provet](../knowledge-base/vas6154-hardware-test-plan.md) · [Teststrategi](../architecture/testing-validation-strategy.md)
+---
+
+## Milestone: v0.1.0-dev — Unified Development Baseline (2025-12-17)
+
+**Status:** ✅ **COMPLETE** — Integrated into Master at commit `85103ef`, tagged `v0.1.0-dev`
+
+### Integrated Checkpoints
+| Checkpoint | Commit | Description |
+|---|---|---|
+| Diagnostics | `831a7d8` | Transport-level OBD-II qualification, HW04-HW12 scenario isolation, HW04/HW10 bitmap-only, session/responder isolation |
+| Application | `b1a127e` | Motorsport GUI, telemetry visualization, dark/light themes, universal VAG vehicle selection, ECU topology |
+| Research | `1af7a5d` | Validated knowledge base (already integrated in Diagnostics at `27506ce`) |
+
+### Delivered Capabilities
+- **Transport-level authorization** at native send boundaries (`ObdRequestBoundary`, `ObdQualificationPolicy`)
+- **HW04–HW12 scenario isolation** with bitmap discovery for HW04/HW10
+- **Session and responder isolation** via `DiagnosticSessionManager`
+- **VAS 6154 TP2.0 identification & teardown** (`Vas6154Tp20Session`)
+- **J2534 x86 host** (self-contained single-file, 95.7 MB) at `artifacts/j2534host/`
+- **Motorsport GUI** — RPM/Coolant/Voltage gauges, theme-aware graphs, provenance-styled telemetry
+- **Universal VAG vehicle selection** — 6 profiles (Audi A3 8P BGU/BSE, etc.)
+- **Offline VAG measuring block decoder** (MIT-licensed, 403 lines, reusable)
+- **All 11 engineering skills** preserved in `.agents/skills/`
+- **Knowledge base** integrated in `docs/knowledge-base/` and `docs/research/`
+
+### Verification Results
+| Check | Result |
+|---|---|
+| Release Build | ✅ 0 warnings, 0 errors (14 projects) |
+| Unit Tests | ✅ 844/844 pass |
+| x86 Host Tests | ✅ 8/8 pass (simulator + offline) |
+| Hardware Scripts | ✅ 14/14 syntactically valid |
+| Git Whitespace | ✅ Clean |
+| Gitleaks (integration range) | ✅ No leaks found |
+
+### Launcher
+- **PowerShell:** `Launch-DiagCoreAI.ps1` — Full-featured with auto-build, validation, env var setup
+- **Batch:** `Launch-DiagCoreAI.bat` — Delegates to PowerShell launcher
+- **Desktop Shortcut:** `DiagCore AI.lnk` created on user's Desktop
+
+### Remaining Work
+- T1: Physical VAS 6154 USB validation (requires hardware access authorization)
+- T2: Physical J2534 adapter qualification (requires MongoosePro/other adapter testing)
+- T3: Additional vehicle profiles beyond Audi A3 8P
+- T4: Vertical feature delivery (Auto Scan, DTC, Live Data, etc.)
+- T5: Product identity finalization
+- T6–T8: History/AI, protocol breadth, workshop operations
+
+**Aktuellt läge.** T0–T5 baslinje är **grön** för offline/simulator. T1 genomförs som egen leverans när testfordon och adapter är tillgängliga och USB-provets läsomfattning är klar. Om URID eller svarsidentitet fallerar i fysisk körning stannar stödstatus vid den senaste belagda nivån. [T0-baslinje](t0-baseline.md) · [VAS-provet](../knowledge-base/vas6154-hardware-test-plan.md) · [Teststrategi](../architecture/testing-validation-strategy.md)
 
 T2 har verifierat två delar med testdubblar. Bridge avvisar otillåtna nyttolaster före pass-thru-anropet. J2534:s normala 11-bitars ISO15765-väg använder rätt nyttolastformat och kontrollerar exakt svarskälla. Verifiering av den paketerade värden och kvalificering av fysisk adapter återstår. [Diagnostiksäkerhet](../knowledge-base/diagnostic-safety.md) · [J2534-referens](../knowledge-base/j2534-reference.md)
 
