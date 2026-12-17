@@ -1,0 +1,43 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- === Graph/Chart Brushes (Theme-Aware — references Color keys from Colors.xaml / Colors.Light.xaml) === -->
+    <!-- These brushes use DynamicResource references to Color keys that are overridden by the active theme (Colors.xaml / Colors.Light.xaml) -->
+
+    <!-- Chart background surface -->
+    <SolidColorBrush x:Key="ChartBackgroundBrush" Color="{DynamicResource SurfaceColor}" />
+
+    <!-- Axis labels and tick marks -->
+    <SolidColorBrush x:Key="ChartLabelBrush" Color="{DynamicResource TextSecondaryColor}" />
+
+    <!-- Grid lines / separators -->
+    <SolidColorBrush x:Key="ChartGridBrush" Color="{DynamicResource BorderColor}" />
+
+    <!-- Measured (physically verified) series: solid accent orange -->
+    <SolidColorBrush x:Key="ChartSeriesMeasuredBrush" Color="{DynamicResource PrimaryColor}" />
+
+    <!-- Simulated series: dashed cyan -->
+    <SolidColorBrush x:Key="ChartSeriesSimulatedBrush" Color="{DynamicResource SecondaryColor}" />
+
+    <!-- Unknown provenance series: muted -->
+    <SolidColorBrush x:Key="ChartSeriesUnknownBrush" Color="{DynamicResource TextMutedColor}" />
+
+    <!-- Gap indicator (missing data) -->
+    <SolidColorBrush x:Key="ChartGapBrush" Color="{DynamicResource BorderColor}" />
+
+    <!-- Tooltip background -->
+    <SolidColorBrush x:Key="ChartTooltipBackgroundBrush" Color="{DynamicResource SurfaceElevatedColor}" />
+
+    <!-- Tooltip border -->
+    <SolidColorBrush x:Key="ChartTooltipBorderBrush" Color="{DynamicResource BorderColor}" />
+
+    <!-- Crosshair / selection -->
+    <SolidColorBrush x:Key="ChartCrosshairBrush" Color="{DynamicResource PrimaryColor}" />
+
+    <!-- Simulated data banner background -->
+    <SolidColorBrush x:Key="ChartSimulatedBannerBackgroundBrush" Color="{DynamicResource SurfaceElevatedColor}" />
+
+    <!-- Simulated data banner border -->
+    <SolidColorBrush x:Key="ChartSimulatedBannerBorderBrush" Color="{DynamicResource SecondaryColor}" />
+
+</ResourceDictionary>

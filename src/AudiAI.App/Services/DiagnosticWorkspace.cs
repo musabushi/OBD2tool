@@ -32,7 +32,11 @@ public sealed class DiagnosticWorkspace
     public string? InterfaceId { get; private set; }
     public bool HasSession => Session is { IsOpen: true } session &&
         InterfaceId is { } id && ReferenceEquals(session, _manager.TryGetOpenSession(id));
-    public bool IsSimulated => HasSession && Session?.IsSimulated == true;
+<<<<<<< HEAD
+    public bool IsSimulated => HasSession && (Session?.IsSimulated == true || Session?.UdsReadRoute?.IsSimulated == true);
+=======
+    public bool IsSimulated => HasSession && (Session?.IsSimulated == true || Session?.UdsReadRoute?.IsSimulated == true);
+>>>>>>> diagcore-application
     public VehicleIdentityObservation? Identity { get; private set; }
     private KwpIdentificationObservation? _ecuIdentification;
     public KwpIdentificationObservation? EcuIdentification => HasSession ? _ecuIdentification : null;

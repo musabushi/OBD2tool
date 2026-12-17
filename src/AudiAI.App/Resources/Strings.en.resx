@@ -29,7 +29,7 @@
     <value>Vehicle Information</value>
   </data>
   <data name="Nav_Hardware" xml:space="preserve">
-    <value>Interfaces</value>
+    <value>Adapter &amp; connection</value>
   </data>
   <data name="Nav_FaultCodes" xml:space="preserve">
     <value>Fault Codes</value>
@@ -148,6 +148,10 @@
   <data name="Status_Unsupported" xml:space="preserve">
     <value>Unsupported</value>
   </data>
+  <data name="Status_Simulated" xml:space="preserve"><value>Simulated</value></data>
+  <data name="Status_Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Status_NotRequested" xml:space="preserve"><value>Not requested</value></data>
+  <data name="Status_Loading" xml:space="preserve"><value>Reading…</value></data>
   <data name="Battery_LowWarning" xml:space="preserve">
     <value>Low control module voltage: {0} V (below 11.8 V). Check battery and charging.</value>
   </data>
@@ -457,6 +461,66 @@
   </data>
   <data name="LiveData_ChartInfo" xml:space="preserve">
     <value>History from live readings (max 120 points, ~4 min at 2 s). No fabricated points.</value>
+  </data>
+  <data name="LiveData_ChartBackground" xml:space="preserve">
+    <value>Chart</value>
+  </data>
+  <data name="LiveData_SensorSearch" xml:space="preserve">
+    <value>Search sensor…</value>
+  </data>
+  <data name="LiveData_SimulatedBanner" xml:space="preserve">
+    <value>Simulated data — generated, not measured</value>
+  </data>
+  <data name="LiveData_Gap" xml:space="preserve">
+    <value>Data missing</value>
+  </data>
+  <data name="LiveData_ChartPaused" xml:space="preserve">
+    <value>Chart paused</value>
+  </data>
+  <data name="LiveData_PauseChart" xml:space="preserve">
+    <value>Pause chart</value>
+  </data>
+  <data name="LiveData_ResumeChart" xml:space="preserve">
+    <value>Resume chart</value>
+  </data>
+  <data name="LiveData_ProvenanceMeasured" xml:space="preserve">
+    <value>Measured</value>
+  </data>
+  <data name="LiveData_ProvenanceSimulated" xml:space="preserve">
+    <value>Simulated</value>
+  </data>
+  <data name="LiveData_ProvenanceUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="LiveData_ChartValueAxis" xml:space="preserve">
+    <value>Value ({0})</value>
+  </data>
+  <data name="LiveData_Measurements" xml:space="preserve">
+    <value>MEASUREMENTS</value>
+  </data>
+  <data name="LiveData_LegendTitle" xml:space="preserve">
+    <value>Legend</value>
+  </data>
+  <data name="LiveData_MetricTotal" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="LiveData_MetricLive" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveData_MetricUnsupported" xml:space="preserve">
+    <value>Unsupported</value>
+  </data>
+  <data name="LiveData_MetricNoValue" xml:space="preserve">
+    <value>No value</value>
+  </data>
+  <data name="LiveData_NoHistory" xml:space="preserve">
+    <value>No history to display</value>
+  </data>
+  <data name="LiveData_Protocol" xml:space="preserve">
+    <value>Protocol</value>
+  </data>
+  <data name="LiveData_Interval" xml:space="preserve">
+    <value>Interval: {0} s</value>
   </data>
 
   <!-- Auto Scan -->
@@ -985,7 +1049,7 @@
     <value>No vehicle selected</value>
   </data>
   <data name="Dashboard_Ecus" xml:space="preserve">
-    <value>ECUs with a VIN response</value>
+    <value>Responding ECUs</value>
   </data>
   <data name="Dashboard_Dtcs" xml:space="preserve">
     <value>Retrieved fault codes</value>
@@ -1087,7 +1151,7 @@
     <value>No session</value>
   </data>
   <data name="Dashboard_Step_EcuVerified" xml:space="preserve">
-    <value>{0} verified</value>
+    <value>{0} responses</value>
   </data>
   <data name="Dashboard_Step_EcuNone" xml:space="preserve">
     <value>Not verified</value>
@@ -1546,7 +1610,7 @@
     <value>Read failed</value>
   </data>
   <data name="FaultCodes_Disconnected" xml:space="preserve">
-    <value>Disconnected – connect via Interfaces.</value>
+    <value>Disconnected – connect via Adapter &amp; connection.</value>
   </data>
   <data name="FaultCodes_Connected" xml:space="preserve">
     <value>Connected – reading is read-only (UDS 0x22 / 0x19 0x02).</value>
@@ -1575,9 +1639,6 @@
   <data name="Dtc_StatusUnknown" xml:space="preserve">
     <value>Unknown</value>
   </data>
-  <data name="LiveData_Measurements" xml:space="preserve">
-    <value>MEASUREMENTS</value>
-  </data>
   <data name="LiveData_SummaryLive" xml:space="preserve">
     <value>{0} live</value>
   </data>
@@ -1590,26 +1651,8 @@
   <data name="LiveData_Updated" xml:space="preserve">
     <value>Latest read {0}</value>
   </data>
-  <data name="LiveData_Interval" xml:space="preserve">
-    <value>Query interval {0} s</value>
-  </data>
-  <data name="LiveData_PauseChart" xml:space="preserve">
-    <value>Pause chart</value>
-  </data>
-  <data name="LiveData_ResumeChart" xml:space="preserve">
-    <value>Resume chart</value>
-  </data>
-  <data name="LiveData_ChartPaused" xml:space="preserve">
-    <value>Chart paused – polling continues.</value>
-  </data>
-  <data name="LiveData_ChartValueAxis" xml:space="preserve">
-    <value>Value ({0})</value>
-  </data>
   <data name="LiveData_ChartTimeAxis" xml:space="preserve">
     <value>Time (local)</value>
-  </data>
-  <data name="LiveData_NoHistory" xml:space="preserve">
-    <value>No history yet. Only fresh live values become points.</value>
   </data>
   <data name="LiveData_Source" xml:space="preserve">
     <value>Source: {0}</value>
@@ -1713,24 +1756,6 @@
   <data name="FaultCodes_SummaryPermanent" xml:space="preserve">
     <value>Permanent</value>
   </data>
-  <data name="LiveData_Protocol" xml:space="preserve">
-    <value>OBD-II · Mode 01</value>
-  </data>
-  <data name="LiveData_MetricTotal" xml:space="preserve">
-    <value>Sensors</value>
-  </data>
-  <data name="LiveData_MetricLive" xml:space="preserve">
-    <value>Live</value>
-  </data>
-  <data name="LiveData_MetricUnsupported" xml:space="preserve">
-    <value>Unsupported</value>
-  </data>
-  <data name="LiveData_MetricNoValue" xml:space="preserve">
-    <value>No value</value>
-  </data>
-  <data name="LiveData_LegendTitle" xml:space="preserve">
-    <value>Status</value>
-  </data>
   <data name="Shell_SearchingInterfaces" xml:space="preserve">
     <value>Searching for interfaces…</value>
   </data>
@@ -1751,4 +1776,65 @@
   <data name="VehicleSelection_ConfirmedSimulatedVin" xml:space="preserve"><value>Simulated VIN via {0} and profile confirmed</value></data>
   <data name="FaultCodes_EvidenceSource" xml:space="preserve"><value>Status and evidence come from the diagnostic response.</value></data>
   <data name="FaultCodes_RouteUnavailable" xml:space="preserve"><value>The chosen ECU has no documented read route in this session.</value></data>
+  <data name="Dashboard_ConnectAdapter" xml:space="preserve"><value>Connect adapter</value></data>
+  <data name="Dashboard_BatterySource" xml:space="preserve"><value>Mode 01 · PID 42 · read-only</value></data>
+  <data name="Dashboard_TelemetryTitle" xml:space="preserve"><value>Live telemetry</value></data>
+  <data name="Dashboard_TelemetryEmpty" xml:space="preserve"><value>No live telemetry yet. Open Live Data and start polling once a session is open – the chart only draws real answers.</value></data>
+  <data name="Dashboard_TelemetryOpen" xml:space="preserve"><value>Open Live Data</value></data>
+  <data name="Dashboard_StatusPanel" xml:space="preserve"><value>Diagnostic status</value></data>
+  <data name="Dashboard_Activity" xml:space="preserve"><value>Diagnostic activity</value></data>
+  <data name="Dashboard_Assistant" xml:space="preserve"><value>AI assistant</value></data>
+  <data name="Dashboard_ConnectGuide" xml:space="preserve"><value>Connect in three steps</value></data>
+  <data name="Dashboard_ConnectStep1" xml:space="preserve"><value>Select an interface and connect the adapter.</value></data>
+  <data name="Dashboard_ConnectStep2" xml:space="preserve"><value>Open a diagnostic session with the vehicle.</value></data>
+  <data name="Dashboard_ConnectStep3" xml:space="preserve"><value>Run Auto Scan to read ECUs and fault codes.</value></data>
+  <data name="Dashboard_VehiclePanel" xml:space="preserve"><value>Vehicle information</value></data>
+  <data name="Dashboard_EcuPanel" xml:space="preserve"><value>Control units</value></data>
+  <data name="Dashboard_Interfaces" xml:space="preserve"><value>Interfaces</value></data>
+  <data name="Dashboard_TelemetryPanel" xml:space="preserve"><value>Telemetry status</value></data>
+  <data name="Dashboard_Readouts" xml:space="preserve"><value>Instrument panel</value></data>
+  <data name="Dashboard_NoLiveValue" xml:space="preserve"><value>No live reading</value></data>
+  <data name="Dashboard_LiveLink" xml:space="preserve"><value>To Live Data</value></data>
+  <data name="Dashboard_ScanLink" xml:space="preserve"><value>To Auto Scan</value></data>
+  <data name="Dashboard_TelemetryHint" xml:space="preserve"><value>Only fresh measured values become points.</value></data>
+  <data name="Dashboard_ActivityHint" xml:space="preserve"><value>Adapter, session, ECU response and fault codes.</value></data>
+
+  <!-- ECU Topology -->
+  <data name="EcuTopology_Title" xml:space="preserve"><value>ECU TOPOLOGY</value></data>
+  <data name="EcuTopology_Empty" xml:space="preserve"><value>No ECU topology available — run Auto Scan to discover control units</value></data>
+  <data name="EcuTopology_LogicalAddress" xml:space="preserve"><value>Logical address</value></data>
+  <data name="EcuTopology_CanRequestId" xml:space="preserve"><value>CAN request</value></data>
+  <data name="EcuTopology_CanResponseId" xml:space="preserve"><value>CAN response</value></data>
+  <data name="EcuTopology_Protocol" xml:space="preserve"><value>Protocol</value></data>
+  <data name="EcuTopology_VerificationCatalogue" xml:space="preserve"><value>Catalogue</value></data>
+  <data name="EcuTopology_VerificationDiscovered" xml:space="preserve"><value>Discovered</value></data>
+  <data name="EcuTopology_VerificationVerified" xml:space="preserve"><value>Verified</value></data>
+  <data name="EcuTopology_VerificationSimulated" xml:space="preserve"><value>Simulated</value></data>
+  <data name="EcuTopology_DetailVin" xml:space="preserve"><value>VIN</value></data>
+  <data name="EcuTopology_DetailDtcs" xml:space="preserve"><value>Fault codes</value></data>
+  <data name="EcuTopology_DetailEvidence" xml:space="preserve"><value>Communication evidence</value></data>
+
+  <!-- Gauges -->
+  <data name="Gauge_RpmTitle"><value>ENGINE RPM</value></data>
+  <data name="Gauge_CoolantTitle"><value>COOLANT</value></data>
+  <data name="Gauge_VoltageTitle"><value>ECU VOLTAGE</value></data>
+  <data name="Gauge_Unavailable"><value>Unavailable</value></data>
+  <data name="Gauge_WarningRange"><value>Warning range</value></data>
+  <data name="Gauge_CriticalRange"><value>Critical range</value></data>
+
+  <!-- LiveData Task 4 additions -->
+  <data name="LiveData_MetricMeasured"><value>{0} measured</value></data>
+  <data name="LiveData_MetricSimulated"><value>{0} simulated</value></data>
+
+  <!-- LiveData Task 5 additions -->
+  <data name="LiveData_PresentationMode"><value>View as</value></data>
+  <data name="LiveData_ModeTable"><value>Table</value></data>
+  <data name="LiveData_ModeCards"><value>Cards</value></data>
+  <data name="LiveData_ModeInstruments"><value>Instruments</value></data>
+  <data name="LiveData_ModeGraph"><value>Graph</value></data>
+  <data name="LiveData_ColSensor"><value>Sensor</value></data>
+  <data name="LiveData_ColValue"><value>Value</value></data>
+  <data name="LiveData_ColUnit"><value>Unit</value></data>
+  <data name="LiveData_ColStatus"><value>Status</value></data>
+  <data name="Shell_AdapterConnected"><value>Adapter connected</value></data>
 </root>

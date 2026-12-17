@@ -29,7 +29,7 @@
     <value>Fordonsinformation</value>
   </data>
   <data name="Nav_Hardware" xml:space="preserve">
-    <value>Gränssnitt</value>
+    <value>Adapter &amp; anslutning</value>
   </data>
   <data name="Nav_FaultCodes" xml:space="preserve">
     <value>Felkoder</value>
@@ -148,6 +148,10 @@
   <data name="Status_Unsupported" xml:space="preserve">
     <value>Stöds ej</value>
   </data>
+  <data name="Status_Simulated" xml:space="preserve"><value>Simulerad</value></data>
+  <data name="Status_Unavailable" xml:space="preserve"><value>Ej tillgänglig</value></data>
+  <data name="Status_NotRequested" xml:space="preserve"><value>Ej begärd</value></data>
+  <data name="Status_Loading" xml:space="preserve"><value>Läser…</value></data>
   <data name="Battery_LowWarning" xml:space="preserve">
     <value>Låg styrdonsspänning: {0} V (under 11,8 V). Kontrollera batteri och laddning.</value>
   </data>
@@ -457,6 +461,66 @@
   </data>
   <data name="LiveData_ChartInfo" xml:space="preserve">
     <value>Historik från live-läsningar (max 120 punkter, ca 4 min vid 2 s). Inga påhittade punkter.</value>
+  </data>
+  <data name="LiveData_ChartBackground" xml:space="preserve">
+    <value>Diagram</value>
+  </data>
+  <data name="LiveData_SensorSearch" xml:space="preserve">
+    <value>Sök sensor…</value>
+  </data>
+  <data name="LiveData_SimulatedBanner" xml:space="preserve">
+    <value>Simulerad data — genererad, ej uppmätt</value>
+  </data>
+  <data name="LiveData_Gap" xml:space="preserve">
+    <value>Data saknas</value>
+  </data>
+  <data name="LiveData_ChartPaused" xml:space="preserve">
+    <value>Graf pausad</value>
+  </data>
+  <data name="LiveData_PauseChart" xml:space="preserve">
+    <value>Pausa graf</value>
+  </data>
+  <data name="LiveData_ResumeChart" xml:space="preserve">
+    <value>Fortsätt graf</value>
+  </data>
+  <data name="LiveData_ProvenanceMeasured" xml:space="preserve">
+    <value>Uppmätt</value>
+  </data>
+  <data name="LiveData_ProvenanceSimulated" xml:space="preserve">
+    <value>Simulerad</value>
+  </data>
+  <data name="LiveData_ProvenanceUnknown" xml:space="preserve">
+    <value>Okänd</value>
+  </data>
+  <data name="LiveData_ChartValueAxis" xml:space="preserve">
+    <value>Värde ({0})</value>
+  </data>
+  <data name="LiveData_Measurements" xml:space="preserve">
+    <value>MÄTVÄRDEN</value>
+  </data>
+  <data name="LiveData_LegendTitle" xml:space="preserve">
+    <value>Legend</value>
+  </data>
+  <data name="LiveData_MetricTotal" xml:space="preserve">
+    <value>Totalt</value>
+  </data>
+  <data name="LiveData_MetricLive" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveData_MetricUnsupported" xml:space="preserve">
+    <value>Stöds ej</value>
+  </data>
+  <data name="LiveData_MetricNoValue" xml:space="preserve">
+    <value>Inget värde</value>
+  </data>
+  <data name="LiveData_NoHistory" xml:space="preserve">
+    <value>Ingen historik att visa</value>
+  </data>
+  <data name="LiveData_Protocol" xml:space="preserve">
+    <value>Protokoll</value>
+  </data>
+  <data name="LiveData_Interval" xml:space="preserve">
+    <value>Intervall: {0} s</value>
   </data>
 
   <!-- Auto Scan -->
@@ -985,7 +1049,7 @@
     <value>Inget fordon valt</value>
   </data>
   <data name="Dashboard_Ecus" xml:space="preserve">
-    <value>ECU:er med läst VIN</value>
+    <value>ECU:er som svarat</value>
   </data>
   <data name="Dashboard_Dtcs" xml:space="preserve">
     <value>Lästa felkoder</value>
@@ -1087,7 +1151,7 @@
     <value>Ingen session</value>
   </data>
   <data name="Dashboard_Step_EcuVerified" xml:space="preserve">
-    <value>{0} verifierade</value>
+    <value>{0} svar</value>
   </data>
   <data name="Dashboard_Step_EcuNone" xml:space="preserve">
     <value>Ej verifierat</value>
@@ -1546,7 +1610,7 @@
     <value>Läsning misslyckades</value>
   </data>
   <data name="FaultCodes_Disconnected" xml:space="preserve">
-    <value>Frånkopplad – anslut via Gränssnitt.</value>
+    <value>Frånkopplad – anslut via Adapter &amp; anslutning.</value>
   </data>
   <data name="FaultCodes_Connected" xml:space="preserve">
     <value>Ansluten – läsning är skrivskyddad (UDS 0x22 / 0x19 0x02).</value>
@@ -1575,9 +1639,6 @@
   <data name="Dtc_StatusUnknown" xml:space="preserve">
     <value>Okänd</value>
   </data>
-  <data name="LiveData_Measurements" xml:space="preserve">
-    <value>MÄTVÄRDEN</value>
-  </data>
   <data name="LiveData_SummaryLive" xml:space="preserve">
     <value>{0} live</value>
   </data>
@@ -1590,26 +1651,8 @@
   <data name="LiveData_Updated" xml:space="preserve">
     <value>Senaste läsning {0}</value>
   </data>
-  <data name="LiveData_Interval" xml:space="preserve">
-    <value>Frågeintervall {0} s</value>
-  </data>
-  <data name="LiveData_PauseChart" xml:space="preserve">
-    <value>Pausa graf</value>
-  </data>
-  <data name="LiveData_ResumeChart" xml:space="preserve">
-    <value>Återuppta graf</value>
-  </data>
-  <data name="LiveData_ChartPaused" xml:space="preserve">
-    <value>Grafen är pausad – polling fortsätter.</value>
-  </data>
-  <data name="LiveData_ChartValueAxis" xml:space="preserve">
-    <value>Värde ({0})</value>
-  </data>
   <data name="LiveData_ChartTimeAxis" xml:space="preserve">
     <value>Tid (lokal)</value>
-  </data>
-  <data name="LiveData_NoHistory" xml:space="preserve">
-    <value>Ingen historik ännu. Endast färska live-värden blir punkter.</value>
   </data>
   <data name="LiveData_Source" xml:space="preserve">
     <value>Källa: {0}</value>
@@ -1713,24 +1756,6 @@
   <data name="FaultCodes_SummaryPermanent" xml:space="preserve">
     <value>Permanenta</value>
   </data>
-  <data name="LiveData_Protocol" xml:space="preserve">
-    <value>OBD-II · Mode 01</value>
-  </data>
-  <data name="LiveData_MetricTotal" xml:space="preserve">
-    <value>Sensorer</value>
-  </data>
-  <data name="LiveData_MetricLive" xml:space="preserve">
-    <value>Live</value>
-  </data>
-  <data name="LiveData_MetricUnsupported" xml:space="preserve">
-    <value>Stöds ej</value>
-  </data>
-  <data name="LiveData_MetricNoValue" xml:space="preserve">
-    <value>Utan värde</value>
-  </data>
-  <data name="LiveData_LegendTitle" xml:space="preserve">
-    <value>Status</value>
-  </data>
   <data name="Shell_SearchingInterfaces" xml:space="preserve">
     <value>Söker gränssnitt…</value>
   </data>
@@ -1751,4 +1776,65 @@
   <data name="VehicleSelection_ConfirmedSimulatedVin" xml:space="preserve"><value>Simulerat VIN via {0} och profil bekräftad</value></data>
   <data name="FaultCodes_EvidenceSource" xml:space="preserve"><value>Status och underlag kommer från diagnossvaret.</value></data>
   <data name="FaultCodes_RouteUnavailable" xml:space="preserve"><value>Vald styrenhet saknar en dokumenterad läsrutt i den aktuella sessionen.</value></data>
+  <data name="Dashboard_ConnectAdapter" xml:space="preserve"><value>Anslut adapter</value></data>
+  <data name="Dashboard_BatterySource" xml:space="preserve"><value>Mode 01 · PID 42 · endast läsning</value></data>
+  <data name="Dashboard_TelemetryTitle" xml:space="preserve"><value>Live-telemetri</value></data>
+  <data name="Dashboard_TelemetryEmpty" xml:space="preserve"><value>Ingen live-telemetri ännu. Öppna Livedata och starta polling när en session är öppen – grafen ritar bara verkliga svar.</value></data>
+  <data name="Dashboard_TelemetryOpen" xml:space="preserve"><value>Öppna Livedata</value></data>
+  <data name="Dashboard_StatusPanel" xml:space="preserve"><value>Diagnostikstatus</value></data>
+  <data name="Dashboard_Activity" xml:space="preserve"><value>Diagnostikaktivitet</value></data>
+  <data name="Dashboard_Assistant" xml:space="preserve"><value>AI-assistent</value></data>
+  <data name="Dashboard_ConnectGuide" xml:space="preserve"><value>Anslut i tre steg</value></data>
+  <data name="Dashboard_ConnectStep1" xml:space="preserve"><value>Välj gränssnitt och anslut adaptern.</value></data>
+  <data name="Dashboard_ConnectStep2" xml:space="preserve"><value>Öppna en diagnostiksession mot fordonet.</value></data>
+  <data name="Dashboard_ConnectStep3" xml:space="preserve"><value>Kör Auto Scan för att läsa ECU:er och felkoder.</value></data>
+  <data name="Dashboard_VehiclePanel" xml:space="preserve"><value>Fordonsinformation</value></data>
+  <data name="Dashboard_EcuPanel" xml:space="preserve"><value>Styrenheter</value></data>
+  <data name="Dashboard_Interfaces" xml:space="preserve"><value>Gränssnitt</value></data>
+  <data name="Dashboard_TelemetryPanel" xml:space="preserve"><value>Telemetristatus</value></data>
+  <data name="Dashboard_Readouts" xml:space="preserve"><value>Instrumentpanelen</value></data>
+  <data name="Dashboard_NoLiveValue" xml:space="preserve"><value>Ingen live-läsning</value></data>
+  <data name="Dashboard_LiveLink" xml:space="preserve"><value>Till Livedata</value></data>
+  <data name="Dashboard_ScanLink" xml:space="preserve"><value>Till Auto Scan</value></data>
+  <data name="Dashboard_TelemetryHint" xml:space="preserve"><value>Endast färska mätvärden blir punkter.</value></data>
+  <data name="Dashboard_ActivityHint" xml:space="preserve"><value>Adapter, session, ECU-svar och felkoder.</value></data>
+
+  <!-- ECU Topology -->
+  <data name="EcuTopology_Title" xml:space="preserve"><value>ECU-TOPOLOGI</value></data>
+  <data name="EcuTopology_Empty" xml:space="preserve"><value>Ingen ECU-topologi tillgänglig — kör Auto Scan för att upptäcka styrenheter</value></data>
+  <data name="EcuTopology_LogicalAddress" xml:space="preserve"><value>Logisk adress</value></data>
+  <data name="EcuTopology_CanRequestId" xml:space="preserve"><value>CAN begäran</value></data>
+  <data name="EcuTopology_CanResponseId" xml:space="preserve"><value>CAN svar</value></data>
+  <data name="EcuTopology_Protocol" xml:space="preserve"><value>Protokoll</value></data>
+  <data name="EcuTopology_VerificationCatalogue" xml:space="preserve"><value>Katalog</value></data>
+  <data name="EcuTopology_VerificationDiscovered" xml:space="preserve"><value>Upptäckt</value></data>
+  <data name="EcuTopology_VerificationVerified" xml:space="preserve"><value>Verifierad</value></data>
+  <data name="EcuTopology_VerificationSimulated" xml:space="preserve"><value>Simulerad</value></data>
+  <data name="EcuTopology_DetailVin" xml:space="preserve"><value>VIN</value></data>
+  <data name="EcuTopology_DetailDtcs" xml:space="preserve"><value>Felkoder</value></data>
+  <data name="EcuTopology_DetailEvidence" xml:space="preserve"><value>Kommunikationsbevis</value></data>
+
+  <!-- Gauges -->
+  <data name="Gauge_RpmTitle"><value>MOTORVARVTAL</value></data>
+  <data name="Gauge_CoolantTitle"><value>KYLVÄTSKA</value></data>
+  <data name="Gauge_VoltageTitle"><value>ECU-SPÄNNING</value></data>
+  <data name="Gauge_Unavailable"><value>Ej tillgänglig</value></data>
+  <data name="Gauge_WarningRange"><value>Varningsområde</value></data>
+  <data name="Gauge_CriticalRange"><value>Kritiskt område</value></data>
+
+  <!-- LiveData Task 4 additions -->
+  <data name="LiveData_MetricMeasured"><value>{0} uppmätta</value></data>
+  <data name="LiveData_MetricSimulated"><value>{0} simulerade</value></data>
+
+  <!-- LiveData Task 5 additions -->
+  <data name="LiveData_PresentationMode"><value>Visa som</value></data>
+  <data name="LiveData_ModeTable"><value>Tabell</value></data>
+  <data name="LiveData_ModeCards"><value>Kort</value></data>
+  <data name="LiveData_ModeInstruments"><value>Instrument</value></data>
+  <data name="LiveData_ModeGraph"><value>Graf</value></data>
+  <data name="LiveData_ColSensor"><value>Sensor</value></data>
+  <data name="LiveData_ColValue"><value>Värde</value></data>
+  <data name="LiveData_ColUnit"><value>Enhet</value></data>
+  <data name="LiveData_ColStatus"><value>Status</value></data>
+  <data name="Shell_AdapterConnected"><value>Adapter ansluten</value></data>
 </root>

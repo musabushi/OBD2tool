@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-labelledby="icon-title">
-  <title id="icon-title">DiagCore AI</title>
-  <rect x="7" y="7" width="82" height="82" rx="20" fill="#111827" stroke="#263244" stroke-width="2"/>
-  <rect x="25" y="25" width="46" height="46" rx="9" fill="#172743" stroke="#3B82F6" stroke-width="3"/>
-  <path d="M16 36h9m-9 12h9m-9 12h9m46-24h9m-9 12h9m-9 12h9M36 16v9m12-9v9m12-9v9M36 71v9m12-9v9m12-9v9" fill="none" stroke="#3B82F6" stroke-width="3" stroke-linecap="round"/>
-  <path d="M32 50h10l5-12 6 19 5-7h6" fill="none" stroke="#22D3EE" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>

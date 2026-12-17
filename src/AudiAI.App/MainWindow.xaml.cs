@@ -75,6 +75,22 @@ public partial class MainWindow : Window
         if (Application.Current is { } app)
         {
             UiTheme.Apply(app.Resources, current.IsLightTheme);
+            SkiaSharp.SKColor ChartColor(string key)
+            {
+                var color = ((System.Windows.Media.SolidColorBrush)app.FindResource(key)).Color;
+                return new(color.R, color.G, color.B, color.A);
+            }
+            current.LiveData.ApplyChartTheme(ChartColor("TextSecondaryBrush"), ChartColor("BorderBrush"),
+                ChartColor("PrimaryBrush"), ChartColor("SecondaryBrush"));
         }
     }
+
+    private void OnMinimizeClick(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState.Minimized;
+
+    private void OnMaximizeRestoreClick(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void OnCloseClick(object sender, RoutedEventArgs e) =>
+        Close();
 }

@@ -27,7 +27,7 @@ public sealed class SidebarWidthConverter : IValueConverter
     }
 }
 
-/// <summary>Converts boolean to expand/collapse tooltip text.</summary>
+/// <summary>Converts a boolean to expand/collapse tooltip text.</summary>
 public sealed class SidebarTooltipConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
