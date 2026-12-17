@@ -41,11 +41,12 @@ public sealed class ObdScenarioAuthorizationTests
     }
 
     [Fact]
-    public void HW04_AllowsOnlyMode01DiscoveryAndIndividualPids()
+    public void HW04_AllowsOnlyMode01BitmapBlocks()
     {
         AssertAllowed(ObdQualificationScenario.HW04,
-            Mode01(0x00), Mode01(0x20), Mode01(0x40), Mode01(0x0C), Mode01(0x42));
+            Mode01(0x00), Mode01(0x20), Mode01(0x40), Mode01(0x60), Mode01(0x80), Mode01(0xA0), Mode01(0xC0), Mode01(0xE0));
         AssertDenied(ObdQualificationScenario.HW04,
+            Mode01(0x0C), Mode01(0x42), Mode01(0x05), Mode01(0x01), Mode01(0x03),
             new ObdIIRequest(ObdIIMode.ShowFreezeFrameData, 0x0C),
             Mode03(),
             new ObdIIRequest(ObdIIMode.ShowPendingDTCs),
@@ -103,11 +104,12 @@ public sealed class ObdScenarioAuthorizationTests
     }
 
     [Fact]
-    public void HW10_AllowsOnlyMode01DiscoveryAndIndividualPids()
+    public void HW10_AllowsOnlyMode01BitmapBlocks()
     {
         AssertAllowed(ObdQualificationScenario.HW10,
-            Mode01(0x00), Mode01(0x20), Mode01(0x40), Mode01(0x0C), Mode01(0x42));
+            Mode01(0x00), Mode01(0x20), Mode01(0x40), Mode01(0x60), Mode01(0x80), Mode01(0xA0), Mode01(0xC0), Mode01(0xE0));
         AssertDenied(ObdQualificationScenario.HW10,
+            Mode01(0x0C), Mode01(0x42), Mode01(0x05), Mode01(0x01), Mode01(0x03),
             new ObdIIRequest(ObdIIMode.ShowFreezeFrameData, 0x0C),
             Mode03(),
             new ObdIIRequest(ObdIIMode.ShowPendingDTCs),

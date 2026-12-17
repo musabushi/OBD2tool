@@ -77,7 +77,7 @@ public sealed class ObdScenarioAuthorization
     private readonly HashSet<byte> _authorizedModes = [];
     private readonly HashSet<byte> _authorizedMode01Pids = [];
     private readonly HashSet<byte> _authorizedMode09Pids = [];
-    private readonly bool _allMode01Pids;
+    private readonly bool _allMode01Pids = false;
 
     private ObdScenarioAuthorization(ObdQualificationScenario scenario)
     {
@@ -86,11 +86,12 @@ public sealed class ObdScenarioAuthorization
         {
             case ObdQualificationScenario.HW04:
             case ObdQualificationScenario.HW10:
-                // Transport/PID qualification: support bitmap discovery followed by reading
-                // every advertised sensor. Mode 09 VIN and Mode 03 DTC stay denied.
+                // Transport/PID qualification: support bitmap discovery ONLY.
+                // Only the 8 bitmap blocks (0x00, 0x20..0xE0) are authorized.
+                // Individual measurement PIDs are NOT authorized even if advertised.
                 _authorizedModes.Add(ObdIIMode.ShowCurrentData);
                 _authorizedMode01Pids.UnionWith(AllMode01BitmapBlocks);
-                _allMode01Pids = true;
+                // _allMode01Pids remains false - no individual PIDs allowed
                 break;
 
             case ObdQualificationScenario.HW05:

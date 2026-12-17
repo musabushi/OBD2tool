@@ -919,6 +919,140 @@ public sealed class DiagnosticSessionManagerTests
     }
 
     [Fact]
+    public async Task ObdQualification_HW04_RejectsIndividualPidsEvenWithAdvertisedSupport()
+    {
+        // HW04 only allows bitmap blocks (0x00, 0x20..0xE0).
+        // Even if the bitmap advertises support for 0x0C and 0x42,
+        // the individual PID requests must be rejected at the authorization boundary.
+        var api = new FakePduApi
+        {
+            ResponseFactory = request => request switch
+            {
+                // Bitmap 0x00: advertises support for 0x0C (engine RPM) and 0x42 (control module voltage)
+                [0x01, 0x00] => [0x41, 0x00, 0x00, 0x08, 0x00, 0x00], // bits for 0x04, 0x0C, 0x40
+                // Bitmap 0x20: no additional support
+                [0x01, 0x20] => [0x41, 0x20, 0x00, 0x00, 0x00, 0x00],
+                // Bitmap 0x40: no additional support
+                [0x01, 0x40] => [0x41, 0x40, 0x00, 0x00, 0x00, 0x00],
+                // Individual PID 0x0C (RPM) - should be REJECTED by authorization before transmission
+                [0x01, 0x0C] => [0x41, 0x0C, 0x0B, 0x2B],
+                // Individual PID 0x42 (Control Module Voltage) - should be REJECTED
+                [0x01, 0x42] => [0x41, 0x42, 0x3A, 0x98],
+                _ => null
+            }
+        };
+        var manager = CreateQualifyingVasManager(api, ObdQualificationScenario.HW04);
+        var session = await manager.OpenSession("vas6154");
+        var vasSession = Assert.IsType<Vas6154PduSession>(session);
+        try
+        {
+            // Bitmap discovery should work
+            var bitmap00 = await vasSession.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00));
+            var bitmap20 = await vasSession.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x20));
+            var bitmap40 = await vasSession.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x40));
+
+            Assert.True(bitmap00.Success, bitmap00.Message);
+            Assert.True(bitmap20.Success, bitmap20.Message);
+            Assert.True(bitmap40.Success, bitmap40.Message);
+
+            // Individual PID 0x0C (RPM) - authorized bitmap but NOT authorized PID for HW04
+            var rpm = await vasSession.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C));
+            Assert.False(rpm.Success);
+            Assert.Contains("inte auktoriserat", rpm.Message);
+
+            // Individual PID 0x42 (Control Module Voltage) - authorized bitmap but NOT authorized PID for HW04
+            var voltage = await vasSession.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x42));
+            Assert.False(voltage.Success);
+            Assert.Contains("inte auktoriserat", voltage.Message);
+
+            // No native transmission should have occurred for the rejected requests
+            // Only the 3 bitmap requests should have been sent
+            Assert.Equal(3, api.Sent.Count);
+            Assert.Contains(api.Sent, r => r.SequenceEqual(new byte[] { 0x01, 0x00 }));
+            Assert.Contains(api.Sent, r => r.SequenceEqual(new byte[] { 0x01, 0x20 }));
+            Assert.Contains(api.Sent, r => r.SequenceEqual(new byte[] { 0x01, 0x40 }));
+        }
+        finally
+        {
+            await manager.CloseSession("vas6154");
+        }
+    }
+
+    [Fact]
+    public async Task ObdQualification_HW10_RejectsIndividualPidsEvenWithAdvertisedSupport()
+    {
+        // HW10 (J2534) only allows bitmap blocks (0x00, 0x20..0xE0).
+        // Even if the bitmap advertises support for 0x0C and 0x42,
+        // the individual PID requests must be rejected at the authorization boundary.
+        var (manager, bridgeTask, simulator) = CreateQualifyingJ2534Manager(ObdQualificationScenario.HW10);
+        var session = await manager.OpenSession("j2534:Test");
+        var j2534Session = Assert.IsType<J2534DiagnosticSession>(session);
+        try
+        {
+            // Bitmap discovery should work
+            var bitmap00 = await j2534Session.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00));
+            var bitmap20 = await j2534Session.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x20));
+            var bitmap40 = await j2534Session.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x40));
+
+            Assert.True(bitmap00.Success, bitmap00.Message);
+            Assert.True(bitmap20.Success, bitmap20.Message);
+            Assert.True(bitmap40.Success, bitmap40.Message);
+
+            // Individual PID 0x0C (RPM) - authorized bitmap but NOT authorized PID for HW10
+            var rpm = await j2534Session.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C));
+            Assert.False(rpm.Success);
+            Assert.Contains("inte auktoriserat", rpm.Message);
+
+            // Individual PID 0x42 (Control Module Voltage) - authorized bitmap but NOT authorized PID for HW10
+            var voltage = await j2534Session.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x42));
+            Assert.False(voltage.Success);
+            Assert.Contains("inte auktoriserat", voltage.Message);
+
+            // No native transmission should have occurred for the rejected requests
+            // Only the 3 bitmap requests should have been sent to the simulator
+            Assert.Equal(3, simulator.WriteCount);
+        }
+        finally
+        {
+            await manager.CloseSession("j2534:Test");
+            await bridgeTask;
+        }
+    }
+
+    private static (DiagnosticSessionManager Manager, Task BridgeServerTask, SimulatedPassThru Simulator) CreateQualifyingJ2534Manager(
+        ObdQualificationScenario scenario)
+    {
+        var simulator = new SimulatedPassThru();
+        var toServer = new Pipe();
+        var toClient = new Pipe();
+
+        var server = new BridgeServer(
+            simulator,
+            new StreamReader(toServer.Reader.AsStream(), Encoding.UTF8),
+            new StreamWriter(toClient.Writer.AsStream(), new UTF8Encoding(false)) { AutoFlush = true });
+
+        var serverTask = server.RunAsync();
+
+        var client = new BridgeClient(
+            toClient.Reader.AsStream(),
+            toServer.Writer.AsStream(),
+            TimeSpan.FromSeconds(5));
+
+        var manager = new DiagnosticSessionManager(
+            new FakeDiscoveryService(new DiagnosticInterfaceDescriptor
+            {
+                Id = "j2534:Test",
+                DisplayName = "Test",
+                Technology = "J2534"
+            }),
+            @"C:\tools\AudiAI.Bridge32.exe",
+            (_, _) => client,
+            obdQualification: ObdQualificationMode.J2534,
+            obdScenario: scenario);
+        return (manager, serverTask, simulator);
+    }
+
+    [Fact]
     public async Task ObdQualification_HW05_AllowsCoolantPidAndRejectsUnrelatedPidBeforeTransmission()
     {
         var api = new FakePduApi
