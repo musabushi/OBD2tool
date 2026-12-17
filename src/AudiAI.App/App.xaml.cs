@@ -69,7 +69,8 @@ public partial class App : Application
                 qualifyTp20,
                 qualifyTp20Sustained,
                 qualifyTp20Reconnect,
-                obdQualification.Mode);
+                obdQualification.Mode,
+                obdQualification.Scenario);
 
             InitializeDatabase();
 
@@ -142,10 +143,11 @@ public partial class App : Application
 
     internal static ServiceProvider ConfigureServices(AppSettingsService settings, bool offline = false,
         bool qualifyVwTp20 = false, bool qualifyVwTp20Sustained = false, bool qualifyVwTp20Reconnect = false,
-        ObdQualificationMode obdQualification = ObdQualificationMode.None)
+        ObdQualificationMode obdQualification = ObdQualificationMode.None,
+        ObdQualificationScenario obdScenario = ObdQualificationScenario.None)
     {
         var services = new ServiceCollection();
-        var qualificationPolicy = new ObdQualificationPolicy(obdQualification);
+        var qualificationPolicy = new ObdQualificationPolicy(obdQualification, obdScenario);
         var qualificationMode = qualifyVwTp20 || qualifyVwTp20Sustained || qualifyVwTp20Reconnect ||
             qualificationPolicy.IsActive;
 
@@ -192,12 +194,9 @@ public partial class App : Application
             var discovery = sp.GetRequiredService<IInterfaceDiscoveryService>();
             // Each interface row names its own driver DLL, so the bridge loads exactly that
             // provider instead of always falling back to the default one.
-            var qualificationArgs = obdQualification switch
-            {
-                ObdQualificationMode.Vas => new[] { "--qualify-obd2-vas" },
-                ObdQualificationMode.J2534 => new[] { "--qualify-obd2-j2534" },
-                _ => Array.Empty<string>()
-            };
+            var qualificationArgs = qualificationPolicy.IsActive
+                ? qualificationPolicy.ToBridgeArguments().ToArray()
+                : Array.Empty<string>();
 
             Func<string, string?, BridgeClient> j2534Factory = (path, dllPath) =>
             {
@@ -218,7 +217,8 @@ public partial class App : Application
                 vasPort: 13400,
                 pduApiFactory: () => PduApiLoader.TryLoadDefault(out _),
                 pduLog: message => Log.Information("PDU: {Step}", message),
-                obdQualification: obdQualification);
+                obdQualification: qualificationPolicy.Mode,
+                obdScenario: qualificationPolicy.Scenario);
         });
 
         // OBD-II client bound to an already-open session. It never opens a new

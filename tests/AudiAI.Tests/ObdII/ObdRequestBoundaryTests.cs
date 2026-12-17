@@ -112,6 +112,42 @@ public sealed class ObdRequestBoundaryTests
     }
 
     [Fact]
+    public async Task ResponderChange_InvalidatesCachedPidSupport()
+    {
+        var client = new FakeClient { IsOpen = true };
+        client.Responses[Mode01(0x00)] = Bitmap(0x00, [0x00, 0x10, 0x00, 0x00]);
+        client.Responses[Mode01(0x0C)] = new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B])
+        {
+            ResponderCanId = 0x7E8
+        };
+        var boundary = new ObdRequestBoundary(client);
+
+        Assert.True((await boundary.SendRequestAsync(Mode01(0x0C))).Success);
+        Assert.Equal([Mode01(0x00), Mode01(0x0C)], client.Sent);
+
+        // A response from another responder is rejected and discards the old responder's cache.
+        client.Responses[Mode01(0x0C)] = new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B])
+        {
+            ResponderCanId = 0x7E9
+        };
+        var mismatch = await boundary.SendRequestAsync(Mode01(0x0C));
+        Assert.False(mismatch.Success);
+        Assert.Equal([Mode01(0x00), Mode01(0x0C), Mode01(0x0C)], client.Sent);
+
+        // The new responder does not advertise PID 0x0C, so support must be re-discovered
+        // and the individual PID request must not be sent using the old cache.
+        client.Responses[Mode01(0x00)] = new ObdIIResponse(0x41, 0x00, [0x00, 0x00, 0x00, 0x00])
+        {
+            ResponderCanId = 0x7E9
+        };
+        var afterChange = await boundary.SendRequestAsync(Mode01(0x0C));
+        Assert.False(afterChange.Success);
+        Assert.Equal(
+            [Mode01(0x00), Mode01(0x0C), Mode01(0x0C), Mode01(0x00)],
+            client.Sent);
+    }
+
+    [Fact]
     public async Task SessionChange_ClearsVerifiedSupport()
     {
         var client = new FakeClient { IsOpen = true, SessionId = Guid.NewGuid() };

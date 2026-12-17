@@ -48,7 +48,11 @@ internal static class Program
                     return NativeBackendNotImplemented;
                 }
 
-                var simQualContext = ParseQualificationContext(args);
+                if (!TryParseQualificationContext(args, out var simQualContext))
+                {
+                    return 2;
+                }
+
                 var simulated = new BridgeServer(
                     new SimulatedPassThru(),
                     Console.In,
@@ -80,7 +84,10 @@ internal static class Program
     private static async Task<int> RunJ2534BridgeAsync(string[] args)
     {
         var dllPath = ParseDllPath(args);
-        var qualificationContext = ParseQualificationContext(args);
+        if (!TryParseQualificationContext(args, out var qualificationContext))
+        {
+            return 2;
+        }
 
         IPassThruApi api;
         try
@@ -104,22 +111,29 @@ internal static class Program
         return 0;
     }
 
-    private static ObdQualificationContext ParseQualificationContext(string[] args)
+    private static bool TryParseQualificationContext(string[] args, out ObdQualificationContext context)
     {
-        // Parse --qualify-obd2-vas or --qualify-obd2-j2534
-        var vas = args.Contains("--qualify-obd2-vas", StringComparer.Ordinal);
-        var j2534 = args.Contains("--qualify-obd2-j2534", StringComparer.Ordinal);
-
-        if (vas && j2534)
+        try
         {
-            Console.Error.WriteLine("Fel: Både --qualify-obd2-vas och --qualify-obd2-j2534 angivna. Endast ett tillåtet.");
-            Environment.Exit(2);
-        }
+            var policy = ObdQualificationPolicy.FromArgs(args);
+            if (policy.IsActive && policy.Mode != ObdQualificationMode.J2534)
+            {
+                throw new NotSupportedException(
+                    $"J2534Host kan inte köra kvalificeringsscenarier för transporten {policy.Mode}. " +
+                    "HW10-HW12 kräver --qualify-obd2-j2534.");
+            }
 
-        var mode = vas ? ObdQualificationMode.Vas : (j2534 ? ObdQualificationMode.J2534 : ObdQualificationMode.None);
-        return mode != ObdQualificationMode.None
-            ? ObdQualificationContext.Create(mode, Guid.NewGuid(), 0) // Session ID will be updated by session
-            : ObdQualificationContext.None;
+            context = policy.IsActive
+                ? ObdQualificationContext.CreateTransport(policy.Mode, policy.Scenario)
+                : ObdQualificationContext.None;
+            return true;
+        }
+        catch (NotSupportedException ex)
+        {
+            Console.Error.WriteLine($"Fel: {ex.Message}");
+            context = ObdQualificationContext.None;
+            return false;
+        }
     }
 
     private static string ParseDllPath(string[] args)

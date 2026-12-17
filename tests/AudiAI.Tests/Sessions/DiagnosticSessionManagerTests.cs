@@ -516,7 +516,8 @@ public sealed class DiagnosticSessionManagerTests
             }),
             "unused",
             (_, _) => { bridgeCalls++; throw new InvalidOperationException("Unexpected bridge"); },
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW04);
 
         var error = await Assert.ThrowsAsync<NotSupportedException>(() => manager.OpenSession("j2534:Test"));
 
@@ -534,7 +535,8 @@ public sealed class DiagnosticSessionManagerTests
             "unused",
             (_, _) => throw new InvalidOperationException("Unexpected bridge"),
             pduApiFactory: () => { pduCalls++; return new FakePduApi(); },
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.J2534);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.J2534,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW10);
 
         var error = await Assert.ThrowsAsync<NotSupportedException>(() => manager.OpenSession("vas6154"));
 
@@ -557,7 +559,8 @@ public sealed class DiagnosticSessionManagerTests
             vasHost: "127.0.0.1",
             vasPort: ((IPEndPoint)fallbackListener.LocalEndpoint).Port,
             pduApiFactory: () => api,
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW04);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => manager.OpenSession("vas6154"));
 
@@ -574,7 +577,8 @@ public sealed class DiagnosticSessionManagerTests
             new FakeDiscoveryService(VasDescriptor()), "unused",
             (_, _) => throw new InvalidOperationException("Unexpected bridge"),
             pduApiFactory: () => api,
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW04);
 
         var session = await manager.OpenSession("vas6154");
 
@@ -591,7 +595,8 @@ public sealed class DiagnosticSessionManagerTests
             new FakeDiscoveryService(VasDescriptor()), "unused",
             (_, _) => throw new InvalidOperationException("Unexpected bridge"),
             pduApiFactory: () => api,
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW04);
         await manager.OpenSession("vas6154");
 
         var result = await manager.SendUdsRequestAsync("vas6154", 0x7E0, [0x22, 0xF1, 0x90]);
@@ -609,12 +614,13 @@ public sealed class DiagnosticSessionManagerTests
             new FakeDiscoveryService(VasDescriptor()), "unused",
             (_, _) => throw new InvalidOperationException("Unexpected bridge"),
             pduApiFactory: () => api,
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW04);
         var session = await manager.OpenSession("vas6154");
         var vasSession = Assert.IsType<Vas6154PduSession>(session);
 
         // Update qualification context with actual session ID and default responder (0x7E8 for VAS OBD)
-        vasSession.UpdateQualificationContext(ObdQualificationContext.Create(ObdQualificationMode.Vas, session.Id, 0x7E8));
+        vasSession.UpdateQualificationContext(ObdQualificationContext.Create(ObdQualificationMode.Vas, session.Id, 0x7E8, ObdQualificationScenario.HW04));
 
         // Direct call to session.SendObdRequestAsync with unauthorized Mode 04
         var result = await vasSession.SendObdRequestAsync(new ObdIIRequest(0x04, 0x00));
@@ -633,12 +639,13 @@ public sealed class DiagnosticSessionManagerTests
             new FakeDiscoveryService(VasDescriptor()), "unused",
             (_, _) => throw new InvalidOperationException("Unexpected bridge"),
             pduApiFactory: () => api,
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW04);
         var session = await manager.OpenSession("vas6154");
         var vasSession = Assert.IsType<Vas6154PduSession>(session);
 
         // Update qualification context with actual session ID and default responder (0x7E8 for VAS OBD)
-        vasSession.UpdateQualificationContext(ObdQualificationContext.Create(ObdQualificationMode.Vas, session.Id, 0x7E8));
+        vasSession.UpdateQualificationContext(ObdQualificationContext.Create(ObdQualificationMode.Vas, session.Id, 0x7E8, ObdQualificationScenario.HW04));
 
         // Direct call with Mode 02 (freeze frame) - not authorized in OBD-II qualification
         var result = await vasSession.SendObdRequestAsync(new ObdIIRequest(0x02, 0x0C));
@@ -665,12 +672,13 @@ public sealed class DiagnosticSessionManagerTests
                 bridgeCalls++;
                 return client;
             },
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.J2534);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.J2534,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW10);
         var session = await manager.OpenSession("j2534:Test");
         var j2534Session = Assert.IsType<J2534DiagnosticSession>(session);
 
         // Update qualification context with actual session ID and default responder
-        j2534Session.UpdateQualificationContext(ObdQualificationContext.Create(ObdQualificationMode.J2534, session.Id, 0x7E8));
+        j2534Session.UpdateQualificationContext(ObdQualificationContext.Create(ObdQualificationMode.J2534, session.Id, 0x7E8, ObdQualificationScenario.HW10));
 
         // Direct call to session.SendObdRequestAsync with unauthorized Mode 04
         var result = await j2534Session.SendObdRequestAsync(new ObdIIRequest(0x04, 0x00));
@@ -696,7 +704,8 @@ public sealed class DiagnosticSessionManagerTests
                 bridgeCalls++;
                 return client;
             },
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.J2534);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.J2534,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW10);
         var session = await manager.OpenSession("j2534:Test");
         var j2534Session = Assert.IsType<J2534DiagnosticSession>(session);
 
@@ -712,8 +721,9 @@ public sealed class DiagnosticSessionManagerTests
     public async Task BridgeServer_Qualification_RejectsObdRequestBeforeWriteMsgs()
     {
         var api = new SimulatedPassThru();
-        // Bridge doesn't track session/responder, so use empty values that match
-        var qualContext = ObdQualificationContext.Create(ObdQualificationMode.J2534, Guid.Empty, 0);
+        var qualContext = ObdQualificationContext.CreateTransport(
+            ObdQualificationMode.J2534,
+            ObdQualificationScenario.HW10);
         var server = new BridgeServer(api, TextReader.Null, TextWriter.Null, null, qualContext);
 
         // Unauthorized Mode 04 request - use correct protocol version (property "v" not "version")
@@ -730,7 +740,9 @@ public sealed class DiagnosticSessionManagerTests
     public async Task BridgeServer_Qualification_RejectsUdsRequestBeforeWriteMsgs()
     {
         var api = new SimulatedPassThru();
-        var qualContext = ObdQualificationContext.Create(ObdQualificationMode.J2534, Guid.NewGuid(), 0);
+        var qualContext = ObdQualificationContext.CreateTransport(
+            ObdQualificationMode.J2534,
+            ObdQualificationScenario.HW10);
         var server = new BridgeServer(api, TextReader.Null, TextWriter.Null, null, qualContext);
 
         // UDS request during OBD-II qualification - use correct protocol version (property "v" not "version")
@@ -753,7 +765,8 @@ public sealed class DiagnosticSessionManagerTests
             new FakeDiscoveryService(VasDescriptor()), "unused",
             (_, _) => throw new InvalidOperationException("Unexpected bridge"),
             pduApiFactory: () => api,
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW04);
 
         // Open first session
         var session1 = await manager.OpenSession("vas6154");
@@ -768,7 +781,7 @@ public sealed class DiagnosticSessionManagerTests
 
         // Update qualification context for new session (default responder 0x7E8)
         var vasSession = Assert.IsType<Vas6154PduSession>(session2);
-        vasSession.UpdateQualificationContext(ObdQualificationContext.Create(ObdQualificationMode.Vas, session2.Id, 0x7E8));
+        vasSession.UpdateQualificationContext(ObdQualificationContext.Create(ObdQualificationMode.Vas, session2.Id, 0x7E8, ObdQualificationScenario.HW04));
 
         // Should succeed with new session (PID 0x00 is authorized)
         var result = await vasSession.SendObdRequestAsync(new ObdIIRequest(0x01, 0x00));
@@ -786,7 +799,8 @@ public sealed class DiagnosticSessionManagerTests
             new FakeDiscoveryService(VasDescriptor()), "unused",
             (_, _) => throw new InvalidOperationException("Unexpected bridge"),
             pduApiFactory: () => api,
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW07);
         await manager.OpenSession("vas6154");
 
         // Get the boundary directly from the manager
@@ -801,7 +815,11 @@ public sealed class DiagnosticSessionManagerTests
         // Get the session and update session qualification context via reflection
         // (ObdRequestBoundary no longer handles qualification enforcement; it's done at transport boundaries)
         var session = manager.TryGetOpenSession("vas6154")!;
-        var qualContext = ObdQualificationContext.Create(ObdQualificationMode.Vas, session.Id, 0x7E8);
+        var qualContext = ObdQualificationContext.Create(
+            ObdQualificationMode.Vas,
+            session.Id,
+            0x7E8,
+            ObdQualificationScenario.HW07);
 
         // Update session's qualification context via reflection (internal method)
         var sessionType = session.GetType();
@@ -820,8 +838,14 @@ public sealed class DiagnosticSessionManagerTests
         var resultPid = await obdBoundary.SendRequestAsync(new ObdIIRequest(0x01, 0x0C));
         Assert.True(resultPid.Success);
 
-        // Simulate responder change by updating qualification context to different responder
-        var newQualContext = ObdQualificationContext.Create(ObdQualificationMode.Vas, session.Id, 0x7E9);
+        // Simulate responder change by updating qualification context to different responder.
+        // Cached PID support belongs to the old responder and must not authorize the new one.
+        var sentBeforeResponderChange = api.Sent.Count;
+        var newQualContext = ObdQualificationContext.Create(
+            ObdQualificationMode.Vas,
+            session.Id,
+            0x7E9,
+            ObdQualificationScenario.HW07);
         updateMethod.Invoke(session, [newQualContext]);
 
         // Request individual PID with new responder context should fail (responder validation at transport boundary)
@@ -830,6 +854,7 @@ public sealed class DiagnosticSessionManagerTests
 
         Assert.False(result2.Success);
         Assert.Contains("matchar inte aktiv svarare", result2.Message);
+        Assert.Equal(sentBeforeResponderChange, api.Sent.Count); // Zero native calls after responder mismatch
         await manager.CloseSession("vas6154");
     }
 
@@ -841,7 +866,8 @@ public sealed class DiagnosticSessionManagerTests
             new FakeDiscoveryService(VasDescriptor()), "unused",
             (_, _) => throw new InvalidOperationException("Unexpected bridge"),
             pduApiFactory: () => api,
-            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas);
+            obdQualification: AudiAI.Core.ObdII.ObdQualificationMode.Vas,
+            obdScenario: AudiAI.Core.ObdII.ObdQualificationScenario.HW04);
         await manager.OpenSession("vas6154");
 
         // Get the session (transport boundary) directly
@@ -866,6 +892,250 @@ public sealed class DiagnosticSessionManagerTests
         Assert.Contains("ogiltig (invaliderad)", result.Message);
         await manager.CloseSession("vas6154");
     }
+
+    [Fact]
+    public async Task ObdQualification_HW04_RejectsDtcAndVinBeforeNativeTransmission()
+    {
+        var api = new FakePduApi();
+        var manager = CreateQualifyingVasManager(api, ObdQualificationScenario.HW04);
+        var session = await manager.OpenSession("vas6154");
+        var vasSession = Assert.IsType<Vas6154PduSession>(session);
+        try
+        {
+            var dtc = await vasSession.SendObdRequestAsync(new ObdIIRequest(ObdIIMode.ShowConfirmedDTCs));
+            var vin = await vasSession.SendObdRequestAsync(
+                new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x02));
+
+            Assert.False(dtc.Success);
+            Assert.Contains("inte auktoriserat", dtc.Message);
+            Assert.False(vin.Success);
+            Assert.Contains("inte auktoriserat", vin.Message);
+            Assert.Empty(api.Sent);
+        }
+        finally
+        {
+            await manager.CloseSession("vas6154");
+        }
+    }
+
+    [Fact]
+    public async Task ObdQualification_HW05_AllowsCoolantPidAndRejectsUnrelatedPidBeforeTransmission()
+    {
+        var api = new FakePduApi
+        {
+            ResponseFactory = request => request is [0x01, 0x05] ? [0x41, 0x05, 0x5A] : null
+        };
+        var manager = CreateQualifyingVasManager(api, ObdQualificationScenario.HW05);
+        var session = await manager.OpenSession("vas6154");
+        var vasSession = Assert.IsType<Vas6154PduSession>(session);
+        try
+        {
+            var rejected = await vasSession.SendObdRequestAsync(
+                new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C));
+
+            Assert.False(rejected.Success);
+            Assert.Contains("inte auktoriserat", rejected.Message);
+            Assert.Empty(api.Sent);
+
+            var allowed = await vasSession.SendObdRequestAsync(
+                new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x05));
+
+            Assert.True(allowed.Success, allowed.Message);
+            Assert.Equal([new byte[] { 0x01, 0x05 }], api.Sent);
+        }
+        finally
+        {
+            await manager.CloseSession("vas6154");
+        }
+    }
+
+    [Fact]
+    public async Task ObdQualification_HW08_PermitsMode03WithRequiredPrerequisites()
+    {
+        var api = new FakePduApi
+        {
+            ResponseFactory = request => request switch
+            {
+                [0x01, 0x00] => [0x41, 0x00, 0x80, 0x00, 0x00, 0x00],
+                [0x01, 0x01] => [0x41, 0x01, 0x81, 0x07, 0x65, 0x00],
+                [0x03] => [0x43, 0x01, 0x03, 0x00],
+                _ => null
+            }
+        };
+        var manager = CreateQualifyingVasManager(api, ObdQualificationScenario.HW08);
+        await manager.OpenSession("vas6154");
+        try
+        {
+            var service = new LiveDataService(new SessionObdIIClient(manager));
+            var result = await service.ReadConfirmedDtcsAsync();
+
+            Assert.Equal(ReadingStatus.Live, result.Status);
+            var fault = Assert.Single(
+                Assert.IsAssignableFrom<IReadOnlyList<DtcRecord>>(result.Value));
+            Assert.Equal("P0300", fault.Code);
+            Assert.Equal(
+                [new byte[] { 0x01, 0x00 }, new byte[] { 0x01, 0x01 }, new byte[] { 0x03 }],
+                api.Sent);
+        }
+        finally
+        {
+            await manager.CloseSession("vas6154");
+        }
+    }
+
+    [Fact]
+    public async Task ObdQualification_HW09_DoesNotRequestVinWithoutAdvertisedSupport()
+    {
+        var api = new FakePduApi
+        {
+            ResponseFactory = request => request is [0x09, 0x00]
+                ? [0x49, 0x00, 0x00, 0x00, 0x00, 0x00]
+                : null
+        };
+        var manager = CreateQualifyingVasManager(api, ObdQualificationScenario.HW09);
+        var session = await manager.OpenSession("vas6154");
+        var vasSession = Assert.IsType<Vas6154PduSession>(session);
+        try
+        {
+            var mode01 = await vasSession.SendObdRequestAsync(
+                new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00));
+            Assert.False(mode01.Success);
+            Assert.Contains("inte auktoriserat", mode01.Message);
+            Assert.Empty(api.Sent);
+
+            var service = new LiveDataService(new SessionObdIIClient(manager));
+            var result = await service.ReadVinAsync();
+
+            Assert.NotEqual(ReadingStatus.Live, result.Status);
+            Assert.Equal([new byte[] { 0x09, 0x00 }], api.Sent);
+        }
+        finally
+        {
+            await manager.CloseSession("vas6154");
+        }
+    }
+
+    [Fact]
+    public async Task ObdQualification_HW09_ReadsVinAfterVerifiedSupportDiscovery()
+    {
+        var api = new FakePduApi
+        {
+            ResponseFactory = request => request switch
+            {
+                [0x09, 0x00] => [0x49, 0x00, 0x40, 0x00, 0x00, 0x00],
+                [0x09, 0x02] => [0x49, 0x02, 0x01, .. Encoding.ASCII.GetBytes("WAUZZZ8P37A123456")],
+                _ => null
+            }
+        };
+        var manager = CreateQualifyingVasManager(api, ObdQualificationScenario.HW09);
+        await manager.OpenSession("vas6154");
+        try
+        {
+            var service = new LiveDataService(new SessionObdIIClient(manager));
+            var result = await service.ReadVinAsync();
+
+            Assert.Equal(ReadingStatus.Live, result.Status);
+            Assert.Equal("WAUZZZ8P37A123456", result.Value);
+            Assert.Equal([new byte[] { 0x09, 0x00 }, new byte[] { 0x09, 0x02 }], api.Sent);
+        }
+        finally
+        {
+            await manager.CloseSession("vas6154");
+        }
+    }
+
+    [Theory]
+    [InlineData("0101")]
+    [InlineData("0300")]
+    [InlineData("0902")]
+    public async Task BridgeServer_Qualification_HW11_RejectsUnauthorizedRequestBeforeNativeCall(string data)
+    {
+        var api = new Mock<IPassThruApi>(MockBehavior.Strict);
+        var qualContext = ObdQualificationContext.CreateTransport(
+            ObdQualificationMode.J2534,
+            ObdQualificationScenario.HW11);
+        var server = new BridgeServer(api.Object, TextReader.Null, TextWriter.Null, null, qualContext);
+
+        var requestJson = $"{{\"id\":1,\"v\":3,\"method\":\"obdRequest\",\"params\":{{\"channelId\":1,\"data\":\"{data}\"}}}}";
+        var response = server.Handle(requestJson);
+
+        Assert.False(response.Ok);
+        Assert.Equal(BridgeErrorCodes.InvalidRequest, response.Error!.Code);
+        Assert.Contains("inte auktoriserat", response.Error.Message);
+        api.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("0100")]
+    [InlineData("0120")]
+    [InlineData("0140")]
+    [InlineData("0105")]
+    [InlineData("010C")]
+    [InlineData("0142")]
+    public void BridgeServer_Qualification_HW11_ForwardsOnlyScenarioAuthorizedRequests(string data)
+    {
+        var api = new Mock<IPassThruApi>();
+        var qualContext = ObdQualificationContext.CreateTransport(
+            ObdQualificationMode.J2534,
+            ObdQualificationScenario.HW11);
+        var server = new BridgeServer(api.Object, TextReader.Null, TextWriter.Null, null, qualContext);
+        var requestJson = $"{{\"id\":2,\"v\":3,\"method\":\"obdRequest\",\"params\":{{\"channelId\":1,\"data\":\"{data}\"}}}}";
+
+        var response = server.Handle(requestJson);
+
+        Assert.True(response.Ok);
+        var expected = Convert.FromHexString(data);
+        api.Verify(
+            driver => driver.WriteMsgs(1, It.Is<byte[]>(payload => payload.SequenceEqual(expected))),
+            Times.Once);
+    }
+
+    [Theory]
+    [InlineData(ObdQualificationMode.Vas, ObdQualificationScenario.None)]
+    [InlineData(ObdQualificationMode.Vas, ObdQualificationScenario.HW10)]
+    [InlineData(ObdQualificationMode.J2534, ObdQualificationScenario.HW04)]
+    [InlineData(ObdQualificationMode.J2534, ObdQualificationScenario.None)]
+    [InlineData(ObdQualificationMode.None, ObdQualificationScenario.HW04)]
+    [InlineData(ObdQualificationMode.None, ObdQualificationScenario.HW11)]
+    public void QualificationContext_MissingOrMismatchedScenario_FailsClosed(
+        ObdQualificationMode mode,
+        ObdQualificationScenario scenario)
+    {
+        var sessionId = Guid.NewGuid();
+        var context = ObdQualificationContext.Create(mode, sessionId, 0x7E8, scenario);
+
+        var result = context.ValidateTransportBoundary(
+            new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00), sessionId, 0x7E8);
+
+        Assert.NotNull(result);
+        Assert.False(result!.Success);
+        Assert.Contains("saknar giltig scenarieidentifierare", result.Message);
+        Assert.NotNull(context.ValidateScenarioAuthorization(
+            new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00)));
+    }
+
+    [Fact]
+    public void ObdQualification_None_KeepsNormalServiceAccess()
+    {
+        var authorization = ObdScenarioAuthorization.For(ObdQualificationScenario.HW10);
+        Assert.True(authorization.IsModeAuthorized(ObdIIMode.ShowCurrentData));
+        Assert.False(authorization.IsModeAuthorized(ObdIIMode.ShowConfirmedDTCs));
+        Assert.True(ObdQualificationContext.None.ValidateTransportBoundary(
+            new ObdIIRequest(ObdIIMode.ShowConfirmedDTCs), Guid.Empty, 0) is null);
+        Assert.True(ObdQualificationContext.None.ValidateScenarioAuthorization(
+            new ObdIIRequest(ObdIIMode.ShowPendingDTCs)) is null);
+    }
+
+    private static DiagnosticSessionManager CreateQualifyingVasManager(
+        FakePduApi api,
+        ObdQualificationScenario scenario) =>
+        new(
+            new FakeDiscoveryService(VasDescriptor()),
+            "unused",
+            (_, _) => throw new InvalidOperationException("Unexpected bridge"),
+            pduApiFactory: () => api,
+            obdQualification: ObdQualificationMode.Vas,
+            obdScenario: scenario);
 
     private static DiagnosticInterfaceDescriptor VasDescriptor() => new()
     {

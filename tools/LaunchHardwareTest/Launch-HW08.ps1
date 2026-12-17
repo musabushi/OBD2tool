@@ -24,7 +24,7 @@ Write-Host 'Tändning PÅ.' -ForegroundColor Yellow
 Write-Host 'Anslut VAS 6154-raden, öppna OBD-II och tryck "Bekräftade DTC (Mode 03)" en gång.' -ForegroundColor Yellow
 Write-Host 'Rensa INTE felkoder.' -ForegroundColor Red
 
-Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-vas")
+Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-vas", "--qualify-scenario", "HW08")
 
 Write-EvidenceHint -TestId 'HW-08' -DataDirectory $data `
     -Description 'Läsning av lagrade felkoder (Mode 03) med Mode 01 PID 0x01-korscheck'

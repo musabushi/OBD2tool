@@ -24,7 +24,6 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
     private int _channelId = -1;
     private PingResult? _bridgeInformation;
     private ObdQualificationContext _qualificationContext = ObdQualificationContext.None;
-    private ObdScenarioAuthorization? _scenarioAuthorization;
 
     // Legislated OBD-II on a 2007 Audi A3 8P runs ISO 15765-4 on 500 kbit/s CAN.
     private const string ObdProtocol = "ISO15765";
@@ -35,24 +34,12 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
         _client = client ?? throw new System.ArgumentNullException(nameof(client));
         Id = Guid.NewGuid();
         _qualificationContext = qualificationContext ?? ObdQualificationContext.None;
-        if (_qualificationContext.IsQualification)
-        {
-            _scenarioAuthorization = ObdScenarioAuthorization.For(_qualificationContext.Mode);
-        }
     }
 
     /// <summary>Updates the qualification context for transport-boundary enforcement.</summary>
     internal void UpdateQualificationContext(ObdQualificationContext context)
     {
         _qualificationContext = context;
-        if (context.IsQualification)
-        {
-            _scenarioAuthorization = ObdScenarioAuthorization.For(context.Mode);
-        }
-        else
-        {
-            _scenarioAuthorization = null;
-        }
     }
 
     public Guid Id { get; }
@@ -171,33 +158,15 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             return ObdIIResult.Failed("Bridge process has exited.");
         }
 
-        // Qualification enforcement at transport boundary - BEFORE bridge transmission
-        // Also enforce for explicitly invalidated contexts
-        if ((_qualificationContext.IsQualification || _qualificationContext.IsInvalidated) && _scenarioAuthorization is not null)
+        // Scenario, session and responder enforcement at the transport boundary -
+        // BEFORE any bridge transmission.
+        var authFailure = _qualificationContext.ValidateTransportBoundary(
+            request,
+            Id,
+            J2534.IsoTpFraming.FirstObdResponseId);
+        if (authFailure is not null)
         {
-            var authFailure = _qualificationContext.ValidateAuthorization(
-                _scenarioAuthorization,
-                request,
-                Id,
-                J2534.IsoTpFraming.FirstObdResponseId);
-            if (authFailure is not null)
-            {
-                return authFailure;
-            }
-        }
-        // For invalidated context without scenario authorization (Mode=None), still validate
-        else if (_qualificationContext.IsInvalidated)
-        {
-            var dummyAuth = ObdScenarioAuthorization.For(ObdQualificationMode.None);
-            var authFailure = _qualificationContext.ValidateAuthorization(
-                dummyAuth,
-                request,
-                Id,
-                J2534.IsoTpFraming.FirstObdResponseId);
-            if (authFailure is not null)
-            {
-                return authFailure;
-            }
+            return authFailure;
         }
 
         try
@@ -261,7 +230,7 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
         }
 
         // Qualification enforcement at transport boundary - UDS rejected during OBD-II qualification
-        if (_qualificationContext.IsQualification)
+        if (_qualificationContext.HasQualificationGate)
         {
             return UdsResult.Failed(
                 "UDS-trafik är avstängd under kontrollerad OBD-II-kvalificering. Förfrågan skickades inte.");

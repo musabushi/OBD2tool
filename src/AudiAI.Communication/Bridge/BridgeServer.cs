@@ -20,7 +20,6 @@ public sealed class BridgeServer
     private readonly TextWriter _output;
     private readonly Action<string>? _log;
     private readonly ObdQualificationContext _qualificationContext;
-    private readonly ObdScenarioAuthorization? _scenarioAuthorization;
 
     public BridgeServer(IPassThruApi api, TextReader input, TextWriter output, Action<string>? log = null,
         ObdQualificationContext? qualificationContext = null)
@@ -30,10 +29,6 @@ public sealed class BridgeServer
         _output = output ?? throw new ArgumentNullException(nameof(output));
         _log = log;
         _qualificationContext = qualificationContext ?? ObdQualificationContext.None;
-        if (_qualificationContext.IsQualification)
-        {
-            _scenarioAuthorization = ObdScenarioAuthorization.For(_qualificationContext.Mode);
-        }
     }
 
     public string Backend => _api.Name;
@@ -205,41 +200,25 @@ public sealed class BridgeServer
             throw new BadRequestException($"obdRequest 'data' is not valid hex: {ex.Message}");
         }
 
-        // Qualification enforcement at bridge boundary - BEFORE native WriteMsgs
-        // Also enforce for explicitly invalidated contexts
-        if ((_qualificationContext.IsQualification || _qualificationContext.IsInvalidated) && _scenarioAuthorization is not null)
+        if (requestBytes.Length == 0)
         {
-            var obdRequest = new ObdIIRequest(requestBytes[0], requestBytes.Length > 1 ? requestBytes[1] : (byte)0,
-                requestBytes.Length > 2 ? requestBytes[2..] : Array.Empty<byte>());
-
-            var authFailure = _qualificationContext.ValidateAuthorization(
-                _scenarioAuthorization,
-                obdRequest,
-                Guid.Empty, // Bridge doesn't track session ID
-                0); // Bridge doesn't track responder
-            if (authFailure is not null)
-            {
-                _log?.Invoke($"Kvalificering: OBD-förfrågan avvisad vid brygggräns - {authFailure.Message}");
-                return Error(request.Id, BridgeErrorCodes.InvalidRequest, authFailure.Message);
-            }
+            throw new BadRequestException("obdRequest 'data' decoded to an empty request.");
         }
-        // For invalidated context without scenario authorization (Mode=None), still validate
-        else if (_qualificationContext.IsInvalidated)
-        {
-            var dummyAuth = ObdScenarioAuthorization.For(ObdQualificationMode.None);
-            var obdRequest = new ObdIIRequest(requestBytes[0], requestBytes.Length > 1 ? requestBytes[1] : (byte)0,
-                requestBytes.Length > 2 ? requestBytes[2..] : Array.Empty<byte>());
 
-            var authFailure = _qualificationContext.ValidateAuthorization(
-                dummyAuth,
-                obdRequest,
-                Guid.Empty,
-                0);
-            if (authFailure is not null)
-            {
-                _log?.Invoke($"Kvalificering: OBD-förfrågan avvisad vid brygggräns - {authFailure.Message}");
-                return Error(request.Id, BridgeErrorCodes.InvalidRequest, authFailure.Message);
-            }
+        // Scenario restriction enforcement at the bridge boundary - BEFORE native WriteMsgs.
+        // The x86 bridge host does not own the application session GUID; the app-side session
+        // enforces session and responder binding before it forwards a request here.
+        var obdRequest = requestBytes.Length == 1
+            ? new ObdIIRequest(requestBytes[0])
+            : new ObdIIRequest(
+                requestBytes[0],
+                requestBytes[1],
+                requestBytes.Length > 2 ? requestBytes[2..] : Array.Empty<byte>());
+        var authFailure = _qualificationContext.ValidateScenarioAuthorization(obdRequest);
+        if (authFailure is not null)
+        {
+            _log?.Invoke($"Kvalificering: OBD-förfrågan avvisad vid brygggräns - {authFailure.Message}");
+            return Error(request.Id, BridgeErrorCodes.InvalidRequest, authFailure.Message);
         }
 
         // Keep the existing app request shapes, including the zero placeholder for Mode 03/07
@@ -273,7 +252,7 @@ public sealed class BridgeServer
     private BridgeResponse HandleUdsRequest(BridgeRequest request)
     {
         // Qualification enforcement at bridge boundary - UDS rejected during OBD-II qualification
-        if (_qualificationContext.IsQualification)
+        if (_qualificationContext.HasQualificationGate)
         {
             _log?.Invoke($"Kvalificering: UDS-förfrågan avvisad vid brygggräns - OBD-II-kvalificering är aktiv");
             return Error(request.Id, BridgeErrorCodes.InvalidRequest,

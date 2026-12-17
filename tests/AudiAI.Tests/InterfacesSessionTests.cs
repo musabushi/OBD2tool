@@ -186,21 +186,42 @@ public sealed class InterfacesSessionTests
     }
 
     [Theory]
-    [InlineData(ObdQualificationMode.Vas)]
-    [InlineData(ObdQualificationMode.J2534)]
-    public void ObdQualification_DisablesAutomaticConnectionAndPollingInCompositionRoot(ObdQualificationMode mode)
+    [InlineData(ObdQualificationMode.Vas, ObdQualificationScenario.HW04)]
+    [InlineData(ObdQualificationMode.J2534, ObdQualificationScenario.HW10)]
+    public void ObdQualification_DisablesAutomaticConnectionAndPollingInCompositionRoot(
+        ObdQualificationMode mode,
+        ObdQualificationScenario scenario)
     {
-        using var provider = AudiAI.App.App.ConfigureServices(new AppSettingsService(), obdQualification: mode);
+        using var provider = AudiAI.App.App.ConfigureServices(
+            new AppSettingsService(),
+            obdQualification: mode,
+            obdScenario: scenario);
 
         var interfaces = provider.GetRequiredService<InterfacesViewModel>();
         var liveData = provider.GetRequiredService<LiveDataViewModel>();
         var policy = provider.GetRequiredService<ObdQualificationPolicy>();
 
         Assert.Equal(mode, policy.Mode);
+        Assert.Equal(scenario, policy.Scenario);
         Assert.True(interfaces.IsQualification);
         Assert.False(interfaces.AutoConnect);
         Assert.False(liveData.CanPoll);
         Assert.Contains("automatisk trafik", interfaces.ConnectionStatusText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(ObdQualificationMode.Vas, ObdQualificationScenario.None)]
+    [InlineData(ObdQualificationMode.J2534, ObdQualificationScenario.None)]
+    [InlineData(ObdQualificationMode.Vas, ObdQualificationScenario.HW10)]
+    [InlineData(ObdQualificationMode.J2534, ObdQualificationScenario.HW04)]
+    public void ObdQualification_MissingOrMismatchedScenario_FailsClosedAtCompositionRoot(
+        ObdQualificationMode mode,
+        ObdQualificationScenario scenario)
+    {
+        Assert.Throws<NotSupportedException>(() => AudiAI.App.App.ConfigureServices(
+            new AppSettingsService(),
+            obdQualification: mode,
+            obdScenario: scenario));
     }
 
     [Fact]

@@ -19,7 +19,7 @@ Write-Host '=== HW-07 · Motorvarvtal (PID 0x0C) ===' -ForegroundColor Cyan
 Write-Host 'MOTORN SKA GÅ på tomgång.' -ForegroundColor Red
 Write-Host 'Anslut VAS 6154-raden, öppna OBD-II och tryck "Motorvarvtal" en gång.' -ForegroundColor Yellow
 
-Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-vas")
+Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-vas", "--qualify-scenario", "HW07")
 
 Write-EvidenceHint -TestId 'HW-07' -DataDirectory $data `
     -Description 'Enskild läsning av motorvarvtal (Mode 01 PID 0x0C) med motorn i gång'

@@ -25,7 +25,7 @@ Write-Host '=== HW-04 · OBD-II transportkvalificering + PID-stöd ===' -Foregro
 Write-Host 'Tändning PÅ, motor AV.' -ForegroundColor Yellow
 Write-Host 'Anslut VAS 6154-raden, öppna OBD-II och tryck "Läs alla PIDs".' -ForegroundColor Yellow
 
-Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-vas")
+Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-vas", "--qualify-scenario", "HW04")
 
 Write-EvidenceHint -TestId 'HW-04' -DataDirectory $data `
     -Description 'OBD-II transportkvalificering: PID 00/20/40/60-kedja och läsning av enbart annonserade PIDs'

@@ -20,7 +20,7 @@ Write-Host '=== HW-11 · MongoosePro JLR mätvärden ===' -ForegroundColor Cyan
 Write-Host 'Motor i gång för varvtal.' -ForegroundColor Red
 Write-Host 'Anslut MongoosePro JLR-raden och läs kylvätska, spänning och varvtal en gång vardera.' -ForegroundColor Yellow
 
-Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-j2534")
+Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-j2534", "--qualify-scenario", "HW11")
 
 Write-EvidenceHint -TestId 'HW-11' -DataDirectory $data `
     -Adapter 'MongoosePro JLR (J2534)' -Transport 'J2534 ISO15765 500 kbit/s' `

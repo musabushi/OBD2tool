@@ -50,7 +50,6 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
     private readonly PduIsoTpServices _services;
     private string? _cleanupError;
     private ObdQualificationContext _qualificationContext = ObdQualificationContext.None;
-    private ObdScenarioAuthorization? _scenarioAuthorization;
 
     internal Vas6154PduSession(IPduApi api, Action<string>? trace = null,
         (uint Request, uint Response)? physicalAddress = null,
@@ -72,24 +71,12 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         }
 
         _qualificationContext = qualificationContext ?? ObdQualificationContext.None;
-        if (_qualificationContext.IsQualification)
-        {
-            _scenarioAuthorization = ObdScenarioAuthorization.For(_qualificationContext.Mode);
-        }
     }
 
     /// <summary>Updates the qualification context for transport-boundary enforcement.</summary>
     internal void UpdateQualificationContext(ObdQualificationContext context)
     {
         _qualificationContext = context;
-        if (context.IsQualification)
-        {
-            _scenarioAuthorization = ObdScenarioAuthorization.For(context.Mode);
-        }
-        else
-        {
-            _scenarioAuthorization = null;
-        }
     }
 
     public Guid Id { get; } = Guid.NewGuid();
@@ -389,35 +376,16 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // Qualification enforcement at transport boundary - BEFORE any native transmission
-        // Also enforce for explicitly invalidated contexts
-        if ((_qualificationContext.IsQualification || _qualificationContext.IsInvalidated) && _scenarioAuthorization is not null)
+        // Scenario, session and responder enforcement at the transport boundary -
+        // BEFORE any native transmission.
+        var authFailure = _qualificationContext.ValidateTransportBoundary(
+            request,
+            Id,
+            (int)_address.Response);
+        if (authFailure is not null)
         {
-            var authFailure = _qualificationContext.ValidateAuthorization(
-                _scenarioAuthorization,
-                request,
-                Id,
-                (int?)_address.Response);
-            if (authFailure is not null)
-            {
-                _trace?.Invoke($"Kvalificering: OBD-förfrågan avvisad vid transportgräns - {authFailure.Message}");
-                return authFailure;
-            }
-        }
-        // For invalidated context without scenario authorization (Mode=None), still validate
-        else if (_qualificationContext.IsInvalidated)
-        {
-            var dummyAuth = ObdScenarioAuthorization.For(ObdQualificationMode.None);
-            var authFailure = _qualificationContext.ValidateAuthorization(
-                dummyAuth,
-                request,
-                Id,
-                (int?)_address.Response);
-            if (authFailure is not null)
-            {
-                _trace?.Invoke($"Kvalificering: OBD-förfrågan avvisad vid transportgräns - {authFailure.Message}");
-                return authFailure;
-            }
+            _trace?.Invoke($"Kvalificering: OBD-förfrågan avvisad vid transportgräns - {authFailure.Message}");
+            return authFailure;
         }
 
         if (_services == PduIsoTpServices.Uds)
@@ -467,7 +435,7 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         ArgumentNullException.ThrowIfNull(payload);
 
         // Qualification enforcement at transport boundary - UDS rejected during OBD-II qualification
-        if (_qualificationContext.IsQualification)
+        if (_qualificationContext.HasQualificationGate)
         {
             _trace?.Invoke($"Kvalificering: UDS-förfrågan avvisad vid transportgräns - OBD-II-kvalificering är aktiv");
             return UdsResult.Failed(

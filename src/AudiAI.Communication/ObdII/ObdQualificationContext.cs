@@ -3,182 +3,200 @@ using AudiAI.Core.ObdII;
 namespace AudiAI.Communication.ObdII;
 
 /// <summary>
-/// Immutable qualification context that carries scenario authorization from the application
-/// down to the transport boundary. Fail-closed: absence or invalidation of context
-/// denies all diagnostic traffic.
+/// Immutable qualification context that carries transport, scenario, session and responder
+/// binding from the application down to the transport boundary. Fail-closed: absence of a
+/// valid scenario, invalidation, session mismatch or responder mismatch denies traffic.
 /// </summary>
 public sealed record ObdQualificationContext(
     ObdQualificationMode Mode,
     Guid SessionId,
     int ResponderCanId,
-    bool IsInvalidated = false)
+    bool IsInvalidated = false,
+    ObdQualificationScenario Scenario = ObdQualificationScenario.None)
 {
     /// <summary>Normal (non-qualification) context - no scenario authorization.</summary>
     public static ObdQualificationContext None { get; } = new(ObdQualificationMode.None, Guid.Empty, 0);
 
-    /// <summary>True when a qualification scenario is active.</summary>
+    /// <summary>True when qualification was requested and the context has not been invalidated.</summary>
     public bool IsQualification => Mode != ObdQualificationMode.None && !IsInvalidated;
 
+    /// <summary>True when the context carries a scenario that belongs to the selected transport.</summary>
+    public bool HasValidScenario =>
+        Mode != ObdQualificationMode.None &&
+        ObdQualificationPolicy.IsScenarioValidForMode(Scenario, Mode);
+
+    /// <summary>True when any qualification gate applies (active or explicitly invalidated).</summary>
+    public bool HasQualificationGate => Mode != ObdQualificationMode.None || IsInvalidated;
+
     /// <summary>
-    /// Creates a context bound to the active session and responder.
-    /// Caller must ensure <paramref name="sessionId"/> and <paramref name="responderCanId"/>
-    /// match the currently verified session and ECU responder.
+    /// Creates a context bound to the active session, responder and qualification scenario.
     /// </summary>
     public static ObdQualificationContext Create(
         ObdQualificationMode mode,
         Guid sessionId,
-        int responderCanId) =>
-        new(mode, sessionId, responderCanId);
+        int responderCanId,
+        ObdQualificationScenario scenario = ObdQualificationScenario.None) =>
+        new(mode, sessionId, responderCanId, false, scenario);
+
+    /// <summary>
+    /// Creates a transport-scoped context for the x86 bridge host. The bridge enforces
+    /// scenario restrictions but does not own the application session/responder binding.
+    /// </summary>
+    public static ObdQualificationContext CreateTransport(
+        ObdQualificationMode mode,
+        ObdQualificationScenario scenario) =>
+        new(mode, Guid.Empty, 0, false, scenario);
 
     /// <summary>
     /// Validates that this context matches the current session and responder.
-    /// Returns false if session changed, responder changed, or context is None/Invalidated.
     /// </summary>
     public bool Matches(Guid? currentSessionId, int? currentResponderCanId) =>
         IsQualification
         && currentSessionId == SessionId
         && currentResponderCanId == ResponderCanId;
 
-    /// <summary>
-    /// Returns a new context with updated responder binding after successful verification.
-    /// </summary>
+    /// <summary>Returns a new context with updated responder binding after verification.</summary>
     public ObdQualificationContext WithResponder(int responderCanId) =>
-        new(Mode, SessionId, responderCanId, IsInvalidated);
+        new(Mode, SessionId, responderCanId, IsInvalidated, Scenario);
 
-    /// <summary>
-    /// Returns a context invalidated by session change. This context will fail all authorization checks.
-    /// </summary>
+    /// <summary>Returns a context invalidated by session change; all checks fail.</summary>
     public static ObdQualificationContext Invalidated =>
         new(ObdQualificationMode.None, Guid.Empty, 0, true);
 }
 
 /// <summary>
-/// Defines which OBD-II services are authorized for a given qualification scenario.
-/// Each hardware test scenario (HW04–HW12) maps to exactly one authorization profile.
+/// Scenario-specific OBD-II authorization profile. Each HW04-HW12 scenario authorizes only
+/// the service and PID set that its documented test procedure requires, including the
+/// support-discovery prerequisites of those PIDs.
 /// </summary>
 public sealed class ObdScenarioAuthorization
 {
-    private readonly ObdQualificationMode _mode;
-    private readonly HashSet<byte> _authorizedModes;
-    private readonly HashSet<(byte Mode, byte Pid)> _explicitlyAuthorizedPids;
+    private static readonly byte[] AllMode01BitmapBlocks = [0x00, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0xE0];
 
-    private ObdScenarioAuthorization(ObdQualificationMode mode)
+    private readonly ObdQualificationScenario _scenario;
+    private readonly HashSet<byte> _authorizedModes = [];
+    private readonly HashSet<byte> _authorizedMode01Pids = [];
+    private readonly HashSet<byte> _authorizedMode09Pids = [];
+    private readonly bool _allMode01Pids;
+
+    private ObdScenarioAuthorization(ObdQualificationScenario scenario)
     {
-        _mode = mode;
-        _authorizedModes = [];
-        _explicitlyAuthorizedPids = [];
-
-        // Base read-only modes allowed in all qualification scenarios
-        _authorizedModes.Add(ObdIIMode.ShowCurrentData);        // 0x01
-        _authorizedModes.Add(ObdIIMode.RequestVehicleInformation); // 0x09
-
-        // Scenario-specific explicit PID authorizations
-        switch (mode)
+        _scenario = scenario;
+        switch (scenario)
         {
-            case ObdQualificationMode.Vas:
-                // HW04–HW09: VAS OBD-II qualification
-                // Mode 01: PID 0x00 (support bitmap) + chained blocks + explicitly authorized individual PIDs
-                // Mode 09: PID 0x00 (support) then PID 0x02 (VIN) only if advertised
-                // Mode 03/07: Only when explicitly authorized by test procedure
-                // Mode 02/04: Explicitly NOT authorized in OBD-II qualification
+            case ObdQualificationScenario.HW04:
+            case ObdQualificationScenario.HW10:
+                // Transport/PID qualification: support bitmap discovery followed by reading
+                // every advertised sensor. Mode 09 VIN and Mode 03 DTC stay denied.
+                _authorizedModes.Add(ObdIIMode.ShowCurrentData);
+                _authorizedMode01Pids.UnionWith(AllMode01BitmapBlocks);
+                _allMode01Pids = true;
                 break;
 
-            case ObdQualificationMode.J2534:
-                // HW10–HW12: J2534 OBD-II qualification
-                // Same base authorization as VAS
+            case ObdQualificationScenario.HW05:
+                // Coolant temperature (Mode 01 PID 0x05) with PID 0x00 bitmap discovery.
+                _authorizedModes.Add(ObdIIMode.ShowCurrentData);
+                _authorizedMode01Pids.Add(0x00);
+                _authorizedMode01Pids.Add(0x05);
                 break;
+
+            case ObdQualificationScenario.HW06:
+                // Control module voltage (Mode 01 PID 0x42); 0x00/0x20/0x40 chain is the
+                // support-discovery prerequisite.
+                _authorizedModes.Add(ObdIIMode.ShowCurrentData);
+                _authorizedMode01Pids.Add(0x00);
+                _authorizedMode01Pids.Add(0x20);
+                _authorizedMode01Pids.Add(0x40);
+                _authorizedMode01Pids.Add(0x42);
+                break;
+
+            case ObdQualificationScenario.HW07:
+                // Engine RPM (Mode 01 PID 0x0C) with PID 0x00 bitmap discovery.
+                _authorizedModes.Add(ObdIIMode.ShowCurrentData);
+                _authorizedMode01Pids.Add(0x00);
+                _authorizedMode01Pids.Add(0x0C);
+                break;
+
+            case ObdQualificationScenario.HW08:
+                // Confirmed DTC retrieval (Mode 03) with its mandatory Mode 01 PID 0x01
+                // monitor-status prerequisite and the PID 0x00 support bitmap.
+                _authorizedModes.Add(ObdIIMode.ShowCurrentData);
+                _authorizedModes.Add(ObdIIMode.ShowConfirmedDTCs);
+                _authorizedMode01Pids.Add(0x00);
+                _authorizedMode01Pids.Add(0x01);
+                break;
+
+            case ObdQualificationScenario.HW09:
+                // Mode 09 VIN retrieval: PID 0x00 support discovery then PID 0x02 only when
+                // the bitmap advertises it. No Mode 01 or Mode 03 traffic is authorized.
+                _authorizedModes.Add(ObdIIMode.RequestVehicleInformation);
+                _authorizedMode09Pids.Add(0x00);
+                _authorizedMode09Pids.Add(0x02);
+                break;
+
+            case ObdQualificationScenario.HW11:
+                // J2534 coolant (0x05), control module voltage (0x42) and engine RPM (0x0C),
+                // including the support-discovery chain required for PID 0x42.
+                _authorizedModes.Add(ObdIIMode.ShowCurrentData);
+                _authorizedMode01Pids.Add(0x00);
+                _authorizedMode01Pids.Add(0x20);
+                _authorizedMode01Pids.Add(0x40);
+                _authorizedMode01Pids.Add(0x05);
+                _authorizedMode01Pids.Add(0x0C);
+                _authorizedMode01Pids.Add(0x42);
+                break;
+
+            case ObdQualificationScenario.HW12:
+                // J2534 confirmed DTC (Mode 03 with Mode 01 PID 0x01 prerequisite) and
+                // Mode 09 VIN (PID 0x00 support discovery then PID 0x02).
+                _authorizedModes.Add(ObdIIMode.ShowCurrentData);
+                _authorizedModes.Add(ObdIIMode.ShowConfirmedDTCs);
+                _authorizedModes.Add(ObdIIMode.RequestVehicleInformation);
+                _authorizedMode01Pids.Add(0x00);
+                _authorizedMode01Pids.Add(0x01);
+                _authorizedMode09Pids.Add(0x00);
+                _authorizedMode09Pids.Add(0x02);
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(
+                    nameof(scenario), scenario, "Ogiltigt OBD-II-kvalificeringsscenario.");
         }
     }
 
-    /// <summary>Gets the authorization for a qualification mode.</summary>
-    public static ObdScenarioAuthorization For(ObdQualificationMode mode) => new(mode);
+    public ObdQualificationScenario Scenario => _scenario;
 
-    /// <summary>
-    /// Checks if a mode is authorized for the current scenario.
-    /// Mode 03/07 require explicit authorization via <see cref="AuthorizeMode"/>.
-    /// </summary>
-    public bool IsModeAuthorized(byte mode)
+    public static ObdScenarioAuthorization For(ObdQualificationScenario scenario) => new(scenario);
+
+    public bool IsModeAuthorized(byte mode) => _authorizedModes.Contains(mode);
+
+    public bool IsPidAuthorized(byte mode, byte pid) => mode switch
     {
-        if (!_authorizedModes.Contains(mode))
-        {
-            return false;
-        }
-
-        // Modes 03 and 07 are read-only but require explicit test authorization
-        return mode switch
-        {
-            ObdIIMode.ShowConfirmedDTCs or ObdIIMode.ShowPendingDTCs => false, // Requires explicit authorization
-            _ => true
-        };
-    }
-
-    /// <summary>
-    /// Checks if a specific PID within an authorized mode is allowed.
-    /// For Mode 01: only PID 0x00 (bitmap) and explicitly authorized individual PIDs.
-    /// For Mode 09: only PID 0x00 (support) and PID 0x02 (VIN) when bitmap allows.
-    /// </summary>
-    public bool IsPidAuthorized(byte mode, byte pid)
-    {
-        if (!IsModeAuthorized(mode))
-        {
-            return false;
-        }
-
-        return mode switch
-        {
-            ObdIIMode.ShowCurrentData => pid == 0x00 || _explicitlyAuthorizedPids.Contains((mode, pid)),
-            ObdIIMode.RequestVehicleInformation => pid == 0x00 || pid == 0x02,
-            ObdIIMode.ShowFreezeFrameData => false, // Mode 02 not authorized in qualification
-            ObdIIMode.ShowConfirmedDTCs => pid == 0x00, // Only the DTC read command itself
-            ObdIIMode.ShowPendingDTCs => pid == 0x00,
-            _ => false
-        };
-    }
-
-    /// <summary>
-    /// Authorizes a specific PID for the current scenario (used by test procedures).
-    /// Only valid for Mode 01 individual PIDs after bitmap discovery.
-    /// </summary>
-    public void AuthorizePid(byte mode, byte pid)
-    {
-        if (mode == ObdIIMode.ShowCurrentData && pid != 0x00)
-        {
-            _explicitlyAuthorizedPids.Add((mode, pid));
-        }
-    }
-
-    /// <summary>
-    /// Authorizes Mode 03 or 07 for the current scenario (used by test procedures).
-    /// </summary>
-    public void AuthorizeMode(byte mode)
-    {
-        if (mode == ObdIIMode.ShowConfirmedDTCs || mode == ObdIIMode.ShowPendingDTCs)
-        {
-            _authorizedModes.Add(mode);
-        }
-    }
-
-    /// <summary>True when the scenario has any active qualification mode.</summary>
-    public bool IsActive => _mode != ObdQualificationMode.None;
+        ObdIIMode.ShowCurrentData => _authorizedModes.Contains(mode) &&
+            (_allMode01Pids || _authorizedMode01Pids.Contains(pid)),
+        ObdIIMode.ShowConfirmedDTCs => _authorizedModes.Contains(mode) && pid == 0x00,
+        ObdIIMode.RequestVehicleInformation => _authorizedModes.Contains(mode) && _authorizedMode09Pids.Contains(pid),
+        _ => false
+    };
 }
 
 /// <summary>
-/// Extension methods for qualification context validation at transport boundaries.
+/// Validation helpers used at the app session boundary and at the x86 bridge boundary.
 /// </summary>
 public static class ObdQualificationExtensions
 {
     /// <summary>
-    /// Validates that the request is authorized for the current qualification scenario.
-    /// Returns null if authorized, or a failure result if denied.
+    /// Validates scenario, mode and PID authorization only. Used by the bridge host, which
+    /// enforces scenario restrictions but does not own the application session binding.
+    /// Returns null when authorized, or a failure result when denied.
     /// </summary>
-    public static ObdIIResult? ValidateAuthorization(
+    public static ObdIIResult? ValidateScenarioAuthorization(
         this ObdQualificationContext context,
-        ObdScenarioAuthorization authorization,
-        ObdIIRequest request,
-        Guid? currentSessionId,
-        int? currentResponderCanId)
+        ObdIIRequest request)
     {
-        // Explicitly invalidated context - fail closed
+        ArgumentNullException.ThrowIfNull(request);
+
+        // Explicitly invalidated context - fail closed.
         if (context.IsInvalidated)
         {
             return ObdIIResult.Failed(
@@ -186,17 +204,58 @@ public static class ObdQualificationExtensions
                 DiagnosticReadFailure.Cancelled);
         }
 
-        // No qualification active - normal operation
-        if (!context.IsQualification)
+        // No qualification active and no stray scenario identifier - normal operation.
+        if (context.Mode == ObdQualificationMode.None &&
+            context.Scenario == ObdQualificationScenario.None)
         {
             return null;
         }
 
-        // PID 0x00 (bitmap discovery) and other bitmap blocks (0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0xE0)
-        // are allowed to proceed without responder verification, as they are needed to discover the responder.
-        bool isBitmapBlock = request.HasPid && request.Pid % 0x20 == 0;
+        // Missing, invalid or mismatched scenario identifier - fail closed.
+        if (!context.HasValidScenario)
+        {
+            return ObdIIResult.Failed(
+                $"Kvalificeringskontext saknar giltig scenarieidentifierare för transport {context.Mode}. Förfrågan avvisades.",
+                DiagnosticReadFailure.Cancelled);
+        }
 
-        // Context must match current session (but responder check is deferred for bitmap blocks)
+        var authorization = ObdScenarioAuthorization.For(context.Scenario);
+        if (!authorization.IsModeAuthorized(request.Mode))
+        {
+            return ObdIIResult.NotSupported(
+                $"OBD-läge 0x{request.Mode:X2} inte auktoriserat för kvalificeringsscenario {context.Scenario}. Förfrågan skickades inte.");
+        }
+
+        if (request.HasPid && !authorization.IsPidAuthorized(request.Mode, request.Pid))
+        {
+            return ObdIIResult.NotSupported(
+                $"OBD-läge 0x{request.Mode:X2} PID 0x{request.Pid:X2} inte auktoriserat för kvalificeringsscenario {context.Scenario}. Förfrågan skickades inte.");
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Validates scenario authorization plus session and responder binding at the actual
+    /// application transport boundary. Returns null when authorized.
+    /// </summary>
+    public static ObdIIResult? ValidateTransportBoundary(
+        this ObdQualificationContext context,
+        ObdIIRequest request,
+        Guid? currentSessionId,
+        int? currentResponderCanId)
+    {
+        var scenarioFailure = context.ValidateScenarioAuthorization(request);
+        if (scenarioFailure is not null)
+        {
+            return scenarioFailure;
+        }
+
+        if (context.Mode == ObdQualificationMode.None)
+        {
+            return null;
+        }
+
         if (currentSessionId != context.SessionId)
         {
             return ObdIIResult.Failed(
@@ -204,7 +263,11 @@ public static class ObdQualificationExtensions
                 DiagnosticReadFailure.Cancelled);
         }
 
-        // Responder validation - only for non-bitmap-block requests
+        // PID 0x00 and the chained 0x20..0xE0 blocks are support discovery; responder
+        // binding applies to individual PIDs and all other services.
+        var isBitmapBlock = request.Mode == ObdIIMode.ShowCurrentData &&
+            request.HasPid &&
+            request.Pid % 0x20 == 0;
         if (!isBitmapBlock && currentResponderCanId != context.ResponderCanId)
         {
             return ObdIIResult.Failed(
@@ -212,20 +275,6 @@ public static class ObdQualificationExtensions
                 DiagnosticReadFailure.Cancelled);
         }
 
-        // Mode must be authorized
-        if (!authorization.IsModeAuthorized(request.Mode))
-        {
-            return ObdIIResult.NotSupported(
-                $"OBD-läge 0x{request.Mode:X2} inte auktoriserat för detta kvalificeringsscenario. Förfrågan skickades inte.");
-        }
-
-        // PID must be authorized (for modes that use PIDs)
-        if (request.HasPid && !authorization.IsPidAuthorized(request.Mode, request.Pid))
-        {
-            return ObdIIResult.NotSupported(
-                $"OBD-läge 0x{request.Mode:X2} PID 0x{request.Pid:X2} inte auktoriserat för detta kvalificeringsscenario. Förfrågan skickades inte.");
-        }
-
-        return null; // Authorized
+        return null;
     }
 }

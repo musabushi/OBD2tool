@@ -27,7 +27,7 @@ Write-Host '=== HW-10 · MongoosePro JLR (J2534) ===' -ForegroundColor Cyan
 Write-Host 'Tändning PÅ, motor AV.' -ForegroundColor Yellow
 Write-Host 'Anslut MongoosePro JLR-raden och tryck "Läs alla PIDs" under OBD-II.' -ForegroundColor Yellow
 
-Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-j2534")
+Start-DiagCoreApp -DataDirectory $data -ApplicationArguments @("--qualify-obd2-j2534", "--qualify-scenario", "HW10")
 
 Write-EvidenceHint -TestId 'HW-10' -DataDirectory $data `
     -Adapter 'MongoosePro JLR (J2534)' -Transport 'J2534 ISO15765 500 kbit/s' `

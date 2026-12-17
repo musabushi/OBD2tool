@@ -243,6 +243,8 @@ public sealed class ObdRequestBoundary : IOBDIIClient, IObdSessionContext, IDisp
 
         if (_responderKnown && response.ResponderCanId != _responderCanId)
         {
+            // Support learned from the previous responder must not authorize a different one.
+            InvalidateSupport();
             return Invalid("OBD-svaret kommer från en annan ECU än PID-stödet.");
         }
 
@@ -286,8 +288,13 @@ public sealed class ObdRequestBoundary : IOBDIIClient, IObdSessionContext, IDisp
 
     private void ResetSupport()
     {
-        _bitmaps.Clear();
+        InvalidateSupport();
         _sessionId = null;
+    }
+
+    private void InvalidateSupport()
+    {
+        _bitmaps.Clear();
         _responderKnown = false;
         _responderCanId = null;
         _discoveryComplete = false;

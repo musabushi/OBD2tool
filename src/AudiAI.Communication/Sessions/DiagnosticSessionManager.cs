@@ -31,6 +31,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
     private readonly Action<string>? _pduLog;
     private readonly Func<IPduApi?>? _tp20ApiFactory;
     private readonly ObdQualificationMode _obdQualification;
+    private readonly ObdQualificationScenario _obdScenario;
     private readonly ConcurrentDictionary<string, IDiagnosticSession> _sessions = new();
     private readonly ConcurrentDictionary<string, ObdRequestBoundary> _obdBoundaries = new();
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
@@ -45,8 +46,24 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         Func<IPduApi?>? pduApiFactory = null,
         Action<string>? pduLog = null,
         Func<IPduApi?>? tp20ApiFactory = null,
-        ObdQualificationMode obdQualification = ObdQualificationMode.None)
+        ObdQualificationMode obdQualification = ObdQualificationMode.None,
+        ObdQualificationScenario obdScenario = ObdQualificationScenario.None)
     {
+        if (obdQualification == ObdQualificationMode.None)
+        {
+            if (obdScenario != ObdQualificationScenario.None)
+            {
+                throw new NotSupportedException(
+                    "En scenarieidentifierare kräver en aktiv OBD-II-kvalificeringstransport.");
+            }
+        }
+        else if (!ObdQualificationPolicy.IsScenarioValidForMode(obdScenario, obdQualification))
+        {
+            throw new NotSupportedException(
+                $"OBD-II-kvalificering ({obdQualification}) kräver en giltig scenarieidentifierare: " +
+                "HW04-HW09 för VAS och HW10-HW12 för J2534.");
+        }
+
         _discovery = discovery ?? throw new ArgumentNullException(nameof(discovery));
         _j2534HostExePath = j2534HostExePath ?? throw new ArgumentNullException(nameof(j2534HostExePath));
         _j2534ClientFactory = j2534ClientFactory ?? throw new ArgumentNullException(nameof(j2534ClientFactory));
@@ -56,6 +73,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         _pduLog = pduLog;
         _tp20ApiFactory = tp20ApiFactory;
         _obdQualification = obdQualification;
+        _obdScenario = obdScenario;
     }
 
     public Task<IReadOnlyList<DiagnosticInterfaceDescriptor>> GetAvailableInterfaces(
@@ -148,7 +166,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         {
             // Create qualification context for J2534 session
             var j2534QualContext = _obdQualification != ObdQualificationMode.None
-                ? ObdQualificationContext.Create(_obdQualification, Guid.NewGuid(), 0) // Session ID will be updated after open
+                ? CreateQualificationContext(Guid.NewGuid(), J2534.IsoTpFraming.FirstObdResponseId)
                 : ObdQualificationContext.None;
 
             session = new J2534DiagnosticSession(
@@ -160,7 +178,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
             // Preferred transport: VW's ISO 22900-2 D-PDU API. If it cannot open (DLL missing,
             // cable absent or module busy) fall back to the USB path, then to TCP/DoIP.
             var vasQualContext = _obdQualification != ObdQualificationMode.None
-                ? ObdQualificationContext.Create(_obdQualification, Guid.NewGuid(), 0)
+                ? CreateQualificationContext(Guid.NewGuid(), (int)PduConstants.ObdResponseCanId)
                 : ObdQualificationContext.None;
 
             var pduSession = TryCreatePduSession(vasQualContext);
@@ -261,7 +279,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
 
         // Create qualification context bound to this session
         var qualificationContext = _obdQualification != ObdQualificationMode.None
-            ? ObdQualificationContext.Create(_obdQualification, session.Id, 0) // Responder will be updated after first verified response
+            ? CreateQualificationContext(session.Id, ExpectedResponderCanId(session))
             : ObdQualificationContext.None;
 
         // Update session with qualification context (for transport boundary enforcement)
@@ -290,7 +308,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
             return;
         }
 
-        var qualificationContext = ObdQualificationContext.Create(_obdQualification, session.Id, 0);
+        var qualificationContext = CreateQualificationContext(session.Id, ExpectedResponderCanId(session));
 
         if (session is Vas6154PduSession vasSession)
         {
@@ -301,6 +319,16 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
             j2534Session.UpdateQualificationContext(qualificationContext);
         }
     }
+
+    private ObdQualificationContext CreateQualificationContext(Guid sessionId, int responderCanId) =>
+        _obdQualification == ObdQualificationMode.None
+            ? ObdQualificationContext.None
+            : ObdQualificationContext.Create(_obdQualification, sessionId, responderCanId, _obdScenario);
+
+    private static int ExpectedResponderCanId(IDiagnosticSession session) =>
+        session is Vas6154PduSession
+            ? (int)PduConstants.ObdResponseCanId
+            : J2534.IsoTpFraming.FirstObdResponseId;
 
     private Vas6154PduSession? TryCreatePduSession(ObdQualificationContext qualificationContext)
     {

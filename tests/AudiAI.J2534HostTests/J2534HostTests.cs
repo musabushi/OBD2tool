@@ -1,7 +1,10 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using AudiAI.Communication.Bridge;
+using AudiAI.Communication.Sessions;
 using AudiAI.Core.Bridge;
+using AudiAI.Core.ObdII;
 using AudiAI.J2534Host;
 using Xunit;
 
@@ -65,6 +68,100 @@ public sealed class J2534HostTests
         var ping = await client.PingAsync();
 
         Assert.StartsWith("j2534-native", ping.Backend);
+    }
+
+    [Fact]
+    public async Task J2534Host_Bridge_HW11_RejectsUnauthorizedRequestInRealProcess()
+    {
+        var exe = ResolveHostExe();
+        Assert.True(
+            File.Exists(exe),
+            $"Published x86 host not found at {exe}. Run: dotnet publish src/AudiAI.J2534Host " +
+            "-c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts/j2534host");
+
+        await using var session = new J2534DiagnosticSession(BridgeClient.StartProcess(
+            exe,
+            ["--bridge", "--simulate", "--qualify-obd2-j2534", "--qualify-scenario", "HW11"],
+            TimeSpan.FromSeconds(30)));
+
+        var opened = await session.OpenAsync();
+        Assert.True(opened.Success, opened.Message);
+        Assert.True(session.IsSimulated);
+
+        var rejected = await session.SendObdRequestAsync(
+            new ObdIIRequest(ObdIIMode.RequestVehicleInformation, 0x02));
+        Assert.False(rejected.Success);
+        Assert.Contains("inte auktoriserat", rejected.Message);
+
+        var allowed = await session.SendObdRequestAsync(
+            new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C));
+        Assert.True(allowed.Success, allowed.Message);
+    }
+
+    [Fact]
+    public async Task J2534Host_Bridge_HW12_EnforcesScenarioInRealProcess()
+    {
+        var exe = ResolveHostExe();
+        Assert.True(
+            File.Exists(exe),
+            $"Published x86 host not found at {exe}. Run: dotnet publish src/AudiAI.J2534Host " +
+            "-c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts/j2534host");
+
+        await using var session = new J2534DiagnosticSession(BridgeClient.StartProcess(
+            exe,
+            ["--bridge", "--simulate", "--qualify-obd2-j2534", "--qualify-scenario", "HW12"],
+            TimeSpan.FromSeconds(30)));
+
+        var opened = await session.OpenAsync();
+        Assert.True(opened.Success, opened.Message);
+
+        var rejected = await session.SendObdRequestAsync(
+            new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C));
+        Assert.False(rejected.Success);
+        Assert.Contains("inte auktoriserat", rejected.Message);
+
+        var allowed = await session.SendObdRequestAsync(
+            new ObdIIRequest(ObdIIMode.ShowConfirmedDTCs, 0x00));
+        Assert.True(allowed.Success, allowed.Message);
+    }
+
+    [Theory]
+    [InlineData("--bridge --simulate --qualify-obd2-j2534")]
+    [InlineData("--bridge --simulate --qualify-obd2-j2534 --qualify-scenario HW04")]
+    [InlineData("--bridge --simulate --qualify-obd2-vas --qualify-scenario HW04")]
+    [InlineData("--j2534 --qualify-obd2-j2534")]
+    public async Task J2534Host_InvalidOrMismatchedScenario_FailsClosedAtStartup(string arguments)
+    {
+        var exe = ResolveHostExe();
+        Assert.True(
+            File.Exists(exe),
+            $"Published x86 host not found at {exe}. Run: dotnet publish src/AudiAI.J2534Host " +
+            "-c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts/j2534host");
+
+        var startInfo = new ProcessStartInfo(exe)
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var arg in arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            startInfo.ArgumentList.Add(arg);
+        }
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException($"Could not start {exe}");
+        process.StandardInput.Close();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await process.WaitForExitAsync(timeout.Token);
+
+        Assert.Equal(2, process.ExitCode);
+        Assert.False(string.IsNullOrWhiteSpace(await stderr));
+        Assert.True(string.IsNullOrEmpty(await stdout));
     }
 
     private static string ResolveHostExe()
