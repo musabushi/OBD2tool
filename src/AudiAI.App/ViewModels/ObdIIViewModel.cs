@@ -79,6 +79,43 @@ public sealed partial class ObdIIViewModel : ObservableObject
             return;
         }
 
+        if (sensor.ObdPid is not (>= 0 and <= 0xFF))
+        {
+            ObdIIResponseText = $"{sensor.DisplayName}: ogiltigt PID i sensorkatalogen.";
+            return;
+        }
+
+        var pid = (byte)sensor.ObdPid.Value;
+
+        // ISO 15031-5: en PID får bara begäras när stödbitmappen har annonserat den.
+        // Avsökningen görs en gång per session och återanvänds av efterföljande läsningar.
+        HashSet<byte> supportedPids;
+        try
+        {
+            var bitmap = await _service.ReadSupportedPidsAsync();
+            if (bitmap.Status != ReadingStatus.Live || bitmap.Value is null)
+            {
+                ObdIIResponseText = bitmap.Status == ReadingStatus.Unsupported
+                    ? "ECU stöder inte PID-bitmap-läsning; PID-förfrågan skickades inte."
+                    : $"Kunde inte verifiera PID-stöd: {bitmap.Message}. PID-förfrågan skickades inte.";
+                return;
+            }
+
+            supportedPids = new HashSet<byte>(bitmap.Value);
+        }
+        catch (Exception ex)
+        {
+            ObdIIResponseText = $"Fel vid avsökning av PID-stöd: {ex.Message}. PID-förfrågan skickades inte.";
+            return;
+        }
+
+        if (!supportedPids.Contains(pid))
+        {
+            ObdIIResponseText =
+                $"{sensor.DisplayName}: stöds ej av denna ECU (PID 0x{pid:X2} annonseras inte).";
+            return;
+        }
+
         try
         {
             var readings = await _service.ReadSensorsAsync([sensor], TimeSpan.FromSeconds(5));

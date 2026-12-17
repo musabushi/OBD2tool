@@ -33,11 +33,64 @@
         <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
     </Style>
 
+    <Style x:Key="ShellHeaderPill" TargetType="Border">
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12,5" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="ShellCaptionButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Width" Value="42" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="FontFamily" Value="{StaticResource ShellIconFont}" />
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="ChromeBg" Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ChromeBg" Property="Background" Value="{DynamicResource SurfaceElevatedBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ShellCloseButton" TargetType="Button" BasedOn="{StaticResource ShellCaptionButton}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="ChromeBg" Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ChromeBg" Property="Background" Value="{DynamicResource DangerBrush}" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="ShellNavigationItem" TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="MinHeight" Value="33" />
-        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="10,5" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="ToolTip" Value="{Binding Title}" />
         <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
@@ -48,16 +101,24 @@
                 <ControlTemplate TargetType="ListBoxItem">
                     <Border x:Name="ItemSurface" Background="Transparent" BorderBrush="Transparent"
                             BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="Center" />
+                        <Grid>
+                            <Border x:Name="ActiveBar" Width="3" Height="18" CornerRadius="2"
+                                    HorizontalAlignment="Left" Margin="-10,0,0,0"
+                                    Background="{DynamicResource PrimaryBrush}" Visibility="Collapsed" />
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" />
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                            <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource NavActiveBrush}" />
+                            <Setter TargetName="ItemSurface" Property="BorderBrush" Value="#40FF7900" />
+                            <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="ItemSurface" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
@@ -74,12 +135,74 @@
                 <Setter Property="AutomationProperties.HelpText" Value="{Binding AvailabilityText}" />
                 <Setter Property="ToolTip" Value="{Binding AvailabilityText}" />
             </DataTrigger>
+            <DataTrigger Binding="{Binding IsGroupExpanded}" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
         </Style.Triggers>
     </Style>
 
     <Style x:Key="ShellStatusLabel" TargetType="TextBlock" BasedOn="{StaticResource WorkspaceCaption}">
         <Setter Property="TextWrapping" Value="NoWrap" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!-- Collapsible navigation category header -->
+    <Style x:Key="NavGroupHeader" TargetType="ToggleButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="HeaderSurface" Background="{TemplateBinding Background}"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="HeaderSurface" Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- === Dashboard building blocks === -->
+    <Style x:Key="InstrumentPanel" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Background" Value="{DynamicResource InstrumentPanelBrush}" />
+        <Setter Property="Padding" Value="18,16" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+
+    <Style x:Key="RailPanel" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Background" Value="{DynamicResource RailBrush}" />
+        <Setter Property="Padding" Value="14,13" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+
+    <Style x:Key="RailHeader" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeXS}" />
+        <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    </Style>
+
+    <Style x:Key="HeroStatusPill" TargetType="Border" BasedOn="{StaticResource ShellHeaderPill}">
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="CornerRadius" Value="7" />
+    </Style>
+
+    <Style x:Key="ReadoutValue" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
     </Style>
 
     <Style x:Key="WorkspaceScrollTrackButton" TargetType="RepeatButton">

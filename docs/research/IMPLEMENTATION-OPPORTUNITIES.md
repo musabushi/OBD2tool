@@ -36,7 +36,7 @@ Comparison of research findings against existing DiagCore AI implementation. Ide
 | Issue | Location | Severity | Evidence | Fix |
 |-------|----------|----------|----------|-----|
 | **Hardcoded `request + 8` offset** | `J2534DiagnosticSession.cs`, J2534 code | High | `ecu-addressing.md` documents this as wrong | Use profile-defined address pairs |
-| **Single address pair (0x7E0/0x7E8)** | `Vas6154PduSession.cs`, `UdsCatalogue.cs` | High | Only engine ECU works | URID table per ECU from profile |
+| **Single URID per logical link (ISO-TP)** | `Vas6154PduSession.cs` | Medium | Each CLL configured for one ECU; gap is per-ECU URID switching for multi-ECU sessions | URID table switching per ECU from profile |
 | **No negative response correlation** | `UdsService.cs` | Medium | NRC 0x78 not distinguished from timeout | Track CoP/URID per request |
 | **Simulator bypasses transport** | `SimulatedEcu*.cs` | Medium | Tests don't catch framing errors | Add transport-level test doubles |
 | **Auto Scan writes outside temp** | `AutoScanViewModelTests.cs` | Low | `hardware-validation.md` notes this | Fix test isolation |
@@ -46,15 +46,40 @@ Comparison of research findings against existing DiagCore AI implementation. Ide
 
 ## Missing Protocol Capabilities
 
-| Capability | Current | Needed | Priority |
-|------------|---------|--------|----------|
-| **KWP2000/TP2.0 full services** | Probe only | 0x10, 0x1A, 0x21, 0x22, 0x30 | High (PQ35 baseline) |
-| **KWP1281/TP1.6** | None | Init, block transfer | Medium (legacy) |
-| **DoIP Vehicle ID + Routing** | TCP stub | Full handshake | Medium (VAS 6154A) |
-| **CAN FD** | None | 2Mbps, 64-byte frames | Low (future) |
-| **UDS 0x2C (Dynamically Define DID)** | None | Live data optimization | Medium |
-| **UDS 0x2E/0x3D (Write/WriteMemory)** | Blocked by policy | For future T8 | Low |
-| **Security Access (0x27)** | None | Seed/Key for protected | Low (T8) |
+| Capability | Current | Needed | Priority | Evidence |
+|------------|---------|--------|----------|----------|
+| **KWP2000/TP2.0 ECU Identification (`1A 9B`)** | ✅ **Physically verified** (BSE/SIMOS71) | — | **Done** | Checkpoint `e0ed0b4`: `5A 9B` + 48 bytes, 60s sustained, reconnection, full cleanup |
+| **KWP2000/TP2.0 DTC Retrieval** | **BLOCKED** | Service definition + reference response | High (PQ35) | No authoritative definition for BSE/SIMOS71 (`18`/`58`?) |
+| **KWP2000/TP2.0 Measuring Blocks** | **BLOCKED** | MWB mapping + scaling per ECU | High (PQ35) | Vendor-specific; no VCDS/ODIS reference for BSE/SIMOS71 |
+| **KWP2000/TP2.0 VIN Read** | **BLOCKED** | Service definition + reference response | High (PQ35) | UDS `0x22 F190` not confirmed on KWP; KWP service unknown |
+| **KWP1281/TP1.6** | None | Init, block transfer | Medium (legacy) | MDF declares resources; VW OS has KW1281 on TP1.6 |
+| **DoIP Vehicle ID + Routing** | TCP stub | Full handshake | Medium (VAS 6154A) | MDF profile exists; end-to-end unconfirmed |
+| **CAN FD** | None | 2Mbps, 64-byte frames | Low (future) | MLB/MEB platforms |
+| **UDS 0x2C (Dynamically Define DID)** | None | Live data optimization | Medium | MQB+ platforms |
+| **UDS 0x2E/0x3D (Write/WriteMemory)** | Blocked by policy | For future T8 | Low | Policy: read-only |
+| **Security Access (0x27)** | None | Seed/Key for protected | Low (T8) | SFD required |
+
+**Note**: "BLOCKED" = implemented but gated pending authoritative service definition + reference response from verified tool (ODIS/VCDS) on the specific ECU variant (per diagnostic-safety.md).
+
+### ✅ RESOLVED: PQ35 Engine ECU TP2.0 Transport (BSE/SIMOS71)
+
+**Physical Verification (Checkpoint `e0ed0b48130fb74f60dfbe3117a8b75b70dd55b4`, 2026-12-16)**:
+- **Vehicle**: Audi A3 8P 2007, 1.6 **BSE** (engine code, marketing/specification) — SIMOS71 (ECU family/variant label), part 06A906033EH, SW 9429
+- **Transport**: TP2.0 (`MSP_VW2000LP_on_TP20`, resource `805502981`) — runtime discovered via MDF
+- **Channel**: STARTCOMM → link state 0x8052; MDF CPM_VWTP configuration: DestAddr=1, TesterAddr=0, PhysReqIdCon=1856 (0x740), PhysRespIdCon=768 (0x300) — **MDF configuration parameters, not bus-captured CAN identifiers**
+- **KWP2000 Identification**: `1A 9B` → `5A 9B` + 48 bytes (byte-for-byte ODIS match)
+- **Session**: 60s sustained, controlled reconnection, complete native cleanup
+- **Intermittent Connect Timeout**: ⚠️ One occurrence (vendor-documented, authorized recovery)
+
+**Distinctions from Historical ODIS Log / BGU Catalog**:
+- **Engine code**: **BSE** (physically verified, marketing/specification) ≠ **BGU** (catalog profile) ≠ **Simos_EU_IV** (ODIS log diagnostic variant label)
+- **ECU variant label**: **SIMOS71** (verified) ≠ Simos_EU_IV (ODIS label for different engine code)
+- **TP2.0 channel setup**: MDF CPM_VWTP configuration parameters (DestAddr=1, TesterAddr=0, PhysReqIdCon=1856/0x740, PhysRespIdCon=768/0x300) — **MDF configuration, not bus-verified CAN IDs** ≠ ISO-TP 0x7E0/0x7E8
+- **UDS on this ECU**: **Confirmed absent** (Tester Present timeout on ISO-TP link)
+
+**Implementation**: `VwTp20Identification.cs` + `ITp20PduApi` — runtime resource validation, TP2.0 channel setup, KWP2000 `1A 9B` identification.
+
+**Remaining for PQ35 baseline**: KWP2000 DTC, MWB, VIN services — all **BLOCKED** pending evidence.
 
 ---
 
@@ -116,7 +141,7 @@ interface IActiveLink {
 |-------------|--------------|----------|
 | **Port python-udsoncan UDS services** | 2-3 weeks | MIT license — adapt `ReadDataByIdentifier`, `ReadDTCByStatusMask`, NRC handling |
 | **Port python-can-isotp ISO-TP** | 1-2 weeks | MIT license — adapt state machine for .NET |
-| **Use python-OBD PID database** | 1 week | MIT license — extract PID definitions, formulas |
+| **Extend existing OBD-II PID coverage** | Scope by supported PID | Use standards-backed definitions and independently constructed vectors |
 | **Adopt VCDS label parser** | 2 weeks | Clean-room from format analysis (R1-5) |
 | **Generate ECU catalog from ODX** | 3-4 weeks | Requires licensed ODX — runtime import only |
 | **Auto-generate DID/PID models** | 1 week | T4 templates or source generators from CSV/JSON |
@@ -129,7 +154,7 @@ interface IActiveLink {
 |------|----------------|---------|-------------|
 | **ISO-TP Stack** | Port `python-can-isotp` | MIT | Core transport layer |
 | **UDS Services** | Port `python-udsoncan` | MIT | `AudiAI.Communication/Uds/` |
-| **OBD-II PIDs** | Port `python-OBD` PID db | MIT | `AudiAI.Core/ObdII/` |
+| **OBD-II PIDs** | Extend existing decoder | [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) | `AudiAI.Core/ObdII/` |
 | **CAN Interface (PC)** | `PCAN-Basic` / `Kvaser` | Proprietary | Hardware-specific adapters |
 | **J2534** | Current `J2534NativeApi` | — | Keep, improve filter handling |
 | **D-PDU** | Current `PduApi` | — | Keep, add async wrapper |
@@ -152,12 +177,17 @@ interface IActiveLink {
 ## Immediate Next Steps (Priority Order)
 
 1. **Fix `request + 8` hardcoding** — Use profile address pairs (blocks J2534 multi-ECU)
-2. **Add URID table per ECU** — Enable non-engine ECU reads on VAS
-3. **Implement KWP2000 0x1A/0x22** — Unlock PQ35 measuring values
-4. **Profile-driven catalog loader** — Replace static `UdsCatalogue.cs`
-5. **Adapter contract implementation** — Decouple diagnostic logic from transport
-6. **Port python-udsoncan ISO-TP** — Replace custom framing with proven implementation
-7. **VCDS label parser** — Build measuring value catalog from 1,189 .lbl files
+2. **Add URID table per ECU (ISO-TP)** — Enable non-engine ECU reads on VAS
+3. **Profile-driven catalog loader** — Replace static `UdsCatalogue.cs`
+4. **Adapter contract implementation** — Decouple diagnostic logic from transport
+5. **Obtain KWP2000 service evidence** — DTC read, MWB read, VIN read for BSE/SIMOS71 (ODIS/VCDS reference logs)
+6. **Async D-PDU with cancellation** — Wrap native calls with `PDUCancelComPrimitive`
+7. **Port python-udsoncan UDS services** — Replace custom services with proven implementation
+8. **Port python-can-isotp ISO-TP** — Replace custom framing with proven implementation
+9. **VCDS label parser** — Build measuring value catalog from 1,189 .lbl files
+
+### ✅ COMPLETED (Checkpoint `e0ed0b4`)
+- **TP2.0 transport + KWP2000 `1A 9B` identification** — Physically verified on BSE/SIMOS71
 
 ---
 

@@ -15,6 +15,8 @@ public static class ObdIIMode
     /// <summary>Pending diagnostic trouble codes.</summary>
     public const byte ShowPendingDTCs = 0x07;
 
+    public static bool IsDtcRead(byte mode) => mode is ShowConfirmedDTCs or ShowPendingDTCs;
+
     /// <summary>Vehicle information (VIN, calibration IDs).</summary>
     public const byte RequestVehicleInformation = 0x09;
 

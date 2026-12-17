@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AudiAI.Core\AudiAI.Core.csproj" />
+    <ProjectReference Include="..\..\src\AudiAI.Communication\AudiAI.Communication.csproj" />
   </ItemGroup>
 
 </Project>

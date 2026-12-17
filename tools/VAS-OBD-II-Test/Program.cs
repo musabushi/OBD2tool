@@ -11,6 +11,23 @@ class Program
 
     static async Task Main(string[] args)
     {
+        if (args is ["--dpdu-read", .. var options])
+        {
+            Environment.ExitCode = await DpduObdValidation.RunAsync(options);
+            return;
+        }
+        if (args is ["--help"])
+        {
+            Console.WriteLine(DpduObdValidation.Usage);
+            return;
+        }
+        if (args.Length != 0)
+        {
+            Console.Error.WriteLine(DpduObdValidation.Usage);
+            Environment.ExitCode = 2;
+            return;
+        }
+
         Console.WriteLine("=== VAS 6154A OBD-II Test (TCP/DoIP) ===");
         Console.WriteLine($"Ansluter till {Host}:{Port}...");
         Console.WriteLine();

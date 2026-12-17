@@ -24,16 +24,9 @@ activation:
 | .lbl files | `C:\Ross-Tech\VCDS\Labels\` | 1,189 files: measuring block groups, fields, text ranges | ✅ `VagLabelFileParser` + `VagLabelLibrary` implemented |
 | .clb files | Same directory | 1,818 files: encrypted adaptation/coding | ❌ Not readable (encrypted) |
 
-### PQ35 Platform (A3 8P BGU Baseline) — Verified
-| Logical Block | Physical Req | Physical Resp | Protocol | Source |
-|---------------|--------------|---------------|----------|--------|
-| 01 Engine | 0x7E0 | 0x7E8 | KWP2000/TP2.0 | ODIS engine.log 2026-12-13 |
-| 19 Gateway | 0x7ED / 0x7F0 | 0x7ED / 0x7F0 | UDS | ODIS engine.log 2026-12-13 |
-| 03 ABS | 0x7E2 | 0x7E2+8 | UDS | UdsCatalogue.cs (unverified) |
-| 15 Airbag | 0x7F1 | 0x7F1+8 | UDS | UdsCatalogue.cs (unverified) |
-| 17 Cluster | 0x7F2 | 0x7F2+8 | UDS | UdsCatalogue.cs (unverified) |
+### ODIS reference and physical routes
 
-> **Note**: Address `00` in AutoScan.txt means "full scan all addresses" for PQ35/MQB.
+ODIS records ECU 01 as BSE/SIMOS71 over KWP2000/TP2.0 and identifies logical gateway address 19. The older BGU-labeled USB run has no verified vehicle identity. The ODIS log and the MDF emission default `0x7E0/0x7E8` cannot certify the TP2.0 route or a gateway pair. Treat VCDS block numbers and static catalog candidates as metadata. Require profile-, ECU- and protocol-specific address evidence before sending. [T1 vehicle and addressing evidence](../../../docs/research/T1-PROTOCOL-VALIDATION.md)
 
 ### VAG Measuring Values — Constraints
 - `.lbl` files provide **metadata only**: group number, field names, component refs, text ranges
@@ -43,9 +36,9 @@ activation:
 ### Protocol Separation (Mandatory)
 | Layer | Protocols | Ownership |
 |-------|-----------|-----------|
-| Transport | CAN (ISO-TP), K-Line, DoIP | Adapter/Communication |
+| Transport | ISO-TP, VW TP1.6/TP2.0, K-Line, DoIP | Adapter/Communication |
 | Diagnostic | UDS (ISO 14229), KWP2000 (ISO 14230), OBD-II (SAE J1979) | Communication/Core |
-| VAG-Specific | TP2.0 (MSP_VW2000LP_on_TP20), TP1.6, Measuring Blocks | Vehicle/Profiles |
+| VAG definitions | Measuring blocks and variant-specific data | Vehicle/Profiles |
 
 ## Recommended Implementation Workflows
 
@@ -53,7 +46,7 @@ activation:
 ```csharp
 // Input: VehicleProfile (platform, engine code, model year)
 // Output: List<EcuDefinition> with physical request/response IDs
-// Source: AutoScan.txt chassis code + VCDS label redirects by part number
+// Source: verified vehicle-specific transport routes. AutoScan.txt and labels supply catalog metadata.
 ```
 
 ### 2. Measuring Block Lookup

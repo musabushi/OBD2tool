@@ -5,8 +5,12 @@
         Title="DiagCore AI" Icon="Assets/Brand/diagcore.ico"
         Width="1360" Height="850" MinWidth="620" MinHeight="380"
         WindowStartupLocation="CenterScreen" SizeChanged="OnShellSizeChanged"
+        WindowStyle="None" AllowsTransparency="False"
         Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="{StaticResource DefaultFontFamily}" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="58" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" />
+    </WindowChrome.WindowChrome>
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="ShellVisible" />
         <Style TargetType="ScrollBar" BasedOn="{StaticResource WorkspaceScrollBar}" />
@@ -30,42 +34,107 @@
         </Grid.RowDefinitions>
 
         <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="0,0,0,1" Padding="15,8,15,8">
+                BorderThickness="0,0,0,1" Padding="14,6,0,6">
             <DockPanel LastChildFill="True">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource ShellCommand}" Command="{Binding ToggleLanguageCommand}"
-                            Content="{Binding LanguageLabel}" ToolTip="{Binding Text[Shell_Language]}"
-                            AutomationProperties.Name="{Binding Text[Shell_Language]}" />
-                    <Button Style="{StaticResource ShellCommand}" Command="{Binding ToggleThemeCommand}"
-                            ToolTip="{Binding Text[Shell_Theme]}" AutomationProperties.Name="{Binding Text[Shell_Theme]}">
-                        <TextBlock Text="&#xE790;" Style="{StaticResource ShellIcon}" />
-                    </Button>
-                    <Button Style="{StaticResource ShellCommand}" Command="{Binding NavigateToCommand}" CommandParameter="settings"
-                            ToolTip="{Binding Text[Nav_Settings]}" AutomationProperties.Name="{Binding Text[Nav_Settings]}">
-                        <TextBlock Text="&#xE713;" Style="{StaticResource ShellIcon}" />
-                    </Button>
-                </StackPanel>
-
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,19,0">
-                    <Image Width="35" Height="35" Source="Assets/Brand/diagcore-icon.png" />
-                    <TextBlock Text="DiagCore AI" FontSize="20" FontWeight="SemiBold" Margin="9,0,0,1"
-                               VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" />
-                </StackPanel>
-
-                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,5,0">
-                    <StackPanel Margin="0,3,14,3" MaxWidth="300">
-                        <TextBlock Text="{Binding Text[Shell_SelectedProfile]}" Style="{StaticResource WorkspaceCaption}" />
-                        <TextBlock Text="{Binding VehicleSummary}" TextTrimming="CharacterEllipsis"
-                                   ToolTip="{Binding VehicleSummary}" FontWeight="SemiBold" />
+                <!-- Right: Window caption buttons + utility controls -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,8,0"
+                                WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button Style="{StaticResource ShellCommand}" Command="{Binding ToggleLanguageCommand}"
+                                Content="{Binding LanguageLabel}" ToolTip="{Binding Text[Shell_Language]}"
+                                AutomationProperties.Name="{Binding Text[Shell_Language]}" />
+                        <Button Style="{StaticResource ShellCommand}" Command="{Binding ToggleThemeCommand}"
+                                ToolTip="{Binding Text[Shell_Theme]}" AutomationProperties.Name="{Binding Text[Shell_Theme]}">
+                            <TextBlock Text="&#xE790;" Style="{StaticResource ShellIcon}" />
+                        </Button>
+                        <Button Style="{StaticResource ShellCommand}" Command="{Binding NavigateToCommand}" CommandParameter="settings"
+                                ToolTip="{Binding Text[Nav_Settings]}" AutomationProperties.Name="{Binding Text[Nav_Settings]}">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource ShellIcon}" />
+                        </Button>
                     </StackPanel>
-                    <Border Style="{StaticResource ShellBadge}" Margin="0,3,9,3" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ShellCaptionButton}" Content="&#xE921;" Click="OnMinimizeClick"
+                            ToolTip="Minimize" AutomationProperties.Name="Minimize" VerticalAlignment="Top" />
+                    <Button Click="OnMaximizeRestoreClick" VerticalAlignment="Top">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource ShellCaptionButton}">
+                                <Setter Property="Content" Value="&#xE922;" />
+                                <Setter Property="ToolTip" Value="Maximize" />
+                                <Setter Property="AutomationProperties.Name" Value="Maximize" />
+                                <Style.Triggers>
+                                    <DataTrigger Value="Maximized"
+                                                 Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}">
+                                        <Setter Property="Content" Value="&#xE923;" />
+                                        <Setter Property="ToolTip" Value="Restore" />
+                                        <Setter Property="AutomationProperties.Name" Value="Restore" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Style="{StaticResource ShellCloseButton}" Content="&#xE8BB;" Click="OnCloseClick"
+                            ToolTip="Close" AutomationProperties.Name="Close" VerticalAlignment="Top" />
+                </StackPanel>
+
+                <!-- Left: DiagCore AI Motorsport Branding -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
+                    <Image Width="34" Height="34" Source="Assets/Brand/diagcore-icon.png" VerticalAlignment="Center" />
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="6" Height="6" Margin="0,0,6,0">
+                            <TextBlock Text="DiagCore " FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="AI" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="Professional Automotive Diagnostics" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,-2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Center: Motorsport Status Pills -->
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <!-- Vehicle Pill -->
+                    <Border Style="{StaticResource ShellHeaderPill}" Margin="0,2,8,2" MaxWidth="260"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text[Shell_SelectedProfile]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding VehicleSummary}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding VehicleSummary}" FontWeight="SemiBold" FontSize="12"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Adapter Pill -->
+                    <Border Style="{StaticResource ShellHeaderPill}" Margin="0,2,8,2" MaxWidth="200"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text[Shell_Adapter]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding ActiveAdapterLabel}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding ActiveAdapter}" FontWeight="SemiBold" FontSize="12"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       AutomationProperties.Name="{Binding Text[Shell_Adapter]}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Protocol Pill -->
+                    <Border Style="{StaticResource ShellHeaderPill}" Margin="0,2,8,2" MaxWidth="160"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text[Shell_Protocol]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding ProtocolText}" TextTrimming="CharacterEllipsis"
+                                       FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Connection Status Pill -->
+                    <Border Style="{StaticResource ShellHeaderPill}" Margin="0,2,8,2"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Margin="0,0,8,0">
                                 <Ellipse.Style>
                                     <Style TargetType="Ellipse">
-                                        <Setter Property="Fill" Value="{DynamicResource TextSecondaryBrush}" />
+                                        <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding HasOpenSession}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
                                                 <Setter Property="Fill" Value="{DynamicResource SecondaryBrush}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding HasConnectionError}" Value="True">
@@ -75,17 +144,13 @@
                                     </Style>
                                 </Ellipse.Style>
                             </Ellipse>
-                            <TextBlock Text="{Binding SessionStatus}" ToolTip="{Binding ConnectionDetail}" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding Text[Shell_Session]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding SessionStatus}" ToolTip="{Binding ConnectionDetail}"
+                                           FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </StackPanel>
                         </StackPanel>
                     </Border>
-                    <TextBlock Text="{Binding ActiveAdapterLabel}" Margin="0,4,10,4" MaxWidth="185"
-                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding ActiveAdapter}"
-                               AutomationProperties.Name="{Binding Text[Shell_Adapter]}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,3,8,3" VerticalAlignment="Center"
-                                ToolTip="{Binding BatterySourceText}">
-                        <TextBlock Text="&#xE850;" Style="{StaticResource ShellIcon}" Margin="0,0,6,0" />
-                        <TextBlock Text="{Binding BatteryVoltageText}" FontWeight="SemiBold" />
-                    </StackPanel>
                 </WrapPanel>
             </DockPanel>
         </Border>
@@ -129,9 +194,23 @@
                             <GroupStyle>
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
-                                        <Border Style="{StaticResource ExpandedNavigation}" Margin="8,10,0,3">
-                                            <TextBlock Text="{Binding Name.Title}" FontSize="11" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <Border Style="{StaticResource ExpandedNavigation}" Margin="6,8,0,2">
+                                            <ToggleButton Style="{StaticResource NavGroupHeader}"
+                                                          IsChecked="{Binding Name.IsExpanded, Mode=TwoWay}"
+                                                          AutomationProperties.Name="{Binding Name.Title}"
+                                                          ToolTip="{Binding Name.Title}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Name.Title}" FontSize="11" FontWeight="SemiBold"
+                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name.Chevron}" FontFamily="{StaticResource ShellIconFont}"
+                                                               FontSize="9" Margin="8,0,2,0"
+                                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                                </Grid>
+                                            </ToggleButton>
                                         </Border>
                                     </DataTemplate>
                                 </GroupStyle.HeaderTemplate>
@@ -195,32 +274,53 @@
         </Grid>
 
         <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="0,1,0,0" Padding="14,5">
-            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
-                    <TextBlock Text="{Binding Text[Shell_Adapter]}" Style="{StaticResource ShellStatusLabel}" Margin="0,0,5,0" />
-                    <TextBlock Text="{Binding ActiveAdapter, TargetNullValue=—}" TextTrimming="CharacterEllipsis"
-                               MaxWidth="190" ToolTip="{Binding ActiveAdapter}" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
-                    <TextBlock Text="{Binding Text[Shell_Protocol]}" Style="{StaticResource ShellStatusLabel}" Margin="0,0,5,0" />
-                    <TextBlock Text="{Binding ProtocolText}" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
-                    <TextBlock Text="{Binding Text[Shell_Session]}" Style="{StaticResource ShellStatusLabel}" Margin="0,0,5,0" />
-                    <TextBlock Text="{Binding SessionStatus}" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
-                    <TextBlock Text="{Binding Text[Battery_Voltage]}" Style="{StaticResource ShellStatusLabel}" Margin="0,0,5,0" />
-                    <TextBlock Text="{Binding BatteryVoltageText}" Margin="0,0,5,0" />
-                    <TextBlock Text="{Binding BatterySourceText}" Style="{StaticResource ShellStatusLabel}" />
-                </StackPanel>
-                <TextBlock Text="{Binding Text[Shell_LogConfigured]}" Style="{StaticResource ShellStatusLabel}"
-                           Margin="0,2,16,2" />
-                <TextBlock Text="{Binding Text[Shell_ConnectionError]}" Foreground="{DynamicResource DangerBrush}"
-                           ToolTip="{Binding ConnectionDetail}" Margin="0,2,0,2"
-                           Visibility="{Binding HasConnectionError, Converter={StaticResource ShellVisible}}" />
-            </WrapPanel>
+                BorderThickness="0,1,0,0" Padding="14,6">
+            <DockPanel LastChildFill="True">
+                <TextBlock DockPanel.Dock="Right" Text="DiagCore AI" Style="{StaticResource ShellStatusLabel}"
+                           Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2" VerticalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasOpenSession}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                        </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource SecondaryBrush}" />
+                                            </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasConnectionError}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding SessionStatus}" FontWeight="SemiBold" FontSize="11" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
+                        <TextBlock Text="{Binding Text[Shell_Adapter]}" Style="{StaticResource ShellStatusLabel}" Margin="0,0,5,0" />
+                        <TextBlock Text="{Binding ActiveAdapter, TargetNullValue=—}" TextTrimming="CharacterEllipsis"
+                                   MaxWidth="190" ToolTip="{Binding ActiveAdapter}" FontSize="11" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
+                        <TextBlock Text="{Binding Text[Shell_Protocol]}" Style="{StaticResource ShellStatusLabel}" Margin="0,0,5,0" />
+                        <TextBlock Text="{Binding ProtocolText}" FontSize="11" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
+                        <TextBlock Text="{Binding Text[Battery_Voltage]}" Style="{StaticResource ShellStatusLabel}" Margin="0,0,5,0" />
+                        <TextBlock Text="{Binding BatteryVoltageText}" Margin="0,0,5,0" FontSize="11" />
+                        <TextBlock Text="{Binding BatterySourceText}" Style="{StaticResource ShellStatusLabel}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Text[Shell_LogConfigured]}" Style="{StaticResource ShellStatusLabel}"
+                               Margin="0,2,16,2" />
+                    <TextBlock Text="{Binding Text[Shell_ConnectionError]}" Foreground="{DynamicResource DangerBrush}"
+                               ToolTip="{Binding ConnectionDetail}" Margin="0,2,0,2" FontSize="11"
+                               Visibility="{Binding HasConnectionError, Converter={StaticResource ShellVisible}}" />
+                </WrapPanel>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

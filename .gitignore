@@ -17,6 +17,10 @@ logs/
 .opencode/
 vas-usb-investigation.txt
 
+# Lokalt testdata: per-sessionskataloger, insamlade loggar och bevis
+# (aldrig VIN, serienummer eller fångad trafik i Git)
+local/
+
 
 # macOS metadata
 ._*

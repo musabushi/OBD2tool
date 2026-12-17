@@ -101,28 +101,37 @@ public sealed partial class MainViewModel : ObservableObject
         [
             new("dashboard", "Nav_Dashboard", "\uE80F", dashboard, overview),
             new("vehicleselection", "Nav_VehicleSelection", "\uE804", vehicleSelection, overview),
-            new("vehicle", "Nav_Vehicle", "\uE804", vehicle, overview),
+            new("vehicle", "Nav_Vehicle", "\uE946", vehicle, overview),
             new("autoscan", "Nav_AutoScan", "\uE721", autoScan, diagnostic),
+            new("hardware", "Nav_Hardware", "\uE88E", interfaces, diagnostic),
             new("controlunits", "Nav_ControlUnits", "\uE950", vag, diagnostic),
             new("faultcodes", "Nav_FaultCodes", "\uE7BA", diagnostics, diagnostic),
             new("livedata", "Nav_LiveData", "\uE9D2", liveData, diagnostic),
             new("freezeframe", "Nav_FreezeFrame", "\uE8B3", freezeFrame, diagnostic),
             new("readiness", "Nav_Readiness", "\uE9D5", readiness, diagnostic),
-            new("ecuid", "Nav_EcuId", "\uE946", ecuIdentification, diagnostic),
+            new("ecuid", "Nav_EcuId", "\uE8A5", ecuIdentification, diagnostic),
             new("obdii", "Nav_ObdII", "\uE90F", obdII, diagnostic),
             new("measuring", "Nav_Measuring", "\uE9D2", null, advanced),
             new("ecucoding", "Nav_ECUCoding", "\uE943", ecuCoding, advanced, enabled: false),
-            new("adaptations", "Nav_Adaptations", "\uE713", adaptations, advanced, enabled: false),
+            new("adaptations", "Nav_Adaptations", "\uE945", adaptations, advanced, enabled: false),
             new("basicsettings", "Nav_BasicSettings", "\uE9E9", null, advanced),
             new("outputtests", "Nav_OutputTests", "\uE768", null, advanced),
             new("servicefunctions", "Nav_ServiceFunctions", "\uE90F", null, advanced),
             new("aimechanic", "Nav_AIMechanic", "\uE99A", aiMechanic, intelligence),
             new("reports", "Nav_Reports", "\uE9F9", reports, intelligence),
             new("history", "Nav_History", "\uE81C", history, intelligence, enabled: false),
-            new("hardware", "Nav_Hardware", "\uE88E", interfaces, system),
             new("protocol", "Nav_Protocol", "\uE756", null, system),
             new("settings", "Nav_Settings", "\uE713", settings, system)
         ];
+
+        foreach (var page in Pages)
+        {
+            page.Group.Register(page);
+        }
+
+        // Planned, unavailable features start collapsed so the available diagnostics fit
+        // without scrolling; every page stays in Pages and stays reachable by command.
+        advanced.IsExpanded = false;
 
         SelectedPage = Pages[0];
         _interfaces.Interfaces.CollectionChanged += (_, _) => UpdateSummaries();
@@ -152,7 +161,10 @@ public sealed partial class MainViewModel : ObservableObject
         // is already open — it never opens one by itself.
         _batteryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _batteryTimer.Tick += async (_, _) => await RefreshBatteryAsync();
-        _batteryTimer.Start();
+        if (!_interfaces.IsQualification)
+        {
+            _batteryTimer.Start();
+        }
     }
 
     private void InvalidateDiagnosticResults()
@@ -161,7 +173,10 @@ public sealed partial class MainViewModel : ObservableObject
         _vag.ApplyScan(null);
         _autoScan.ResetWorkspace();
         _diagnostics.ResetWorkspace();
-        _liveData.ResetWorkspace();
+        if (_workspace?.HasSession == true)
+            _liveData.OnSessionStarted(_workspace.Session!.Id, _workspace.IsSimulated);
+        else
+            _liveData.ResetWorkspace();
         _aiMechanic.ResetWorkspace();
         ApplyBattery(BatteryGauge.Compute(null));
     }
@@ -216,7 +231,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     public async Task RefreshBatteryAsync()
     {
-        if (_refreshingBattery)
+        if (_interfaces.IsQualification || _refreshingBattery)
         {
             return;
         }
@@ -271,6 +286,15 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedPageChanged(NavigationEntry? value)
     {
+        if (_interfaces.IsQualification)
+        {
+            if (value?.Key == "hardware")
+            {
+                _ = _interfaces.RefreshAsync();
+            }
+            return;
+        }
+
         // Auto Scan (new dedicated page)
         if (value?.Key == "autoscan")
         {
@@ -282,6 +306,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (value?.Key == "livedata")
         {
             // En gång när sidan visas; pollingen startas manuellt med knappen.
+            _liveData.SetSessionState(HasOpenSession, _workspace?.IsSimulated == true);
             _ = _liveData.RefreshStateAsync();
         }
 

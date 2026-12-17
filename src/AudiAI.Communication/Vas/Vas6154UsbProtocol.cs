@@ -81,7 +81,7 @@ internal sealed class Vas6154UsbProtocol : IDisposable
             return ObdIIResult.Failed(message.Message);
         }
 
-        return ObdResponseParser.Parse(message.Value!, request.Mode);
+        return ObdResponseParser.Parse(message.Value!, request.Mode, ObdRequestCanId + 8);
     }
 
     /// <summary>Sends a read-only UDS request (0x22 / 0x19 0x02) and returns the raw response.</summary>

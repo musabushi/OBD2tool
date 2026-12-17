@@ -22,6 +22,10 @@ public interface IDiagnosticSessionManager
         string interfaceId,
         CancellationToken ct = default);
 
+    /// <summary>Opens the qualified VW OS TP2.0 channel on an explicitly selected VAS USB interface.</summary>
+    Task<IKwpIdentificationSession> OpenQualifiedTp20Session(string interfaceId, CancellationToken ct = default) =>
+        Task.FromException<IKwpIdentificationSession>(new NotSupportedException("VW TP 2.0 saknas."));
+
     /// <summary>Opens a USB session for VAS 6154 using a specific device path.</summary>
     Task<IDiagnosticSession> OpenUsbSessionAsync(
         string interfaceId,
@@ -32,6 +36,10 @@ public interface IDiagnosticSessionManager
     Task CloseSession(
         string interfaceId,
         CancellationToken ct = default);
+
+    /// <summary>Closes this session only if it still owns the interface.</summary>
+    Task CloseSessionIfCurrentAsync(string interfaceId, IDiagnosticSession expected, CancellationToken ct = default) =>
+        Task.FromException(new NotSupportedException("Villkorad sessionsstängning saknas."));
 
     /// <summary>
     /// Returns true if a session is bound to <paramref name="interfaceId"/> and its

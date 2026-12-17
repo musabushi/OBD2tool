@@ -44,6 +44,22 @@ internal static class PduStructs
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct ResourceIdItem
+    {
+        public uint ItemType;
+        public uint NumModules;
+        public IntPtr ModuleResources;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ResourceIdItemData
+    {
+        public uint HMod;
+        public uint NumIds;
+        public IntPtr ResourceIds;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct PduFlagData
     {
         public uint NumFlagBytes;

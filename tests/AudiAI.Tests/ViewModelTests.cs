@@ -5,6 +5,7 @@ using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
 using AudiAI.AI;
 using AudiAI.Communication.ObdII;
+using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Uds;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
@@ -31,11 +32,11 @@ public sealed class ViewModelTests
         StatusReason = "Testorsak"
     };
 
-    internal static MainViewModel CreateMain(InterfacesViewModel? interfaces = null)
+    internal static MainViewModel CreateMain(InterfacesViewModel? interfaces = null, IDiagnosticSessionManager? manager = null)
     {
         interfaces ??= new InterfacesViewModel(new FakeDiscoveryService());
         var registry = VehicleProfileRegistry.CreateDefault();
-        var fakeSessions = new FakeDiagnosticSessionManager();
+        var fakeSessions = manager ?? new FakeDiagnosticSessionManager();
         var fakeUds = new UdsService(fakeSessions);
         var autoScan = new AutoScanViewModel(
             new AutoScanService(fakeUds, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
@@ -85,7 +86,8 @@ public sealed class ViewModelTests
                 new UdsService(fakeSessions),
                 new StubObdIIClient(),
                 new LocalizationService()),
-            fakeSessions);
+            fakeSessions,
+            workspace: manager is null ? null : new DiagnosticWorkspace(registry, manager));
     }
 
     private sealed class StubObdIIClient : IOBDIIClient
@@ -210,7 +212,11 @@ public sealed class ViewModelTests
         var viewModel = CreateMain(interfaces);
         var liveData = viewModel.Pages.First(p => p.Key == "livedata").ViewModel as LiveDataViewModel;
         Assert.NotNull(liveData);
-        await liveData!.StartPollingCommand.ExecuteAsync(null);
+
+        // The shell now gates reads on a known session state. Mark the test session open so
+        // this test keeps exercising navigation, not the disconnected presentation rule.
+        liveData!.SetSessionState(open: true, simulated: false);
+        await liveData.StartPollingCommand.ExecuteAsync(null);
         Assert.True(liveData.IsPolling);
 
         viewModel.SelectedPage = viewModel.Pages.First(p => p.Key == "livedata");
@@ -279,7 +285,7 @@ public sealed class ViewModelTests
     {
         var registry = VehicleProfileRegistry.CreateDefault();
         Assert.Null(registry.SelectedProfile);
-        Assert.Equal(5, registry.Profiles.Count);
+        Assert.Equal(6, registry.Profiles.Count);
     }
 
     [Fact]
@@ -374,18 +380,19 @@ public sealed class ViewModelTests
         var dashboard = new DashboardViewModel(registry, null, new LocalizationService());
         var vehicleView = new VehicleViewModel(registry, new LocalizationService());
 
-        // Select first profile
+        // Select first profile (BGU)
         registry.SelectProfile(registry.Profiles[0].EngineCode ?? "");
         Assert.NotNull(registry.SelectedProfile);
         Assert.Equal(registry.Profiles[0].Manufacturer + " " + registry.Profiles[0].Model, dashboard.VehicleTitle);
         Assert.NotEmpty(vehicleView.Sensors);
 
-        // Select second profile
+        // Select second profile (BSE) - same model, different engine code
         registry.SelectProfile(registry.Profiles[1].EngineCode ?? "");
         Assert.NotNull(registry.SelectedProfile);
         Assert.Equal(registry.Profiles[1].Manufacturer + " " + registry.Profiles[1].Model, dashboard.VehicleTitle);
         Assert.NotEmpty(vehicleView.Sensors);
-        Assert.DoesNotContain(registry.Profiles[0].Model, dashboard.VehicleTitle);
+        // Engine code should change from BGU to BSE
+        Assert.DoesNotContain(registry.Profiles[0].EngineCode, dashboard.VehicleSubtitle);
     }
 
     [Fact]

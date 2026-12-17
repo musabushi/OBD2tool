@@ -34,10 +34,32 @@ public sealed class LiveDataViewModelTests
 
     private static ObdIIRequest Mode01(byte pid) => new(ObdIIMode.ShowCurrentData, pid);
 
+    private static ObdIIResponse BitmapBlock(byte blockPid, params byte[] pids) =>
+        new(0x41, blockPid, BuildBitmapForBlock(blockPid, pids));
+
+    private static byte[] BuildBitmapForBlock(byte blockPid, byte[] pids)
+    {
+        var bitmap = new byte[4];
+        foreach (var pid in pids)
+        {
+            var blockBase = ObdPidSupport.BlockPidFor(pid);
+            if (blockBase != blockPid) continue; // PID not in this block
+            var index = pid - blockBase - 1;
+            bitmap[index / 8] |= (byte)(0x80 >> (index % 8));
+        }
+        return bitmap;
+    }
+
     private static (LiveDataViewModel vm, FakeObdClient client) CreateVm(
         IReadOnlyList<SensorDefinition> sensors, bool open = true)
     {
         var client = new FakeObdClient { IsOpen = open };
+        // Advertise PID 0x00 support for all tested PIDs in block 0x00 (0x01-0x20)
+        var allPids = sensors.Where(s => s.ObdPid is >= 0x01 and <= 0x20).Select(s => (byte)s.ObdPid!.Value).ToArray();
+        if (allPids.Length > 0)
+        {
+            client.Responses[Mode01(0x00)] = BitmapBlock(0x00, allPids);
+        }
         var vm = new LiveDataViewModel(new LiveDataService(client), sensors);
         return (vm, client);
     }

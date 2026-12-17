@@ -1,0 +1,5 @@
+{
+  "$schema": "https://xunit.net/schema/current/xunit.runner.schema.json",
+  "testTimeout": "00:05:00",
+  "parallelizeTestCollections": false
+}
