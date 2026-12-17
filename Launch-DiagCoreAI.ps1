@@ -1,23 +1,14 @@
-<# 
-.SYNOPSIS
-    Launches the DiagCore AI unified diagnostic application with the required x86 J2534 host.
+# Launch-DiagCoreAI.ps1
+# Launches the DiagCore AI unified diagnostic application with the required x86 J2534 host.
+# Launcher-specific arguments (consumed by this script):
+#   --simulate       Enable simulator mode (forwarded to app)
+#   --no-splash      Disable splash screen (forwarded to app)
+#   --log-level=X    Set log level (forwarded to app)
+# All other arguments are forwarded unchanged to the application.
 
-.DESCRIPTION
-    This launcher resolves the correct Release application executable and the published
-    x86 J2534 host from the integrated repository. It does not rely on executable files
-    from other worktrees.
-
-.NOTES
-    Author: DiagCore AI Integration
-    Version: 1.0
-    Requires: .NET 10 SDK, Windows 10/11 x64
-#>
-
-param(
-    [switch]$Simulate,
-    [switch]$NoSplash,
-    [string]$LogLevel = "Information"
-)
+# Remove CmdletBinding to allow arbitrary arguments via $args
+# [CmdletBinding()]
+param()
 
 $ErrorActionPreference = "Stop"
 
@@ -40,6 +31,39 @@ $HostExe = Join-Path $RepoRoot "artifacts\j2534host\AudiAI.J2534Host.exe"
 # Alternative host location (per-user install fallback)
 $UserHostExe = Join-Path $env:LOCALAPPDATA "AudiAIDiagnostic\j2534host\AudiAI.J2534Host.exe"
 
+# Parse arguments: separate launcher flags from application flags
+$AppArgs = @()
+$i = 0
+while ($i -lt $args.Count) {
+    $arg = $args[$i]
+    if ($arg -eq "--simulate") {
+        $AppArgs += "--simulate"
+        $i++
+    }
+    elseif ($arg -eq "--no-splash") {
+        $AppArgs += "--no-splash"
+        $i++
+    }
+    elseif ($arg -like "--log-level*") {
+        # Support both --log-level=Value and --log-level Value
+        if ($arg -like "--log-level=*") {
+            $AppArgs += $arg
+        }
+        elseif ($i + 1 -lt $args.Count -and $args[$i + 1] -notlike "--*") {
+            $AppArgs += "--log-level=$($args[$i + 1])"
+            $i += 2
+        }
+        else {
+            throw "Missing value for --log-level"
+        }
+    }
+    else {
+        # Forward all other arguments unchanged (including --qualify-*, --simulate when passed directly, etc.)
+        $AppArgs += $arg
+        $i++
+    }
+}
+
 Write-Host "=== DiagCore AI Unified Launcher ===" -ForegroundColor Cyan
 Write-Host "Repository: $RepoRoot" -ForegroundColor Gray
 Write-Host "Configuration: $Configuration" -ForegroundColor Gray
@@ -53,17 +77,17 @@ if (-not (Test-Path $AppExe)) {
         throw "Failed to build application executable"
     }
 }
-Write-Host "✓ Application: $AppExe" -ForegroundColor Green
+Write-Host "[OK] Application: $AppExe" -ForegroundColor Green
 
 # Verify J2534 host executable exists
 $HostExeResolved = $null
 if (Test-Path $HostExe) {
     $HostExeResolved = $HostExe
-    Write-Host "✓ J2534 Host (repo artifacts): $HostExe" -ForegroundColor Green
+    Write-Host "[OK] J2534 Host (repo artifacts): $HostExe" -ForegroundColor Green
 }
 elseif (Test-Path $UserHostExe) {
     $HostExeResolved = $UserHostExe
-    Write-Host "✓ J2534 Host (user install): $UserHostExe" -ForegroundColor Green
+    Write-Host "[OK] J2534 Host (user install): $UserHostExe" -ForegroundColor Green
 }
 else {
     Write-Warning "J2534 host not found at expected locations"
@@ -71,7 +95,7 @@ else {
     dotnet publish $HostProject -c $Configuration -r $RuntimeId --self-contained true -p:PublishSingleFile=true -o (Split-Path $HostExe)
     if (Test-Path $HostExe) {
         $HostExeResolved = $HostExe
-        Write-Host "✓ J2534 Host built: $HostExe" -ForegroundColor Green
+        Write-Host "[OK] J2534 Host built: $HostExe" -ForegroundColor Green
     }
     else {
         throw "Failed to build J2534 host executable"
@@ -85,16 +109,10 @@ $machine = [BitConverter]::ToUInt16($peBytes, $peOffset + 4)
 if ($machine -ne 0x014C) {
     throw "J2534 host is not a 32-bit executable (machine: 0x$($machine.ToString('X4')))"
 }
-Write-Host "✓ J2534 Host verified as 32-bit (IMAGE_FILE_MACHINE_I386)" -ForegroundColor Green
+Write-Host "[OK] J2534 Host verified as 32-bit (IMAGE_FILE_MACHINE_I386)" -ForegroundColor Green
 
 # Set environment variable for J2534 host resolution
 $env:AUDIAI_J2534_HOST_EXE = $HostExeResolved
-
-# Build application arguments
-$AppArgs = @()
-if ($Simulate) { $AppArgs += "--simulate" }
-if ($NoSplash) { $AppArgs += "--no-splash" }
-$AppArgs += "--log-level=$LogLevel"
 
 Write-Host ""
 Write-Host "Launching DiagCore AI..." -ForegroundColor Cyan
