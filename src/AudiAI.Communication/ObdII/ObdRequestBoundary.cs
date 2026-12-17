@@ -20,12 +20,16 @@ public sealed class ObdRequestBoundary : IOBDIIClient, IObdSessionContext, IDisp
     private int? _responderCanId;
     private bool _discoveryComplete;
 
-    public ObdRequestBoundary(IOBDIIClient client) =>
+    public ObdRequestBoundary(IOBDIIClient client)
+    {
         _inner = client ?? throw new ArgumentNullException(nameof(client));
+    }
 
     /// <summary>Avoids nesting boundaries and therefore avoids duplicate discovery requests.</summary>
     public static IOBDIIClient Ensure(IOBDIIClient client) =>
-        client is ObdRequestBoundary ? client : new ObdRequestBoundary(client);
+        client is ObdRequestBoundary existing
+            ? existing
+            : new ObdRequestBoundary(client);
 
     public bool IsOpen => _inner.IsOpen;
 
@@ -71,6 +75,10 @@ public sealed class ObdRequestBoundary : IOBDIIClient, IObdSessionContext, IDisp
         try
         {
             SynchronizeSession();
+
+            // Qualification enforcement is performed at transport boundaries (Vas6154PduSession, J2534DiagnosticSession, BridgeServer).
+            // ObdRequestBoundary focuses on bitmap discovery, responder validation, and session tracking.
+
             if (request.Mode != ObdIIMode.ShowCurrentData)
             {
                 return await SendRawAsync(request, timeout, cancellationToken, validateMode01: false)
@@ -238,10 +246,10 @@ public sealed class ObdRequestBoundary : IOBDIIClient, IObdSessionContext, IDisp
             return Invalid("OBD-svaret kommer från en annan ECU än PID-stödet.");
         }
 
-        if (!_responderKnown && IsBitmapBlock(request.Pid))
+        if (!_responderKnown && IsBitmapBlock(request.Pid) && response.ResponderCanId is { } responderId)
         {
             _responderKnown = true;
-            _responderCanId = response.ResponderCanId;
+            _responderCanId = responderId;
         }
 
         return result;

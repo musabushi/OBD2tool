@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using AudiAI.Communication.Bridge;
 using AudiAI.Communication.J2534;
+using AudiAI.Communication.ObdII;
 using AudiAI.Core.Bridge;
+using AudiAI.Core.ObdII;
 
 namespace AudiAI.J2534Host;
 
@@ -46,11 +48,13 @@ internal static class Program
                     return NativeBackendNotImplemented;
                 }
 
+                var simQualContext = ParseQualificationContext(args);
                 var simulated = new BridgeServer(
                     new SimulatedPassThru(),
                     Console.In,
                     Console.Out,
-                    message => Console.Error.WriteLine(message));
+                    message => Console.Error.WriteLine(message),
+                    simQualContext);
                 await simulated.RunAsync().ConfigureAwait(false);
                 return 0;
 
@@ -76,6 +80,7 @@ internal static class Program
     private static async Task<int> RunJ2534BridgeAsync(string[] args)
     {
         var dllPath = ParseDllPath(args);
+        var qualificationContext = ParseQualificationContext(args);
 
         IPassThruApi api;
         try
@@ -92,10 +97,29 @@ internal static class Program
             api,
             Console.In,
             Console.Out,
-            message => Console.Error.WriteLine(message));
+            message => Console.Error.WriteLine(message),
+            qualificationContext);
 
         await server.RunAsync().ConfigureAwait(false);
         return 0;
+    }
+
+    private static ObdQualificationContext ParseQualificationContext(string[] args)
+    {
+        // Parse --qualify-obd2-vas or --qualify-obd2-j2534
+        var vas = args.Contains("--qualify-obd2-vas", StringComparer.Ordinal);
+        var j2534 = args.Contains("--qualify-obd2-j2534", StringComparer.Ordinal);
+
+        if (vas && j2534)
+        {
+            Console.Error.WriteLine("Fel: Både --qualify-obd2-vas och --qualify-obd2-j2534 angivna. Endast ett tillåtet.");
+            Environment.Exit(2);
+        }
+
+        var mode = vas ? ObdQualificationMode.Vas : (j2534 ? ObdQualificationMode.J2534 : ObdQualificationMode.None);
+        return mode != ObdQualificationMode.None
+            ? ObdQualificationContext.Create(mode, Guid.NewGuid(), 0) // Session ID will be updated by session
+            : ObdQualificationContext.None;
     }
 
     private static string ParseDllPath(string[] args)

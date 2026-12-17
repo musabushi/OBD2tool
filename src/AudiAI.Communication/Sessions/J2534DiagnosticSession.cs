@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
+using AudiAI.Communication.ObdII;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Bridge;
 using AudiAI.Core.Models;
@@ -22,15 +23,36 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
     private int _deviceId = -1;
     private int _channelId = -1;
     private PingResult? _bridgeInformation;
+    private ObdQualificationContext _qualificationContext = ObdQualificationContext.None;
+    private ObdScenarioAuthorization? _scenarioAuthorization;
 
     // Legislated OBD-II on a 2007 Audi A3 8P runs ISO 15765-4 on 500 kbit/s CAN.
     private const string ObdProtocol = "ISO15765";
     private const int ObdBaud = 500_000;
 
-    public J2534DiagnosticSession(BridgeClient client)
+    public J2534DiagnosticSession(BridgeClient client, ObdQualificationContext? qualificationContext = null)
     {
         _client = client ?? throw new System.ArgumentNullException(nameof(client));
         Id = Guid.NewGuid();
+        _qualificationContext = qualificationContext ?? ObdQualificationContext.None;
+        if (_qualificationContext.IsQualification)
+        {
+            _scenarioAuthorization = ObdScenarioAuthorization.For(_qualificationContext.Mode);
+        }
+    }
+
+    /// <summary>Updates the qualification context for transport-boundary enforcement.</summary>
+    internal void UpdateQualificationContext(ObdQualificationContext context)
+    {
+        _qualificationContext = context;
+        if (context.IsQualification)
+        {
+            _scenarioAuthorization = ObdScenarioAuthorization.For(context.Mode);
+        }
+        else
+        {
+            _scenarioAuthorization = null;
+        }
     }
 
     public Guid Id { get; }
@@ -149,6 +171,35 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             return ObdIIResult.Failed("Bridge process has exited.");
         }
 
+        // Qualification enforcement at transport boundary - BEFORE bridge transmission
+        // Also enforce for explicitly invalidated contexts
+        if ((_qualificationContext.IsQualification || _qualificationContext.IsInvalidated) && _scenarioAuthorization is not null)
+        {
+            var authFailure = _qualificationContext.ValidateAuthorization(
+                _scenarioAuthorization,
+                request,
+                Id,
+                J2534.IsoTpFraming.FirstObdResponseId);
+            if (authFailure is not null)
+            {
+                return authFailure;
+            }
+        }
+        // For invalidated context without scenario authorization (Mode=None), still validate
+        else if (_qualificationContext.IsInvalidated)
+        {
+            var dummyAuth = ObdScenarioAuthorization.For(ObdQualificationMode.None);
+            var authFailure = _qualificationContext.ValidateAuthorization(
+                dummyAuth,
+                request,
+                Id,
+                J2534.IsoTpFraming.FirstObdResponseId);
+            if (authFailure is not null)
+            {
+                return authFailure;
+            }
+        }
+
         try
         {
             var response = await _client.SendAsync(
@@ -207,6 +258,13 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             _deviceId = -1;
             _channelId = -1;
             return UdsResult.Failed("Bridge process has exited.");
+        }
+
+        // Qualification enforcement at transport boundary - UDS rejected during OBD-II qualification
+        if (_qualificationContext.IsQualification)
+        {
+            return UdsResult.Failed(
+                "UDS-trafik är avstängd under kontrollerad OBD-II-kvalificering. Förfrågan skickades inte.");
         }
 
         var timeoutMs = (int)Math.Max(1, (timeout ?? TimeSpan.FromSeconds(1)).TotalMilliseconds);

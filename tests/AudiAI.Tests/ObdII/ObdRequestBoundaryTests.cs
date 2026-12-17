@@ -142,11 +142,13 @@ public sealed class ObdRequestBoundaryTests
             ResponderCanId = 0x7E8
         };
         var boundary = new ObdRequestBoundary(client);
-        Assert.True((await boundary.SendRequestAsync(Mode01(0x0C))).Success);
+        var result1 = await boundary.SendRequestAsync(Mode01(0x0C));
+        Assert.True(result1.Success, $"First request failed: {result1.Message}");
 
         await boundary.CloseAsync();
         await boundary.OpenAsync();
-        Assert.True((await boundary.SendRequestAsync(Mode01(0x0C))).Success);
+        var result2 = await boundary.SendRequestAsync(Mode01(0x0C));
+        Assert.True(result2.Success, $"Second request failed: {result2.Message}");
 
         Assert.Equal([Mode01(0x00), Mode01(0x0C), Mode01(0x00), Mode01(0x0C)], client.Sent);
     }

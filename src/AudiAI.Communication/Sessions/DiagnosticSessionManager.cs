@@ -146,14 +146,24 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         IDiagnosticSession session;
         if (descriptor.Technology == "J2534")
         {
+            // Create qualification context for J2534 session
+            var j2534QualContext = _obdQualification != ObdQualificationMode.None
+                ? ObdQualificationContext.Create(_obdQualification, Guid.NewGuid(), 0) // Session ID will be updated after open
+                : ObdQualificationContext.None;
+
             session = new J2534DiagnosticSession(
-                _j2534ClientFactory(_j2534HostExePath, descriptor.LibraryPath));
+                _j2534ClientFactory(_j2534HostExePath, descriptor.LibraryPath),
+                j2534QualContext);
         }
         else if (descriptor.Technology == "VAS 6154")
         {
             // Preferred transport: VW's ISO 22900-2 D-PDU API. If it cannot open (DLL missing,
             // cable absent or module busy) fall back to the USB path, then to TCP/DoIP.
-            var pduSession = TryCreatePduSession();
+            var vasQualContext = _obdQualification != ObdQualificationMode.None
+                ? ObdQualificationContext.Create(_obdQualification, Guid.NewGuid(), 0)
+                : ObdQualificationContext.None;
+
+            var pduSession = TryCreatePduSession(vasQualContext);
             if (_obdQualification == ObdQualificationMode.Vas && pduSession is null)
             {
                 throw new NotSupportedException(
@@ -248,10 +258,51 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
     private void TrackSession(string interfaceId, IDiagnosticSession session)
     {
         _sessions[interfaceId] = session;
+
+        // Create qualification context bound to this session
+        var qualificationContext = _obdQualification != ObdQualificationMode.None
+            ? ObdQualificationContext.Create(_obdQualification, session.Id, 0) // Responder will be updated after first verified response
+            : ObdQualificationContext.None;
+
+        // Update session with qualification context (for transport boundary enforcement)
+        if (session is Vas6154PduSession vasSession)
+        {
+            vasSession.UpdateQualificationContext(qualificationContext);
+        }
+        else if (session is J2534DiagnosticSession j2534Session)
+        {
+            j2534Session.UpdateQualificationContext(qualificationContext);
+        }
+
+        // Create boundary (ObdRequestBoundary no longer uses qualification context;
+        // enforcement is at transport boundaries: Vas6154PduSession, J2534DiagnosticSession, BridgeServer)
         _obdBoundaries[interfaceId] = new ObdRequestBoundary(new SessionBoundObdClient(session));
     }
 
-    private Vas6154PduSession? TryCreatePduSession()
+    /// <summary>
+    /// Updates the qualification context for an existing session (transport boundaries only).
+    /// Called when session state changes (e.g., after successful open with actual session ID).
+    /// </summary>
+    private void UpdateSessionQualificationContext(string interfaceId, IDiagnosticSession session)
+    {
+        if (_obdQualification == ObdQualificationMode.None)
+        {
+            return;
+        }
+
+        var qualificationContext = ObdQualificationContext.Create(_obdQualification, session.Id, 0);
+
+        if (session is Vas6154PduSession vasSession)
+        {
+            vasSession.UpdateQualificationContext(qualificationContext);
+        }
+        else if (session is J2534DiagnosticSession j2534Session)
+        {
+            j2534Session.UpdateQualificationContext(qualificationContext);
+        }
+    }
+
+    private Vas6154PduSession? TryCreatePduSession(ObdQualificationContext qualificationContext)
     {
         if (_pduApiFactory is null)
         {
@@ -261,7 +312,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         try
         {
             var api = _pduApiFactory();
-            return api is null ? null : new Vas6154PduSession(api, _pduLog);
+            return api is null ? null : new Vas6154PduSession(api, _pduLog, qualificationContext: qualificationContext);
         }
         catch
         {
@@ -298,6 +349,8 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
         }
 
         TrackSession(interfaceId, session);
+        // Update qualification context with actual session ID after successful open
+        UpdateSessionQualificationContext(interfaceId, session);
         return session;
     }
 
@@ -503,6 +556,7 @@ public sealed class DiagnosticSessionManager : IDiagnosticSessionManager, IDispo
             throw new KeyNotFoundException($"No open session for interface '{interfaceId}'.");
         }
 
+        // Boundary should already exist from TrackSession; create only if missing (defensive)
         var boundary = _obdBoundaries.GetOrAdd(interfaceId, _ =>
             new ObdRequestBoundary(new SessionBoundObdClient(session)));
         return await boundary.SendRequestAsync(request, timeout, ct).ConfigureAwait(false);

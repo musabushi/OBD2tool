@@ -49,10 +49,13 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
     private bool _disposed;
     private readonly PduIsoTpServices _services;
     private string? _cleanupError;
+    private ObdQualificationContext _qualificationContext = ObdQualificationContext.None;
+    private ObdScenarioAuthorization? _scenarioAuthorization;
 
     internal Vas6154PduSession(IPduApi api, Action<string>? trace = null,
         (uint Request, uint Response)? physicalAddress = null,
-        PduIsoTpServices services = PduIsoTpServices.ObdAndUds)
+        PduIsoTpServices services = PduIsoTpServices.ObdAndUds,
+        ObdQualificationContext? qualificationContext = null)
     {
         _api = api ?? throw new ArgumentNullException(nameof(api));
         _trace = trace;
@@ -66,6 +69,26 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
             _address.Request == _address.Response)
         {
             throw new ArgumentOutOfRangeException(nameof(physicalAddress), "An explicit 11-bit physical CAN pair is required.");
+        }
+
+        _qualificationContext = qualificationContext ?? ObdQualificationContext.None;
+        if (_qualificationContext.IsQualification)
+        {
+            _scenarioAuthorization = ObdScenarioAuthorization.For(_qualificationContext.Mode);
+        }
+    }
+
+    /// <summary>Updates the qualification context for transport-boundary enforcement.</summary>
+    internal void UpdateQualificationContext(ObdQualificationContext context)
+    {
+        _qualificationContext = context;
+        if (context.IsQualification)
+        {
+            _scenarioAuthorization = ObdScenarioAuthorization.For(context.Mode);
+        }
+        else
+        {
+            _scenarioAuthorization = null;
         }
     }
 
@@ -365,6 +388,38 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        // Qualification enforcement at transport boundary - BEFORE any native transmission
+        // Also enforce for explicitly invalidated contexts
+        if ((_qualificationContext.IsQualification || _qualificationContext.IsInvalidated) && _scenarioAuthorization is not null)
+        {
+            var authFailure = _qualificationContext.ValidateAuthorization(
+                _scenarioAuthorization,
+                request,
+                Id,
+                (int?)_address.Response);
+            if (authFailure is not null)
+            {
+                _trace?.Invoke($"Kvalificering: OBD-förfrågan avvisad vid transportgräns - {authFailure.Message}");
+                return authFailure;
+            }
+        }
+        // For invalidated context without scenario authorization (Mode=None), still validate
+        else if (_qualificationContext.IsInvalidated)
+        {
+            var dummyAuth = ObdScenarioAuthorization.For(ObdQualificationMode.None);
+            var authFailure = _qualificationContext.ValidateAuthorization(
+                dummyAuth,
+                request,
+                Id,
+                (int?)_address.Response);
+            if (authFailure is not null)
+            {
+                _trace?.Invoke($"Kvalificering: OBD-förfrågan avvisad vid transportgräns - {authFailure.Message}");
+                return authFailure;
+            }
+        }
+
         if (_services == PduIsoTpServices.Uds)
         {
             return ObdIIResult.NotSupported("Den valda D-PDU-länken är avsedd för UDS-läsning.");
@@ -410,6 +465,15 @@ internal sealed class Vas6154PduSession : IDiagnosticSession
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(payload);
+
+        // Qualification enforcement at transport boundary - UDS rejected during OBD-II qualification
+        if (_qualificationContext.IsQualification)
+        {
+            _trace?.Invoke($"Kvalificering: UDS-förfrågan avvisad vid transportgräns - OBD-II-kvalificering är aktiv");
+            return UdsResult.Failed(
+                "UDS-trafik är avstängd under kontrollerad OBD-II-kvalificering. Förfrågan skickades inte.");
+        }
+
         if (_services == PduIsoTpServices.Obd)
         {
             return UdsResult.Failed("Den valda D-PDU-länken är avsedd för OBD-läsning.");

@@ -192,10 +192,24 @@ public partial class App : Application
             var discovery = sp.GetRequiredService<IInterfaceDiscoveryService>();
             // Each interface row names its own driver DLL, so the bridge loads exactly that
             // provider instead of always falling back to the default one.
+            var qualificationArgs = obdQualification switch
+            {
+                ObdQualificationMode.Vas => new[] { "--qualify-obd2-vas" },
+                ObdQualificationMode.J2534 => new[] { "--qualify-obd2-j2534" },
+                _ => Array.Empty<string>()
+            };
+
             Func<string, string?, BridgeClient> j2534Factory = (path, dllPath) =>
-                string.IsNullOrWhiteSpace(dllPath)
-                    ? BridgeClient.StartProcess(path, ["--j2534"])
-                    : BridgeClient.StartProcess(path, ["--j2534", "--dll", dllPath]);
+            {
+                var args = new List<string> { "--j2534" };
+                args.AddRange(qualificationArgs);
+                if (!string.IsNullOrWhiteSpace(dllPath))
+                {
+                    args.Add("--dll");
+                    args.Add(dllPath);
+                }
+                return BridgeClient.StartProcess(path, args.ToArray());
+            };
             return new DiagnosticSessionManager(
                 discovery,
                 j2534ExePath,
