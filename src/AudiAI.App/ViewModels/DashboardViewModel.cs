@@ -40,6 +40,7 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     private readonly VehicleProfileRegistry _registry;
     private readonly BatteryVoltageService? _batteryVoltage;
+    private readonly bool _allowBatteryPolling;
     private readonly DispatcherTimer _batteryTimer;
     private readonly HashSet<InterfaceRowViewModel> _observedRows = [];
     private BatteryVoltageResult _lastBatteryResult = BatteryVoltageResult.Disconnected();
@@ -47,10 +48,12 @@ public sealed partial class DashboardViewModel : ObservableObject
     public DashboardViewModel(
         VehicleProfileRegistry registry,
         BatteryVoltageService? batteryVoltage = null,
-        LocalizationService? localization = null)
+        LocalizationService? localization = null,
+        bool allowBatteryPolling = true)
     {
         _registry = registry;
         _batteryVoltage = batteryVoltage;
+        _allowBatteryPolling = allowBatteryPolling;
         Text = localization ?? new LocalizationService();
 
         Text.PropertyChanged += (_, args) =>
@@ -88,7 +91,10 @@ public sealed partial class DashboardViewModel : ObservableObject
         // stale voltage on screen.
         _batteryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _batteryTimer.Tick += async (_, _) => await RefreshBatteryVoltageAsync();
-        _batteryTimer.Start();
+        if (_allowBatteryPolling)
+        {
+            _batteryTimer.Start();
+        }
 
         ApplyBatteryVoltage(BatteryVoltageResult.Disconnected());
         RebuildSteps();
@@ -190,7 +196,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     public async Task RefreshBatteryVoltageAsync()
     {
         var work = Workspace?.Capture() ?? default;
-        if (_batteryVoltage is null || (Workspace is not null && work.Session is null))
+        if (!_allowBatteryPolling || _batteryVoltage is null || (Workspace is not null && work.Session is null))
         {
             ApplyBatteryVoltage(BatteryVoltageResult.Disconnected());
             return;

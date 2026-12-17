@@ -152,7 +152,10 @@ public sealed partial class MainViewModel : ObservableObject
         // is already open — it never opens one by itself.
         _batteryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _batteryTimer.Tick += async (_, _) => await RefreshBatteryAsync();
-        _batteryTimer.Start();
+        if (!_interfaces.IsQualification)
+        {
+            _batteryTimer.Start();
+        }
     }
 
     private void InvalidateDiagnosticResults()
@@ -216,7 +219,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     public async Task RefreshBatteryAsync()
     {
-        if (_refreshingBattery)
+        if (_interfaces.IsQualification || _refreshingBattery)
         {
             return;
         }
@@ -271,6 +274,15 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedPageChanged(NavigationEntry? value)
     {
+        if (_interfaces.IsQualification)
+        {
+            if (value?.Key == "hardware")
+            {
+                _ = _interfaces.RefreshAsync();
+            }
+            return;
+        }
+
         // Auto Scan (new dedicated page)
         if (value?.Key == "autoscan")
         {

@@ -56,6 +56,79 @@ public sealed class VehicleWorkflowTests
         fixture.AssertNoOpen();
     });
 
+    [Fact]
+    public void WorkspacePreservesSimulatorProvenanceWithoutAUdsRoute()
+    {
+        var fixture = new Fixture();
+        var session = CreateSession(simulated: true);
+        session.SetupGet(s => s.UdsReadRoute).Returns((UdsReadRoute?)null);
+        fixture.Activate(session.Object);
+
+        Assert.True(fixture.Workspace.IsSimulated);
+
+        fixture.CurrentSession = null;
+        Assert.False(fixture.Workspace.IsSimulated);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WorkspaceStoresKwpIdentityWithTheCurrentSessionProvenance(bool simulated)
+    {
+        var fixture = new Fixture();
+        var session = CreateKwpSession(simulated);
+        session.Setup(s => s.ReadIdentificationAsync(It.IsAny<CancellationToken>())).ReturnsAsync(KwpResult());
+        fixture.Activate(session.Object);
+
+        Assert.True((await fixture.Workspace.ReadKwpIdentificationAsync(session.Object)).Success);
+        var observation = Assert.IsType<KwpIdentificationObservation>(fixture.Workspace.EcuIdentification);
+        Assert.Equal(session.Object.Id, observation.SessionId);
+        Assert.Equal("test", observation.InterfaceId);
+        Assert.Equal(simulated, observation.IsSimulated);
+        Assert.Equal(1u, observation.Evidence.Urid);
+        Assert.Null(fixture.Workspace.Identity);
+        Assert.Null(fixture.Registry.SelectedProfile);
+        fixture.CurrentSession = null;
+        fixture.Workspace.UpdateSession(null);
+        Assert.Null(fixture.Workspace.EcuIdentification);
+        fixture.AssertNoOpen();
+    }
+
+    [Fact]
+    public async Task WorkspaceDiscardsKwpResponseFromReplacedSession()
+    {
+        var fixture = new Fixture();
+        var original = CreateKwpSession(false);
+        var pending = new TaskCompletionSource<KwpIdentificationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        original.Setup(s => s.ReadIdentificationAsync(It.IsAny<CancellationToken>())).Returns(pending.Task);
+        fixture.Activate(original.Object);
+        var operation = fixture.Workspace.ReadKwpIdentificationAsync(original.Object);
+
+        var replacement = CreateKwpSession(true);
+        replacement.Setup(s => s.ReadIdentificationAsync(It.IsAny<CancellationToken>())).ReturnsAsync(KwpResult());
+        fixture.Activate(replacement.Object);
+        Assert.True((await fixture.Workspace.ReadKwpIdentificationAsync(replacement.Object)).Success);
+        pending.SetResult(KwpResult());
+
+        Assert.Equal(DiagnosticReadFailure.Cancelled, (await operation).Failure);
+        var observation = Assert.IsType<KwpIdentificationObservation>(fixture.Workspace.EcuIdentification);
+        Assert.Equal(replacement.Object.Id, observation.SessionId);
+        Assert.True(observation.IsSimulated);
+    }
+
+    private static Mock<IKwpIdentificationSession> CreateKwpSession(bool simulated)
+    {
+        var session = new Mock<IKwpIdentificationSession>();
+        session.SetupGet(s => s.Id).Returns(Guid.NewGuid());
+        session.SetupGet(s => s.IsOpen).Returns(true);
+        session.SetupGet(s => s.IsSimulated).Returns(simulated);
+        return session;
+    }
+
+    private static KwpIdentificationResult KwpResult() =>
+        new(DiagnosticReadFailure.None, "", new("PART", "ECU", "0000"),
+            new("VW TP2.0", 1, 0x4017, 42, 1, TimeSpan.Zero, DateTimeOffset.UnixEpoch));
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -74,7 +147,9 @@ public sealed class VehicleWorkflowTests
         await selector.IdentifyCommand.ExecuteAsync(null);
         Assert.Equal(KnownVin, selector.VinText);
         Assert.Null(fixture.Registry.SelectedProfile);
-        selector.ConfirmMatchCommand.Execute(Assert.Single(selector.MatchedProfiles));
+        // Now matches 2 profiles: BGU and BSE (both A3 8P 2007)
+        var matched = Assert.Single(selector.MatchedProfiles, p => p.EngineCode == "BGU");
+        selector.ConfirmMatchCommand.Execute(matched);
 
         Assert.NotNull(fixture.Registry.SelectedProfile);
         var identity = Assert.IsType<VehicleIdentityObservation>(fixture.Workspace.Identity);
@@ -116,7 +191,8 @@ public sealed class VehicleWorkflowTests
         var selector = fixture.CreateSelector();
         await selector.IdentifyCommand.ExecuteAsync(null);
 
-        Assert.Equal(2, selector.MatchedProfiles.Count);
+        // Now matches 3 profiles: BGU (manual), BSE (manual), and BGU variant (automatic)
+        Assert.Equal(3, selector.MatchedProfiles.Count);
         var localizedMatchChanged = false;
         selector.PropertyChanged += (_, args) => localizedMatchChanged |= args.PropertyName == nameof(selector.MatchText);
         selector.Text.SetCulture("en-US");
@@ -252,6 +328,10 @@ public sealed class VehicleWorkflowTests
         var response = new TaskCompletionSource<ObdIIResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
         var rpm = ObdIIResult.Ok(new(0x41, 0x0C, [0x0B, 0xB8]));
+        // ObdRequestBoundary will request PID 0x00 first for bitmap support
+        session.Setup(s => s.SendObdRequestAsync(It.Is<ObdIIRequest>(request => request.Mode == 1 && request.Pid == 0x00),
+            It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ObdIIResult.Ok(new ObdIIResponse(0x41, 0x00, [0x00, 0x10, 0x00, 0x00]))); // announces PID 0x0C
         session.Setup(s => s.SendObdRequestAsync(It.Is<ObdIIRequest>(request => request.Mode == 1 && request.Pid == 0x0C),
             It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>())).Returns(() =>
                 ++calls == 1 ? Task.FromResult(rpm) : response.Task);
@@ -303,9 +383,18 @@ public sealed class VehicleWorkflowTests
     private static ObdIIResult PositiveVin(string vin) =>
         ObdIIResult.Ok(new(0x49, 0x02, [0x01, .. Encoding.ASCII.GetBytes(vin)]));
 
-    private static void SetupObd(Mock<IDiagnosticSession> session, Func<Task<ObdIIResult>> response) =>
-        session.Setup(s => s.SendObdRequestAsync(It.Is<ObdIIRequest>(request => request.Mode == 0x09 && request.Pid == 0x02),
-            It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>())).Returns(response);
+    private static void SetupObd(Mock<IDiagnosticSession> session, Func<Task<ObdIIResult>> response)
+    {
+        // ISO 15031-5: Mode 09 PID 0x00 must advertise PID 0x02 before the VIN is requested.
+        session.Setup(s => s.SendObdRequestAsync(
+                It.Is<ObdIIRequest>(request => request.Mode == 0x09 && request.Pid == 0x00),
+                It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ObdIIResult.Ok(new ObdIIResponse(0x49, 0x00, [0x40, 0x00, 0x00, 0x00])));
+        session.Setup(s => s.SendObdRequestAsync(
+                It.Is<ObdIIRequest>(request => request.Mode == 0x09 && request.Pid == 0x02),
+                It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()))
+            .Returns(response);
+    }
 
     private static Mock<IDiagnosticSession> CreateSession(bool simulated = false)
     {

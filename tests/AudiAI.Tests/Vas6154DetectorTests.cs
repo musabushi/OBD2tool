@@ -38,6 +38,22 @@ public sealed class Vas6154DetectorTests
         var descriptor = new Vas6154Detector(devices, new FakeUsbPathResolver(null)).Detect();
 
         Assert.Equal(InterfaceAvailability.DevicePresent, descriptor.Availability);
+        Assert.True(descriptor.HasUnambiguousVasUsbDevice);
+    }
+
+    [Theory]
+    [InlineData(true, "OK")]
+    [InlineData(false, "Error")]
+    public void AmbiguousOrUnhealthyUsbDoesNotQualifyForTp20(bool multiple, string status)
+    {
+        var usb = new PnpDevice("VAS6154 (USB)", @"USB\VID_103A&PID_6154\TEST-ONE", status);
+        PnpDevice[] devices = multiple
+            ? [usb, usb with { DeviceId = @"USB\VID_103A&PID_6154\TEST-TWO" }]
+            : [usb];
+        var result = new Vas6154Detector(new FakePnpEnumerator(devices), new FakeUsbPathResolver(null)).Detect();
+
+        Assert.Equal(InterfaceAvailability.DevicePresent, result.Availability);
+        Assert.False(result.HasUnambiguousVasUsbDevice);
     }
 
     [Fact]

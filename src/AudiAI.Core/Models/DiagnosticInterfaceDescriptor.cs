@@ -11,7 +11,7 @@ public sealed record DiagnosticInterfaceDescriptor
 
     public required string DisplayName { get; init; }
 
-    /// <summary>Transport family, for example "J2534" or "VAS 6154".</summary>
+    /// <summary>Transport family, for example "J2534", "VAS 6154", or "ELM327".</summary>
     public required string Technology { get; init; }
 
     public string Vendor { get; init; } = string.Empty;
@@ -21,6 +21,18 @@ public sealed record DiagnosticInterfaceDescriptor
 
     /// <summary>WinUSB device path for USB-connected interfaces (e.g., VAS 6154), when known.</summary>
     public string? UsbDevicePath { get; init; }
+
+    /// <summary>One healthy VAS USB candidate in Windows. Runtime module selection is also required.</summary>
+    public bool HasUnambiguousVasUsbDevice { get; init; }
+
+    /// <summary>ELM327 serial port with VID/PID or name marker detected.</summary>
+    public bool HasUnambiguousElm327Serial { get; init; }
+
+    /// <summary>ELM327 Bluetooth Classic device with name marker detected.</summary>
+    public bool HasUnambiguousElm327Bluetooth { get; init; }
+
+    /// <summary>ELM327 BLE device with name marker detected.</summary>
+    public bool HasUnambiguousElm327Ble { get; init; }
 
     public TransportBitness Bitness { get; init; } = TransportBitness.Unknown;
 

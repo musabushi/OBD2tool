@@ -1,10 +1,10 @@
 ---
 name: automotive-library-integration
-description: Integrera verifierade MIT-licensierade bibliotek (python-udsoncan, python-can-isotp, python-OBD) i DiagCore AI. Port till C#/.NET 10 med licenskompatibilitet.
+description: Utvärdera bibliotek och protokollreferenser för DiagCore AI. Verifiera licens, versionsbundet underlag och behov före integrering i C#/.NET 10.
 activation:
   - Porting python-udsoncan UDS services to C#
   - Porting python-can-isotp ISO-TP stack to C#
-  - Porting python-OBD PID database to C#
+  - Validating OBD PID definitions against the applicable standard
   - Evaluating license obligations for library integration
 ---
 
@@ -22,9 +22,8 @@ activation:
 
 | Library | Repo | Version/Commit | Key Files to Port | Port Status |
 |---------|------|----------------|-------------------|-------------|
-| **python-udsoncan** | https://github.com/pierre-rouleau/udsoncan | 2024, MIT | `services/`, `client.py`, `server.py`, `nrc.py`, `iso15765.py` | 🔄 Not started |
-| **python-can-isotp** | https://github.com/pierre-rouleau/can-isotp | 2023, MIT | `params.py`, `socket.py`, `addressing.py` | 🔄 Not started |
-| **python-OBD** | https://github.com/brendan-w/python-OBD | 2024, MIT | `sensors.py`, `OBDCommand.py`, `OBDResponse.py`, `protocols.py` | 🔄 Not started |
+| **python-udsoncan** | https://github.com/pylessard/python-udsoncan | 2024, MIT | `udsoncan/services/`, `client.py`, `connections.py`, `ResponseCode.py` | 🔄 Not started |
+| **python-can-isotp** | https://github.com/pylessard/python-can-isotp | 2023, MIT | `isotp/protocol.py`, `isotp/address.py`, `isotp/tpsock/` | 🔄 Not started |
 
 ### License Compliance Requirements (per `docs/research/LICENSE-COMPATIBILITY.md`)
 
@@ -35,14 +34,14 @@ activation:
 | State changes | Document adaptations in porting log |
 | No GPL contamination | Verify no transitive GPL dependencies in source libs |
 
-> **Verified**: All three libraries are pure Python with MIT license. No GPL dependencies found in their dependency trees.
+The listed UDS and ISO-TP packages are Python/MIT. Review the pinned revision and any dependencies before adapting code. [T1 upstream validation](../../../docs/research/T1-PROTOCOL-VALIDATION.md#upstream-suitability)
 
 ### Libraries to Avoid (License Incompatible)
 
 | Library | License | Use Case | Action |
 |---------|---------|----------|--------|
 | **python-can** | LGPL-3.0 | CAN interface abstraction | Reference only; use Microsoft.Extensions or native P/Invoke |
-| **odxtools** | GPL-3.0 | ODX parsing | Reference format only; no code porting |
+| **python-OBD** | GPL-2.0-only | ELM327 OBD-II | Use applicable standards and independent vectors for project PID work |
 | **AndrOBD** | GPL-3.0 | VAG KWP1281/TP2.0 | Reference logic only; clean-room reimplementation |
 | **OVMS** | GPL-3.0 | VAG vehicle modules | Reference logic only; clean-room reimplementation |
 | **Scapy/Wireshark** | GPL-2.0 | Protocol dissectors | Reference only for test vectors |
@@ -68,7 +67,7 @@ activation:
 // 4. Implement ReceiveAsync(timeout) → handles reassembly, FC sending
 // 5. Support Normal (11-bit), Extended (29-bit), Mixed addressing
 // 6. Test vectors: FF+CF, FC.Wait, FC.Ovflw, BS=0, STmin variations
-// 7. Integrate with ITransport interface for D-PDU/J2534 adapters
+// 7. Apply only at a qualified raw-CAN boundary. Driver-managed paths already transport payloads.
 ```
 
 ### 2. Port python-udsoncan UDS Services → `AudiAI.Communication.Uds.Services`
@@ -76,9 +75,6 @@ activation:
 // Priority services:
 // - ReadDataByIdentifier (0x22) → core reading
 // - ReadDTCByStatusMask (0x19/0x02) → DTC reading
-// - DiagnosticSessionControl (0x10) → session management
-// - SecurityAccess (0x27) → seed/key (future)
-// - CommunicationControl (0x28) → control (future)
 
 // Each service:
 // 1. Request/Response record with validation
@@ -87,16 +83,9 @@ activation:
 // 4. Wire vector tests from ISO 14229-1
 ```
 
-### 3. Port python-OBD PID Database → `AudiAI.Core.ObdII.ObdPidDatabase`
-```csharp
-// Steps:
-// 1. Extract PID definitions from sensors.py → ObdPidDefinition records
-//    Fields: Pid, Name, Formula (lambda), Unit, Min, Max, Description
-// 2. Implement Decode(byte[] payload) → PhysicalValue per formula
-// 3. Mode 01/02/09 command/response parsing
-// 4. PID support bitmap (PID 0x00) handling
-// 5. Test vectors: Known standard PID responses
-```
+### 3. OBD and ODX references
+
+Build OBD PID definitions from the applicable standards and independent vectors. `mercedes-benz/odxtools` is MIT upstream. It is an offline Python ODX parser. Confirm the need, dependencies and applicable rights to any input data separately.
 
 ## Relevant API Contracts (Target)
 

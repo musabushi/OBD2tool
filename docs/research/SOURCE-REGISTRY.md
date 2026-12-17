@@ -81,13 +81,13 @@ Catalog of all research sources with versions, access methods, and confidence le
 
 | Repository | Language | License | Stars | Last Commit | Status |
 |------------|----------|---------|-------|-------------|--------|
-| python-OBD | Python | MIT | ~3k | 2024 | Pending |
+| python-OBD | Python | GPL-2.0-only (0.7.3) | — | — | [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) |
 | python-udsoncan | Python | MIT | ~1k | 2024 | Pending |
 | python-can | Python | LGPL | ~2k | 2024 | Pending |
 | python-can-isotp | Python | MIT | ~500 | 2023 | Pending |
-| odxtools | Python | GPL-3.0 | ~300 | 2024 | Pending |
+| odxtools | Python | [MIT](https://github.com/mercedes-benz/odxtools/blob/main/LICENSE) | ~300 | 2024 | License verified |
 | AndrOBD | Java/Kotlin | GPL-3.0? | ~1k | 2023 | Pending |
-| OVMS | C++/Python | GPL-3.0 | ~800 | 2024 | Pending |
+| OVMS 3 | C++ | MIT project code, component terms vary | — | — | [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) |
 | Scapy | Python | GPL-2.0 | ~7k | 2024 | Pending |
 | Wireshark | C | GPL-2.0 | ~4k | 2024 | Pending |
 

@@ -279,7 +279,7 @@ public sealed class ViewModelTests
     {
         var registry = VehicleProfileRegistry.CreateDefault();
         Assert.Null(registry.SelectedProfile);
-        Assert.Equal(5, registry.Profiles.Count);
+        Assert.Equal(6, registry.Profiles.Count);
     }
 
     [Fact]
@@ -374,18 +374,19 @@ public sealed class ViewModelTests
         var dashboard = new DashboardViewModel(registry, null, new LocalizationService());
         var vehicleView = new VehicleViewModel(registry, new LocalizationService());
 
-        // Select first profile
+        // Select first profile (BGU)
         registry.SelectProfile(registry.Profiles[0].EngineCode ?? "");
         Assert.NotNull(registry.SelectedProfile);
         Assert.Equal(registry.Profiles[0].Manufacturer + " " + registry.Profiles[0].Model, dashboard.VehicleTitle);
         Assert.NotEmpty(vehicleView.Sensors);
 
-        // Select second profile
+        // Select second profile (BSE) - same model, different engine code
         registry.SelectProfile(registry.Profiles[1].EngineCode ?? "");
         Assert.NotNull(registry.SelectedProfile);
         Assert.Equal(registry.Profiles[1].Manufacturer + " " + registry.Profiles[1].Model, dashboard.VehicleTitle);
         Assert.NotEmpty(vehicleView.Sensors);
-        Assert.DoesNotContain(registry.Profiles[0].Model, dashboard.VehicleTitle);
+        // Engine code should change from BGU to BSE
+        Assert.DoesNotContain(registry.Profiles[0].EngineCode, dashboard.VehicleSubtitle);
     }
 
     [Fact]

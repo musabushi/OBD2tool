@@ -50,9 +50,15 @@ internal sealed class VehicleVinReader(UdsService uds)
             CancellationToken cancellationToken = default)
         {
             var reply = await session.SendObdRequestAsync(request, timeout, cancellationToken);
-            return reply.Success && reply.Response is not { Mode: 0x49, Pid: 0x02 }
-                ? ObdIIResult.Failed("Unexpected vehicle information response.")
-                : reply;
+
+            // The VIN guard covers the Mode 09 PID 0x02 answer only. The Mode 09 PID 0x00
+            // eligibility read legitimately answers with PID 0x00 and must pass through.
+            return request.Mode == ObdIIMode.RequestVehicleInformation
+                && request.Pid == 0x02
+                && reply.Success
+                && reply.Response is not { Mode: 0x49, Pid: 0x02 }
+                    ? ObdIIResult.Failed("Unexpected vehicle information response.")
+                    : reply;
         }
     }
 }

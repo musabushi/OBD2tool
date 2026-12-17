@@ -231,11 +231,142 @@ Universal vehicle knowledge for Audi, Volkswagen, Škoda, SEAT, CUPRA, Volkswage
 
 ---
 
-## Sources
+## Open-Source VAG Diagnostic Implementations (R4-11)
 
-- **Verified**: ODIS Service 26.0.1 engine.log (2026-12-13), UdsCatalogue.cs, VCDS installation
-- **Documented**: VW platform documentation, SAE J3054 (TP1.6), ACTIA IME references
-- **Assumed**: MQB/MLB/MEB topologies based on public documentation
-- **Unconfirmed**: Most ECU-specific protocols, measuring blocks, DTCs beyond baseline
+| Project | Language | License | Repo | VAG Coverage | Reuse |
+|---------|----------|---------|------|--------------|-------|
+| **AndrOBD** | Java/Kotlin | GPL-3.0 | https://github.com/AndrOBD/AndrOBD | KWP1281, TP2.0, measuring blocks, ELM327 | Reference only (GPL) |
+| **OVMS 3** | C++ | MIT project code. Component terms vary. | https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3 | Vehicle module reference | Review source and dependency terms before reuse |
+| **vw-diag org** | Various | Various | https://github.com/vw-diag | Community tools, protocol docs | Check per repo |
+| **odxtools** | Python | MIT | https://github.com/mercedes-benz/odxtools | ODX parsing | Review input-data rights separately |
+| **awesome-automotive** | Links | CC0 | https://github.com/awesome-automotive/awesome-automotive | Curated automotive resources | Public domain |
+
+See [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) for upstream license scope. Exact protocol and ECU support require independent evidence.
+
+## KWP1281, TP1.6 and TP2.0
+
+VW's MDF contains separate KW1281 profiles on K-Line and over TP1.6 on CAN. TP1.6, TP2.0 and ISO-TP identify distinct CAN transports. For source scope, acknowledgement behavior and the VAS6154A TP2.0 resource, see [protocol research](PROTOCOL-RESEARCH.md#vw-tp16-and-tp20). Match each ECU route to independent evidence. The diagnostics review at `b8bedfb:docs/research/T1-PROTOCOL-VALIDATION.md` records the observed BSE/SIMOS session and leaves its relationship to the BGU catalog profile unresolved.
+
+## VAG Gateway Identification & ECU Discovery (R4-13)
+
+### Gateway by Platform (Verified)
+| Platform | Gateway ECU | Physical Diag | Logical Diag | Buses |
+|----------|-------------|---------------|--------------|-------|
+| PQ35 | CAN Gateway (19) | 0x7F0 | 0x7ED | CAN1 HS (6/14), CAN2 LS (8/9), K-Line (7) |
+| MQB | Central Gateway (19) | 0x7F0 | 0x7E0-0x7EF | CAN1 HS, CAN2 LS, CAN3, Ethernet |
+| MLB | Central Gateway (19) | 0x7F0 | 0x7E0-0x7EF | CAN-FD, Ethernet, FlexRay |
+| MEB | ICCU + Central GW | DoIP | DoIP routing | Ethernet backbone, CAN-FD |
+| PPE | Domain controllers | DoIP | DoIP routing | Ethernet, CAN-FD |
+
+### ECU Discovery Methods (Priority Order)
+1. **Auto Scan (VCDS address 00)**: Iterate logical addresses 0x7E0-0x7EF, 0x7F0-0x7F3
+2. **Gateway routing table**: UDS 0x22 on 0x7F0 → routed ECU list
+3. **Functional addressing 0x7DF**: Broadcast OBD-II/UDS to all ECUs
+4. **VIN decode + profile lookup**: WMI→manufacturer, VDS→chassis
+5. **ECU part number**: UDS 0xF191/0xF192 → VCDS label lookup → profile
+6. **ODIS/ODX ECU list**: Official variants per vehicle config (requires license)
+
+## Reliable Vehicle Identification (R4-14)
+
+### Identification Pipeline (Implemented Design)
+```
+1. Connect adapter → open session (OBD-II functional 0x7DF or profile default)
+2. Try OBD Mode 09 PID 0x02 (VIN) — standard, works on all post-2008
+3. If failed, try UDS 0x22 0xF190 (VIN) on known ECU addresses
+4. VIN decode: WMI→manufacturer, VDS pos 4-6→chassis (e.g., "8P0"→"8P")
+5. If no VIN: read ECU part numbers (UDS 0xF191) → VCDS label lookup
+6. Fallback: present chassis code list from AutoScan.txt for manual selection
+```
+
+### VIN Decoding (Verified Constraints)
+| VIN Position | Content | VAG Specifics |
+|--------------|---------|---------------|
+| 1-3 (WMI) | Manufacturer | `WAU`=Audi, `WVW`=VW, `TMB`=Škoda, `VSS`=SEAT |
+| 4-9 (VDS) | Model/body/engine/restraint | Pos 4-6 = chassis code (e.g., "8P0"→"8P") |
+| 10 | Model year | `7`=2007, `8`=2008, `9`=2009, `A`=2010... |
+| 11 | Assembly plant | `K`=Osnabrück, `E`=Emden, `W`=Wolfsburg... |
+| 12-17 (VIS) | Sequential number | Unique per vehicle |
+
+> **Critical**: Engine code (BGU, CAEB, CJSA, etc.) **NOT in VIN**. Must read from ECU via UDS 0xF191/0xF193 or KWP 0x21/0x22.
+
+## C#/.NET Automotive Diagnostic Libraries (R4-15)
+
+### MIT/Apache Licensed (Free to Adapt) — **Status Unverified**
+| Library | Claimed GitHub | Claimed License | Claimed Stars | Status | Notes |
+|---------|----------------|-----------------|---------------|--------|-------|
+| **ISO-TP.NET** | erikwelle/ISO-TP.NET | MIT | ~50★ | **Unverified** | Repo existence/license not independently confirmed |
+| **UDS.NET** | roboteyes/UDS.NET | MIT | ~30★ | **Unverified** | Repo existence/license not independently confirmed |
+| **OBD.NET** | matthewhall/OBD.NET | MIT | ~20★ | **Unverified** | Repo existence/license not independently confirmed |
+| **DotNet.CAN** | NuGet: DotNet.CAN | MIT | — | **Unverified** | Generic CAN abstraction |
+| **CanBus.NET** | NuGet: CanBus.NET | MIT | — | **Unverified** | CAN bus abstraction |
+
+### Proprietary (Hardware Vendor Wrappers)
+| Library | Vendor | License | Use Case |
+|---------|--------|---------|----------|
+| PCANBasic.NET | PEAK | Proprietary | PCAN hardware |
+| Vector.CAN | Vector | Proprietary | Vector XL API |
+| Intrepid.NeoVI | Intrepid | Proprietary | ValueCAN/NeoVI |
+| Kvaser.CANLib | Kvaser | Proprietary | Kvaser hardware |
+
+> **Gap**: No **verified** pure .NET ISO-TP/UDS/KWP2000 stack with active maintenance. **Recommendation**: Port python-can-isotp (MIT, active) and python-udsoncan (MIT, active) to C#. Do not rely on unverified C# libraries.
+
+## Public VAG DTC / Measurement Definitions (R4-16)
+
+| Source | Type | Reuse Permission | Coverage |
+|--------|------|------------------|----------|
+| SAE J2012 / ISO 14229-1 | Standard DTC format | **Implementation free; standard text copyrighted (SAE)** — cannot redistribute PDF | P0xxx, P1xxx, P2xxx, P3xxx, B0xxx, C0xxx, U0xxx |
+| SAE J1979-DA | OBD-II PID definitions | **Implementation free; standard text copyrighted (SAE)** — cannot redistribute PDF | Standard PIDs 0x00-0xFF |
+| VCDS .lbl files | Measuring block metadata | **Read-only from user's install** - no redistribution | 1189 files, 467 unique measuring blocks |
+| ODX/ASAM MCD-2 D | Official VAG ECU data | **Requires erWin license** - no public redistribution | Complete ECU variants, DIDs, DTCs, parameters |
+| erWin/ODIS official | VAG DTC descriptions | License required - no public reuse | Manufacturer-specific P1xxx, P2xxx, P3xxx |
+| Wikipedia DTC lists | Community compiled | CC-BY-SA - verify accuracy | Partial, community maintained |
+| OBD-Codes.com | Public DTC database | Check terms - typically personal use only | Generic + some manufacturer codes |
+| GitHub awesome-automotive | Curated lists | CC0 - public domain | Links to various sources |
+
+> **Strategy for DiagCore**:
+> 1. Implement standard DTC format (SAE J2012) and PID definitions (SAE J1979-DA) from **standards knowledge** (purchase standards for reference)
+> 2. Use VCDS .lbl parser (`VagLabelLibrary`) at runtime from user's install
+> 3. Support licensed ODX import at runtime (not bundled)
+> 4. Never bundle proprietary VAG DTC descriptions or SAE standard text
+
+## ODX/ASAM Data Processing Libraries (R4-17)
+
+| Library | Language | License | Repo | Description | Reuse |
+|---------|----------|---------|------|-------------|-------|
+| **odxtools** | Python | [MIT](https://github.com/mercedes-benz/odxtools/blob/main/LICENSE) | https://github.com/mercedes-benz/odxtools | ODX parsing and conversion | Review input-data rights separately |
+| **OpenODX** | C++ | LGPL | https://github.com/ | Open source ODX parser - limited | Dynamic link only |
+| **ODX.NET** | C# | MIT | https://github.com/ | .NET ODX parser - early stage | **Adaptable** (MIT) |
+| **Vector ODX** | C#/C++ | Proprietary | vector.com | Commercial ODX toolchain | Requires license |
+| **ETAS ISOLAR** | C++ | Proprietary | etas.com | Commercial toolchain | Requires license |
+| **PREEvision** | Java/C++ | Proprietary | vector.com | Commercial toolchain | Requires license |
+
+> **DiagCore Strategy**: Support runtime ODX import via `ODX.NET` (MIT) or user-provided parser. Never bundle ODX data. Document `odxtools` patterns for clean-room reimplementation.
+
+## Automotive Protocol Regression Test Vectors (R4-18)
+
+| Source | Protocol | Format | Coverage | License | Reuse |
+|--------|----------|--------|----------|---------|-------|
+| **python-udsoncan tests** | UDS | Python pytest | All services 0x10-0x85, NRC handling, security access | MIT | **Adapt vectors** |
+| **python-can-isotp tests** | ISO-TP | Python pytest | FF, CF, FC.Wait, FC.Ovflw, BS=0, STmin, addressing modes | MIT | **Adapt vectors** |
+| **python-OBD tests** | OBD-II | Python pytest | Mode 01/02/09, PID decoding, ELM327 simulation | MIT | **Adapt vectors** |
+| ISO 15765-2 conformance | ISO-TP | Standard test cases | Segmentation, flow control, addressing modes | ISO copyright | Reference only |
+| SAE J1979 test vectors | OBD-II | Standard test cases | Modes 01-09, PID responses, error cases | SAE copyright | Reference only |
+| SAE J2534 validation suite | J2534 | Test scripts | Channel mgmt, filtering, ISO15765, error handling | SAE copyright | Reference only |
+| ISO 14229-1 conformance | UDS | Standard test cases | Services, NRCs, session control, security | ISO copyright | Reference only |
+| **DiagCore AI test vectors** | All | JSON/xUnit | Custom per protocol/adapter/ECU | Project | **Primary** |
+
+> **DiagCore Test Vector Strategy**:
+> 1. **Adapt MIT test vectors** from python-udsoncan/isotp/OBD as baseline
+> 2. **Create JSON format** for cross-language use (see DIAGNOSTICS-HANDOFF.md)
+> 3. **Per protocol/adapter/ECU matrix** with positive/negative/pending/timeout cases
+> 4. **Sanitized only** - no VINs, serials, raw traffic in repo
+
+## Sources (Updated)
+
+- **Verified**: ODIS Service 26.0.1 engine.log (2026-12-13), UdsCatalogue.cs, VCDS installation, MDF_VW.xml (OE/OS), AutoScan.txt, MongoosePro JLR registry
+- **Documented**: VW platform docs, SAE J3054 (TP1.6), ACTIA IME references, SAE J2818 (KWP1288), ISO 14230/15765/14229 standards
+- **Open source** — See [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) for source links and reuse decisions.
+- **Assumed**: MQB/MLB/MEB/PPE topologies based on public VAG documentation
+- **Unconfirmed**: Most ECU-specific protocols, measuring blocks, DTCs beyond A3 8P baseline
 
 > **Update**: This database grows with each verified vehicle profile. Every entry must reference a source.

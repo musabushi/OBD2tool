@@ -13,12 +13,17 @@ Findings and requirements for the diagnostics/communication implementation agent
 | **OBD-II** | Mode 01, 02, 03, 07, 09 | ✅ Simulator verified | Physical verification |
 | **UDS** | 0x22 (ReadDID), 0x19/0x02 (ReadDTC) | ✅ Simulator verified | Physical verification, NRC 0x78 handling |
 | **ISO-TP** | Segmentation, FC, addressing | ✅ J2534 path verified | D-PDU path URID regression fix |
+| **TP2.0 (KWP2000)** | `1A 9B` ECU Identification | ✅ **Physically verified** (BSE/SIMOS71) | Extend to DTC/MWB/VIN with evidence |
 
-### Phase 2 — PQ35 Platform Completion (A3 8P BGU)
+### Phase 2 — PQ35 Platform Completion (A3 8P BSE — physically verified; BGU — catalog only)
 
 | Protocol | Services | Status | Blockers | Solution |
 |----------|----------|--------|----------|----------|
-| **KWP2000/TP2.0** | 0x10 (Session), 0x1A (Measuring Blocks), 0x21/0x22 (ReadData) | 🔄 Probe only | Init sequence per ECU, block transfer logic | Use MDF resource `ID_VAS6154_TP20_CAN1_HS_OBD6_14` (805502981); prefix `1A 9B` / `5A 9B` per ACTIA |
+| **KWP2000/TP2.0** | ECU Identification (`1A 9B` → `5A 9B`) | ✅ **Physically verified** (BSE/SIMOS71, checkpoint `e0ed0b4`) | Other KWP2000 services need evidence | MDF resource `805502981` + runtime resolution implemented in `VwTp20Identification.cs` |
+| **KWP2000/TP2.0** | Stored DTC Retrieval | **BLOCKED** | No authoritative service definition + reference response for BSE/SIMOS71 | Obtain ODIS/VCDS reference log for `18`/`58`? |
+| **KWP2000/TP2.0** | Measuring Blocks (MWB) | **BLOCKED** | Vendor-specific MWB mapping + scaling per ECU variant | Obtain VCDS/ODIS reference log for MWB read on BSE/SIMOS71 |
+| **KWP2000/TP2.0** | VIN Retrieval | **BLOCKED** | UDS `0x22 F190` not confirmed on KWP; KWP service unknown | Obtain reference log for VIN read on BSE/SIMOS71 |
+| **KWP1281** | ECU-specific block titles | Unqualified | VW profiles on K-Line and TP1.6 CAN | [VAG transport verification](PROTOCOL-RESEARCH.md#vw-tp16-and-tp20) |
 | **Measuring Values** | Engine blocks 001-255, ABS, Climate, etc. | ❌ Missing | VCDS label parsing | Use `VagLabelLibrary` (already implemented) to load .lbl from `C:\Ross-Tech\VCDS\Labels\` |
 
 ### Phase 3 — Platform Expansion
@@ -48,17 +53,23 @@ Findings and requirements for the diagnostics/communication implementation agent
 | P2 Max | 150 ms | `ID_CP_P2Max` default |
 | P2* (Enhanced) | 5.05 s | `ID_CP_P2Star` default |
 
-### VAS6154A TP2.0 Resource (for BGU Engine on PQ35)
+### VAS6154A TP2.0 resource — MDF Declaration + Physical Verification
 
-| Property | Value |
-|----------|-------|
-| Resource EID | `ID_VAS6154_TP20_CAN1_HS_OBD6_14` |
-| Resource ID | 805502981 |
-| Protocol | `MSP_VW2000LP_on_TP20` |
-| Bus | CAN1 (ISO_11898_2_DWCAN) pins 6/14 |
-| Module Type | VAS6154A (ID=14) |
-| Request Prefix | `1A 9B` (per ACTIA IME reference) |
-| Response Prefix | `5A 9B` (per ACTIA IME reference) |
+| Property | Value | Verification Level |
+|----------|-------|-------------------|
+| Resource EID | `ID_VAS6154_TP20_CAN1_HS_OBD6_14` | Documented (MDF) |
+| Resource ID | 805502981 | Documented (MDF) |
+| Protocol | `MSP_VW2000LP_on_TP20` (protocol 100) | Documented (MDF) |
+| Bus | CAN1 (ISO_11898_2_DWCAN) pins 6/14 | Documented (MDF) |
+| Module Type | VAS6154A (ID=14) | Documented (MDF) |
+| **Runtime Resource Resolution** | `HasResource()` in `VwTp20Identification.cs` | ✅ Implemented & Tested |
+| **TP2.0 Channel Parameters** | DestAddr=1, TesterAddr=0, PhysIdFormat=0, PhysReqIdSetup=512, PhysRespIdSetup=513, PhysReqIdCon=1856, PhysRespIdCon=768 | ✅ Verified via MDF CPM_VWTP params |
+| **KWP2000 Identification** | `1A 9B` → `5A 9B` + 48 bytes | ✅ **Physically verified** (BSE/SIMOS71, 2026-12-16) |
+| **Sustained Session** | 60 seconds | ✅ **Physically verified** |
+| **Controlled Reconnection** | Full teardown/rebuild | ✅ **Physically verified** |
+| **Native Cleanup** | Complete handle release | ✅ **Physically verified** |
+
+**Critical**: TP2.0 channel identifiers (DestAddr/TesterAddr) are **dynamically negotiated** per MDF CPM_VWTP parameters. They are NOT equivalent to ISO-TP CAN IDs 0x7E0/0x7E8.
 
 ### MongoosePro JLR J2534 Registration
 
@@ -111,10 +122,12 @@ interface ICapabilityResolver {
 | Protocol | LinkSpec Fields |
 |----------|-----------------|
 | **ISO-TP (CAN)** | RequestCANId, ResponseCANId, AddressingMode (Normal/Extended), STmin, BS |
-| **TP2.0** | ResourceID (from MDF), RequestPrefix, ResponsePrefix |
-| **TP1.6** | K-Line init params (5-baud/fast), Block size |
+| **TP2.0** | Qualified CAN resource and ECU-specific application payload. [VAG transport verification](PROTOCOL-RESEARCH.md#vw-tp16-and-tp20) |
+| **TP1.6** | Qualified CAN resource and documented channel setup. |
+| **KWP1281** | Confirm K-Line or the separate TP1.6 CAN profile. |
 | **DoIP** | TargetIP, SourcePort, TargetPort, RoutingActivationType |
-| **KWP1281** | K-Line init, Block counter, Checksum type |
+
+
 
 ---
 
@@ -181,6 +194,16 @@ From `diagnostic-safety.md` and `target-architecture.md`:
 
 ## Test Vector Requirements
 
+### Reusable MIT Test Vectors (Adapt from Upstream)
+
+| Source | Protocol | Key Vectors to Adapt | License |
+|--------|----------|---------------------|---------|
+| **python-udsoncan tests** | UDS | All services 0x10-0x85, NRC handling, security access, session control | MIT ✅ |
+| **python-can-isotp tests** | ISO-TP | FF, CF, FC.Wait, FC.Ovflw, BS=0, STmin variations, addressing modes | MIT ✅ |
+| **Independent OBD-II vectors** | OBD-II | Mode 01/02/09, malformed payloads and correlation | Create from standards |
+
+> **Action**: Adapt MIT test vectors to DiagCore JSON format (see Capture Format below). Store in `tests/TestVectors/`.
+
 ### Per Protocol/Adapter/ECU Matrix
 
 | Vector Type | Description | Count Target |
@@ -190,7 +213,7 @@ From `diagnostic-safety.md` and `target-architecture.md`:
 | **ResponsePending** | 0x78 → retry → final | 3+ per service |
 | **Timeout** | No response | 2+ per transport |
 | **TransportError** | Cable unplugged, DLL error | 2+ per adapter |
-| **InvalidResponse** | Wrong service ID, short payload | 3+ per protocol |
+| **InvalidResponse** | Wrong service ID, length, source | 3+ per protocol |
 | **Partial/Multi-frame** | ISO-TP FF+CF, FC variations | 5+ per transport |
 
 ### Capture Format (Proposed)
@@ -213,14 +236,35 @@ From `diagnostic-safety.md` and `target-architecture.md`:
 
 ## Immediate Implementation Tasks (Prioritized)
 
-| # | Task | File(s) | Dependency | Source-Backed Detail |
-|---|------|---------|------------|----------------------|
-| 1 | Fix `request + 8` → profile address pair | `J2534DiagnosticSession.cs`, `J2534NativeApi.cs` | Profile address map | ECU addressing doc: "Delar av J2534-koden använder fortfarande `request + 8`" — use profile-defined pairs |
-| 2 | URID table per ECU in D-PDU | `Vas6154PduSession.cs` | Profile address map | MDF default 0x7E0/0x7E8; URID table set offline, activated on Connect |
-| 3 | KWP2000 0x1A/0x22 implementation | New `Kwp2000Service.cs` | TP2.0 init sequence | MDF resource `ID_VAS6154_TP20_CAN1_HS_OBD6_14`; prefix `1A 9B`/`5A 9B` |
-| 4 | Async D-PDU wrapper with cancellation | `Vas6154PduSession.cs` | `PDUCancelComPrimitive` | Current: "Managed timeout kan inte avbryta ett redan blockerande synkront native-anrop" |
-| 5 | Adapter contract implementation | New `AudiAI.Communication/Adapters/` | Architecture decision | Wrap `Vas6154PduSession`, `J2534DiagnosticSession` behind `IActiveLink` |
-| 6 | Profile-driven ECU catalog loader | Replace `UdsCatalogue.cs` | Vehicle profile format | AutoScan.txt has 338 chassis entries; VCDS .lbl has 1189 measuring block files |
+| # | Task | File(s) | Dependency | Source-Backed Detail | Status |
+|---|------|---------|------------|----------------------|--------|
+| 1 | **Per-ECU URID table switching** in D-PDU (ISO-TP) | `Vas6154PduSession.cs` | Profile address map | MDF declares separate resources per ECU/protocol; current code uses single URID for all | Verified |
+| 2 | **Profile-driven address pairs** replace hardcoded 0x7E0/0x7E8 (ISO-TP) | `UdsCatalogue.cs` → Session config | Vehicle profile format | 47 unverified entries in UdsCatalogue; not connected to session | Verified |
+| 3 | **Async D-PDU with cancellation** | `Vas6154PduSession.cs` | `PDUCancelComPrimitive` | "Managed timeout kan inte avbryta ett redan blockerande synkront native-anrop" | Verified |
+| 4 | **Fix J2534 `request + 8`** → profile pairs (ISO-TP) | `J2534DiagnosticSession.cs`, `IsoTpFraming.cs` | Profile address map | Hardcoded assumption; PQ35 uses varied pairs per ECU | Verified |
+| 5 | **Multi-ECU Auto Scan** with gateway routing | `AutoScanService.cs` | `UdsCatalogue` + Gateway | VCDS uses chassis `00` = full scan; ODIS reads routed ECUs from gateway | Verified |
+| 6 | **Obtain KWP2000 service evidence** for BSE/SIMOS71 | Reference logs | ODIS/VCDS | DTC read (`18`/`58`?), MWB read, VIN read — all **BLOCKED** pending evidence | Verified |
+| 7 | **Adapter contract implementation** | New `AudiAI.Communication/Adapters/` | Architecture decision | Wrap `Vas6154PduSession`, `VwTp20Identification`, `J2534DiagnosticSession` behind `IActiveLink` | Documented |
+| 8 | **DoIP end-to-end verification** | DoIP stack | MDF profile exists | TCP path incomplete; vehicle ID, routing, diagnostic exchange unconfirmed | Unconfirmed |
+| 9 | **Test vector framework** | `tests/TestVectors/` | MIT libraries | Adapt python-udsoncan/isotp vectors to DiagCore JSON format | Documented |
+
+### ✅ COMPLETED: TP2.0 Physical Verification (Checkpoint `e0ed0b48130fb74f60dfbe3117a8b75b70dd55b4`, 2026-12-16)
+
+**Vehicle**: Audi A3 8P 2007, 1.6 BSE (SIMOS71, part 06A906033EH, SW 9429)
+**Achieved**:
+- Runtime TP2.0 resource discovery (`VAS6154_TP20_CAN1_HS_OBD6_14`, protocol 100)
+- Channel setup: STARTCOMM → link state 0x8052
+- KWP2000 Identification: `1A 9B` → positive `5A 9B` + 48 bytes (byte-for-byte ODIS match)
+- Sustained 60-second session, controlled reconnection, complete native cleanup
+- One intermittent vendor-documented connect timeout, authorized recovery
+
+**Distinctions from Historical ODIS Log**:
+- Engine code: **BSE** (physically verified) ≠ BGU (catalog) ≠ Simos_EU_IV (ODIS label)
+- ECU variant: **SIMOS71** (verified) — different from BGU's ECU
+- TP2.0 channel IDs: **DestAddr=1, TesterAddr=0** (MDF CPM_VWTP) ≠ ISO-TP 0x7E0/0x7E8
+- UDS on this ECU: **Confirmed absent** (Tester Present timeout)
+
+**Conclusion**: TP2.0 transport with KWP2000 `1A 9B` identification is **implemented and physically verified**. Remaining KWP2000 services (DTC, MWB, VIN) remain **BLOCKED** per diagnostic-safety.md pending authoritative service definition + reference response.
 
 ---
 
@@ -230,7 +274,7 @@ From `diagnostic-safety.md` and `target-architecture.md`:
 |-----------|--------|-------------------|-----------|
 | **UDS Services** | python-udsoncan (MIT) | ReadDataByIdentifier (0x22), ReadDTCByStatusMask (0x19/0x02), NRC handling, SecurityAccess (0x27) | `udsoncan/services/`, `client.py`, `server.py` |
 | **ISO-TP Stack** | python-can-isotp (MIT) | Segmentation/reassembly, Flow Control (BS, STmin, WFTmax), Addressing modes | `isotp/params.py`, `socket.py`, `addressing.py` |
-| **OBD-II PIDs** | python-OBD (MIT) | PID definitions, scaling formulas, Mode 01/02/09 command/response parsing | `obd/sensors.py`, `OBDCommand.py`, `OBDResponse.py` |
+| **OBD-II PIDs** | Existing project decoder | Extend with standards-backed data | [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) |
 
 > **License**: All three are MIT — can be freely adapted with copyright notice preserved.
 
@@ -247,6 +291,7 @@ From `diagnostic-safety.md` and `target-architecture.md`:
 - [J2534 Reference](../knowledge-base/j2534-reference.md)
 - [UDS Reference](../knowledge-base/uds-reference.md)
 - [KWP2000 Reference](../knowledge-base/kwp2000-reference.md)
+- [KWP2000 BSE/SIMOS71 Research](../knowledge-base/kwp2000-bse-simos71-research.md) — **Physically verified services**
 - [Hardware Validation](../knowledge-base/hardware-validation.md)
 - [LOCAL-SOFTWARE-INVENTORY.md](LOCAL-SOFTWARE-INVENTORY.md)
 - [PROTOCOL-RESEARCH.md](PROTOCOL-RESEARCH.md)

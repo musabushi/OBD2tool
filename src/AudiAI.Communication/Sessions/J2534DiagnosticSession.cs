@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Communication.Bridge;
+using AudiAI.Communication.ObdII;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Bridge;
 using AudiAI.Core.Models;
@@ -22,15 +23,23 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
     private int _deviceId = -1;
     private int _channelId = -1;
     private PingResult? _bridgeInformation;
+    private ObdQualificationContext _qualificationContext = ObdQualificationContext.None;
 
     // Legislated OBD-II on a 2007 Audi A3 8P runs ISO 15765-4 on 500 kbit/s CAN.
     private const string ObdProtocol = "ISO15765";
     private const int ObdBaud = 500_000;
 
-    public J2534DiagnosticSession(BridgeClient client)
+    public J2534DiagnosticSession(BridgeClient client, ObdQualificationContext? qualificationContext = null)
     {
         _client = client ?? throw new System.ArgumentNullException(nameof(client));
         Id = Guid.NewGuid();
+        _qualificationContext = qualificationContext ?? ObdQualificationContext.None;
+    }
+
+    /// <summary>Updates the qualification context for transport-boundary enforcement.</summary>
+    internal void UpdateQualificationContext(ObdQualificationContext context)
+    {
+        _qualificationContext = context;
     }
 
     public Guid Id { get; }
@@ -149,6 +158,17 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             return ObdIIResult.Failed("Bridge process has exited.");
         }
 
+        // Scenario, session and responder enforcement at the transport boundary -
+        // BEFORE any bridge transmission.
+        var authFailure = _qualificationContext.ValidateTransportBoundary(
+            request,
+            Id,
+            J2534.IsoTpFraming.FirstObdResponseId);
+        if (authFailure is not null)
+        {
+            return authFailure;
+        }
+
         try
         {
             var response = await _client.SendAsync(
@@ -164,7 +184,10 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
                 return ObdIIResult.Failed("Empty response from bridge.");
             }
 
-            var obdResponse = ObdIIProtocol.DecodeHex(dataHex);
+            var obdResponse = ObdIIProtocol.DecodeHex(dataHex) with
+            {
+                ResponderCanId = J2534.IsoTpFraming.FirstObdResponseId
+            };
 
             // Negative response: [0x7F, mode, errorCode]
             if (obdResponse.Data.Count >= 1 && obdResponse.Mode == (byte)(request.Mode | 0x7F))
@@ -204,6 +227,13 @@ public sealed class J2534DiagnosticSession : IDiagnosticSession
             _deviceId = -1;
             _channelId = -1;
             return UdsResult.Failed("Bridge process has exited.");
+        }
+
+        // Qualification enforcement at transport boundary - UDS rejected during OBD-II qualification
+        if (_qualificationContext.HasQualificationGate)
+        {
+            return UdsResult.Failed(
+                "UDS-trafik är avstängd under kontrollerad OBD-II-kvalificering. Förfrågan skickades inte.");
         }
 
         var timeoutMs = (int)Math.Max(1, (timeout ?? TimeSpan.FromSeconds(1)).TotalMilliseconds);

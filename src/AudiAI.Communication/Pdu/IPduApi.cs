@@ -8,6 +8,7 @@ internal interface ITp20PduApi : IPduApi
 {
     uint ReadInitValue(uint module, uint link, uint id, out uint value);
     uint StartChannelCommunication(uint module, uint link, out uint cop);
+    uint StopChannelCommunication(uint module, uint link, out uint cop);
 }
 
 /// <summary>An MVCI protocol module reported by <c>PDUGetModuleIds</c>.</summary>
@@ -58,6 +59,11 @@ public interface IPduApi : IDisposable
     uint GetStatus(uint hMod, uint cllHandle, uint copHandle, out uint status, out uint extraInfo);
 
     uint GetObjectId(uint objectType, string shortName, out uint objectId);
+
+    /// <summary>Returns the selected module's resource IDs for an exact bus, protocol and DLC pin tuple.</summary>
+    OperationResult<IReadOnlyList<uint>> GetResourceIds(
+        uint hMod, uint busTypeId, uint protocolId, IReadOnlyList<PduPin> pins) =>
+        OperationResult<IReadOnlyList<uint>>.NotSupported("PDUGetResourceIds stöds inte av detta D-PDU API.");
 
     uint CreateComLogicalLink(
         uint hMod,

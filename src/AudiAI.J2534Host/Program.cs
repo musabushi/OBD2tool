@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using AudiAI.Communication.Bridge;
 using AudiAI.Communication.J2534;
+using AudiAI.Communication.ObdII;
 using AudiAI.Core.Bridge;
+using AudiAI.Core.ObdII;
 
 namespace AudiAI.J2534Host;
 
@@ -46,11 +48,17 @@ internal static class Program
                     return NativeBackendNotImplemented;
                 }
 
+                if (!TryParseQualificationContext(args, out var simQualContext))
+                {
+                    return 2;
+                }
+
                 var simulated = new BridgeServer(
                     new SimulatedPassThru(),
                     Console.In,
                     Console.Out,
-                    message => Console.Error.WriteLine(message));
+                    message => Console.Error.WriteLine(message),
+                    simQualContext);
                 await simulated.RunAsync().ConfigureAwait(false);
                 return 0;
 
@@ -76,6 +84,10 @@ internal static class Program
     private static async Task<int> RunJ2534BridgeAsync(string[] args)
     {
         var dllPath = ParseDllPath(args);
+        if (!TryParseQualificationContext(args, out var qualificationContext))
+        {
+            return 2;
+        }
 
         IPassThruApi api;
         try
@@ -92,10 +104,36 @@ internal static class Program
             api,
             Console.In,
             Console.Out,
-            message => Console.Error.WriteLine(message));
+            message => Console.Error.WriteLine(message),
+            qualificationContext);
 
         await server.RunAsync().ConfigureAwait(false);
         return 0;
+    }
+
+    private static bool TryParseQualificationContext(string[] args, out ObdQualificationContext context)
+    {
+        try
+        {
+            var policy = ObdQualificationPolicy.FromArgs(args);
+            if (policy.IsActive && policy.Mode != ObdQualificationMode.J2534)
+            {
+                throw new NotSupportedException(
+                    $"J2534Host kan inte köra kvalificeringsscenarier för transporten {policy.Mode}. " +
+                    "HW10-HW12 kräver --qualify-obd2-j2534.");
+            }
+
+            context = policy.IsActive
+                ? ObdQualificationContext.CreateTransport(policy.Mode, policy.Scenario)
+                : ObdQualificationContext.None;
+            return true;
+        }
+        catch (NotSupportedException ex)
+        {
+            Console.Error.WriteLine($"Fel: {ex.Message}");
+            context = ObdQualificationContext.None;
+            return false;
+        }
     }
 
     private static string ParseDllPath(string[] args)

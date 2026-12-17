@@ -23,8 +23,9 @@ public sealed class PduApiInteropTests
         PduPin[] capturedPins = [];
 
         PduApi.CreateComLogicalLinkDelegate create =
-            (uint _, ref PduStructs.ResourceData resource, uint resourceId, IntPtr _, out uint cll, IntPtr flags) =>
+            (uint _, IntPtr data, uint resourceId, IntPtr _, out uint cll, IntPtr flags) =>
             {
+                var resource = Marshal.PtrToStructure<PduStructs.ResourceData>(data);
                 capturedResource = resource;
                 capturedResourceId = resourceId;
 
@@ -70,6 +71,96 @@ public sealed class PduApiInteropTests
         Assert.Equal(new[] { new PduPin(6, 0x0103), new PduPin(14, 0x0104) }, capturedPins);
         Assert.Equal(4u, capturedNumFlagBytes);
         Assert.Equal(new byte[4], capturedFlags);
+    }
+
+    [Fact]
+    public void CreateComLogicalLink_WithDiscoveredId_PassesNullTupleAndInitializedFlags()
+    {
+        using var api = CreateApi((uint module, IntPtr tuple, uint resource, IntPtr _, out uint link, IntPtr flags) =>
+        {
+            Assert.Equal(FakePduApi.HMod, module);
+            Assert.Equal(IntPtr.Zero, tuple);
+            Assert.Equal(FakePduApi.ResourceId, resource);
+            var createFlags = Marshal.PtrToStructure<PduStructs.PduFlagData>(flags);
+            Assert.Equal(4u, createFlags.NumFlagBytes);
+            Assert.Equal(0, Marshal.ReadInt32(createFlags.FlagData));
+            link = FakePduApi.CllHandle;
+            return 0;
+        });
+
+        Assert.Equal(0u, api.CreateComLogicalLink(FakePduApi.HMod, 1, 2, [new(6, 0), new(14, 1)],
+            FakePduApi.ResourceId, out var link));
+        Assert.Equal(FakePduApi.CllHandle, link);
+    }
+
+    [Theory]
+    [InlineData(FakePduApi.HMod, true)]
+    [InlineData(FakePduApi.HMod + 1, false)]
+    public void GetResourceIds_CopiesAndReleasesMatchingModuleItem(uint reportedModule, bool success)
+    {
+        var allocations = new List<IntPtr>();
+        try
+        {
+            var pointer = Allocate(FakePduApi.ResourceId, allocations);
+            var data = Allocate(new PduStructs.ResourceIdItemData
+            {
+                HMod = reportedModule, NumIds = 1, ResourceIds = pointer,
+            }, allocations);
+            var table = Allocate(new PduStructs.ResourceIdItem
+            {
+                ItemType = PduConstants.ItemTypeResourceId, NumModules = 1, ModuleResources = data,
+            }, allocations);
+
+            var released = 0;
+            using var api = CreateApi(
+                getResources: (uint module, ref PduStructs.ResourceData request, out IntPtr item) =>
+                {
+                    Assert.Equal(FakePduApi.HMod, module);
+                    Assert.Equal((1u, 2u, 2u), (request.BusTypeId, request.ProtocolId, request.NumPinData));
+                    var first = Marshal.PtrToStructure<PduStructs.PinData>(request.DlCPinData);
+                    var second = Marshal.PtrToStructure<PduStructs.PinData>(
+                        IntPtr.Add(request.DlCPinData, Marshal.SizeOf<PduStructs.PinData>()));
+                    Assert.Equal((6u, 0u), (first.DlCPinNumber, first.DlCPinTypeId));
+                    Assert.Equal((14u, 1u), (second.DlCPinNumber, second.DlCPinTypeId));
+                    item = table;
+                    return 0;
+                },
+                destroy: item =>
+                {
+                    Assert.Equal(table, item);
+                    released++;
+                    FreeAllocations(allocations);
+                    return 0;
+                });
+
+            var result = api.GetResourceIds(FakePduApi.HMod, 1, 2, [new(6, 0), new(14, 1)]);
+
+            Assert.Equal(success, result.Success);
+            Assert.Equal(1, released);
+            if (success)
+            {
+                Assert.Equal(FakePduApi.ResourceId, Assert.Single(result.Value!));
+            }
+        }
+        finally
+        {
+            FreeAllocations(allocations);
+        }
+    }
+
+    [Fact]
+    public void GetResourceIds_PreservesNativeErrorCode()
+    {
+        using var api = CreateApi(getResources: (uint _, ref PduStructs.ResourceData _, out IntPtr item) =>
+        {
+            item = IntPtr.Zero;
+            return 0xA1;
+        });
+
+        var result = api.GetResourceIds(FakePduApi.HMod, 1, 2, [new(6, 0), new(14, 1)]);
+
+        Assert.False(result.Success);
+        Assert.Contains("0x000000A1", result.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -231,7 +322,8 @@ public sealed class PduApiInteropTests
         PduApi.SetUniqueResponsesDelegate? setUnique = null,
         PduApi.StartComPrimitiveDelegate? start = null,
         PduApi.GetEventItemDelegate? getEvent = null,
-        PduApi.DestroyItemDelegate? destroy = null)
+        PduApi.DestroyItemDelegate? destroy = null,
+        PduApi.GetResourceIdsDelegate? getResources = null)
     {
         return new PduApi(
             library: IntPtr.Zero,
@@ -265,7 +357,7 @@ public sealed class PduApiInteropTests
                 objectId = 0;
                 return PduConstants.StatusNoError;
             },
-            createComLogicalLink: create ?? ((uint _, ref PduStructs.ResourceData _, uint _, IntPtr _, out uint _, IntPtr _) =>
+            createComLogicalLink: create ?? ((uint _, IntPtr _, uint _, IntPtr _, out uint _, IntPtr _) =>
                 throw new InvalidOperationException()),
             getUniqueResponses: getUnique ?? ((uint _, uint _, out IntPtr _) => throw new InvalidOperationException()),
             setUniqueResponses: setUnique ?? ((uint _, uint _, ref PduStructs.UniqueResponseTable _) =>
@@ -287,6 +379,7 @@ public sealed class PduApiInteropTests
                 return PduConstants.StatusNoError;
             }),
             getEventItem: getEvent ?? ((uint _, uint _, out IntPtr _) => throw new InvalidOperationException()),
-            cancelComPrimitive: (uint _, uint _, uint _) => PduConstants.StatusNoError);
+            cancelComPrimitive: (uint _, uint _, uint _) => PduConstants.StatusNoError,
+            getResourceIds: getResources);
     }
 }

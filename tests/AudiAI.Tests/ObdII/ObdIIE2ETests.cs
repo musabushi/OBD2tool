@@ -50,6 +50,8 @@ public sealed class ObdIIE2ETests
     {
         // Simulerad ECU som svarar på Mode 01 PID 0x0C (motorvarvtal)
         var client = new FakeObdIIClientE2E { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00)] =
+            new ObdIIResponse(0x41, 0x00, [0x00, 0x10, 0x00, 0x00]); // announces PID 0x0C
         client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C)] =
             new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B]); // 725 rpm
 
@@ -78,6 +80,8 @@ public sealed class ObdIIE2ETests
     public async Task ObdIIViewModel_ReadCoolantTemperature_EndToEnd()
     {
         var client = new FakeObdIIClientE2E { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00)] =
+            new ObdIIResponse(0x41, 0x00, [0x08, 0x00, 0x00, 0x00]); // announces PID 0x05
         client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x05)] =
             new ObdIIResponse(0x41, 0x05, [0x5A]); // 90°C
 
@@ -104,6 +108,8 @@ public sealed class ObdIIE2ETests
     public async Task ObdIIViewModel_ReadMultiplePids_AllMeasurementsStored()
     {
         var client = new FakeObdIIClientE2E { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00)] =
+            new ObdIIResponse(0x41, 0x00, [0x00, 0x18, 0x00, 0x00]); // announces PIDs 0x0C and 0x0D
         client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C)] =
             new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B]);
         client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0D)] =
@@ -143,6 +149,8 @@ public sealed class ObdIIE2ETests
     public async Task ObdIIViewModel_SaveMeasurements_CreatesJsonFile()
     {
         var client = new FakeObdIIClientE2E { IsOpen = true };
+        client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00)] =
+            new ObdIIResponse(0x41, 0x00, [0x00, 0x10, 0x00, 0x00]); // announces PID 0x0C
         client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x0C)] =
             new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B]);
 

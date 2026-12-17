@@ -22,7 +22,7 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 | Property | Value |
 |----------|-------|
 | **Repo** | https://github.com/brendan-w/python-OBD |
-| **License** | MIT ✅ |
+| **License** | GPL-2.0-only (0.7.3). [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) |
 | **Language** | Python 3.7+ |
 | **Stars** | ~3,000 |
 | **Last Commit** | 2024 |
@@ -80,8 +80,8 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 ### odxtools
 | Property | Value |
 |----------|-------|
-| **Repo** | https://github.com/odxtools/odxtools |
-| **License** | GPL-3.0 ❌ |
+| **Repo** | https://github.com/mercedes-benz/odxtools |
+| **License** | [MIT](https://github.com/mercedes-benz/odxtools/blob/main/LICENSE) |
 | **Language** | Python 3.8+ |
 | **Stars** | ~300 |
 | **Last Commit** | 2024 |
@@ -89,7 +89,7 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 | **Key Features** | Full ODX 2.0.1/2.2.0 support, database conversion, diagnostic service extraction |
 | **Key Source Files** | `odxtools/odxparser.py`, `odxtools/database.py` |
 | **Portability** | Low — GPL, complex XML processing |
-| **Gaps** | GPL license incompatible with proprietary use |
+| **Gaps** | Review input-data rights and package dependencies before considering integration |
 | **Verdict** | **Reference only — cannot reuse code. Use for ODX format understanding.** |
 
 ### AndrOBD
@@ -109,15 +109,15 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 ### OVMS (Open Vehicle Monitoring System)
 | Property | Value |
 |----------|-------|
-| **Repo** | https://github.com/openvehicles/OVMS-Firmware3 |
-| **License** | GPL-3.0 ❌ |
+| **Repo** | https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3 |
+| **License** | MIT project code. Check component licenses. [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review) |
 | **Language** | C++ (ESP32), Python (server) |
 | **Stars** | ~800 |
 | **Last Commit** | 2024 |
 | **Protocols** | CAN, ISO-TP, UDS, OBD-II, many vehicle-specific modules (incl. VAG) |
 | **Key Features** | Vehicle modules for VW e-Golf, Audi e-tron, etc.; real-time monitoring |
 | **Portability** | Low — Embedded C++, GPL |
-| **Gaps** | GPL license, embedded target |
+| **Gaps** | Embedded target and separate component licenses |
 | **Verdict** | **Reference for VAG vehicle module implementations only** |
 
 ---
@@ -170,12 +170,12 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 ### Immediate (Reference Only)
 1. **python-udsoncan** → UDS service implementations, NRC handling, ISO-TP integration
 2. **python-can-isotp** → ISO-TP state machine, flow control logic, addressing modes
-3. **python-OBD** → PID definitions, scaling formulas, Mode 01/02/09 implementations
+3. Use SAE J1979 and project tests for PID definitions and response handling. python-OBD remains a reference.
 4. **AndrOBD / OVMS** → VAG-specific protocol quirks (TP2.0, measuring blocks)
 
 ### Architecture Patterns to Adopt
 - **Separation of concerns**: Transport (ISO-TP) ↔ Service (UDS/OBD) ↔ Application
-- **Async/await** for all I/O operations (python-OBD async pattern)
+- Use the existing .NET async/cancellation patterns for adapter I/O.
 - **Test doubles** for transport layer (udsoncan's mock transport)
 - **Configuration-driven** PID/DID/ECU definitions (external data files)
 
@@ -190,7 +190,7 @@ Research target: **.NET 10 / C#** compatibility for DiagCore AI.
 
 1. [ ] Deep-dive python-udsoncan UDS client/server code
 2. [ ] Deep-dive python-can-isotp ISO-TP state machine
-3. [ ] Extract PID database from python-OBD (MIT → reusable)
+3. [ ] Extend the existing OBD-II PID decoder with independently sourced definitions.
 4. [ ] Search for C# ISO-TP/UDS implementations on GitHub
 5. [ ] Evaluate porting effort for critical components
 6. [ ] Document VAG-specific findings from AndrOBD/OVMS

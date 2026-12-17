@@ -7,6 +7,7 @@ using AudiAI.App.ViewModels;
 using AudiAI.App.Views;
 using AudiAI.Communication.Bridge;
 using AudiAI.Communication.Discovery;
+using AudiAI.Communication.Elm327;
 using AudiAI.Communication.J2534;
 using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Pdu;
@@ -58,7 +59,18 @@ public partial class App : Application
             var settings = new AppSettingsService();
             settings.Load();
 
-            _services = ConfigureServices(settings, e.Args.Contains("--offline", StringComparer.Ordinal));
+            var qualifyTp20 = e.Args.Contains("--qualify-vw-tp20-ecu01", StringComparer.Ordinal);
+            var qualifyTp20Sustained = e.Args.Contains("--qualify-vw-tp20-ecu01-sustained", StringComparer.Ordinal);
+            var qualifyTp20Reconnect = e.Args.Contains("--qualify-vw-tp20-ecu01-reconnect", StringComparer.Ordinal);
+            var obdQualification = ObdQualificationPolicy.FromArgs(e.Args);
+
+            _services = ConfigureServices(settings,
+                e.Args.Contains("--offline", StringComparer.Ordinal),
+                qualifyTp20,
+                qualifyTp20Sustained,
+                qualifyTp20Reconnect,
+                obdQualification.Mode,
+                obdQualification.Scenario);
 
             InitializeDatabase();
 
@@ -129,9 +141,15 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    internal static ServiceProvider ConfigureServices(AppSettingsService settings, bool offline = false)
+    internal static ServiceProvider ConfigureServices(AppSettingsService settings, bool offline = false,
+        bool qualifyVwTp20 = false, bool qualifyVwTp20Sustained = false, bool qualifyVwTp20Reconnect = false,
+        ObdQualificationMode obdQualification = ObdQualificationMode.None,
+        ObdQualificationScenario obdScenario = ObdQualificationScenario.None)
     {
         var services = new ServiceCollection();
+        var qualificationPolicy = new ObdQualificationPolicy(obdQualification, obdScenario);
+        var qualificationMode = qualifyVwTp20 || qualifyVwTp20Sustained || qualifyVwTp20Reconnect ||
+            qualificationPolicy.IsActive;
 
         services.AddLogging(builder =>
         {
@@ -139,6 +157,7 @@ public partial class App : Application
         });
 
         services.AddSingleton(settings);
+        services.AddSingleton(qualificationPolicy);
         services.AddSingleton(VehicleProfileRegistry.CreateDefault());
 
         services.AddSingleton<IJ2534Registry, WindowsJ2534Registry>();
@@ -149,6 +168,7 @@ public partial class App : Application
         services.AddSingleton<IPnpDeviceEnumerator, WindowsPnpDeviceEnumerator>();
         services.AddSingleton<IUsbDevicePathResolver, SetupApiUsbDevicePathResolver>();
         services.AddSingleton<Vas6154Detector>();
+        services.AddSingleton<Elm327AdapterDetector>();
 
         if (offline)
         {
@@ -164,15 +184,31 @@ public partial class App : Application
         // client on each open; the session types themselves are not DI-registered because
         // their constructors take transport arguments (BridgeClient / host+port).
         var j2534ExePath = J2534HostLocator.Resolve();
+        Log.Information(
+            "J2534 host resolved to {HostPath} (exists: {HostExists}, data directory: {DataDirectory})",
+            j2534ExePath,
+            File.Exists(j2534ExePath),
+            AppPaths.RootDirectory);
         services.AddSingleton<IDiagnosticSessionManager>(sp =>
         {
             var discovery = sp.GetRequiredService<IInterfaceDiscoveryService>();
             // Each interface row names its own driver DLL, so the bridge loads exactly that
             // provider instead of always falling back to the default one.
+            var qualificationArgs = qualificationPolicy.IsActive
+                ? qualificationPolicy.ToBridgeArguments().ToArray()
+                : Array.Empty<string>();
+
             Func<string, string?, BridgeClient> j2534Factory = (path, dllPath) =>
-                string.IsNullOrWhiteSpace(dllPath)
-                    ? BridgeClient.StartProcess(path, ["--j2534"])
-                    : BridgeClient.StartProcess(path, ["--j2534", "--dll", dllPath]);
+            {
+                var args = new List<string> { "--j2534" };
+                args.AddRange(qualificationArgs);
+                if (!string.IsNullOrWhiteSpace(dllPath))
+                {
+                    args.Add("--dll");
+                    args.Add(dllPath);
+                }
+                return BridgeClient.StartProcess(path, args.ToArray());
+            };
             return new DiagnosticSessionManager(
                 discovery,
                 j2534ExePath,
@@ -180,13 +216,16 @@ public partial class App : Application
                 vasHost: "192.168.13.69",
                 vasPort: 13400,
                 pduApiFactory: () => PduApiLoader.TryLoadDefault(out _),
-                pduLog: message => Log.Information("PDU: {Step}", message));
+                pduLog: message => Log.Information("PDU: {Step}", message),
+                obdQualification: qualificationPolicy.Mode,
+                obdScenario: qualificationPolicy.Scenario);
         });
 
         // OBD-II client bound to an already-open session. It never opens a new
         // connection to the car; the user opens sessions explicitly in InterfacesView.
         services.AddSingleton<DiagnosticWorkspace>();
-        services.AddSingleton<IOBDIIClient>(sp => new WorkspaceObdClient(sp.GetRequiredService<DiagnosticWorkspace>()));
+        services.AddSingleton<IOBDIIClient>(sp => ObdRequestBoundary.Ensure(
+            new WorkspaceObdClient(sp.GetRequiredService<DiagnosticWorkspace>())));
 
         // Read-only battery voltage monitoring (Mode 01 PID 0x42) over that same client.
         services.AddSingleton<BatteryVoltageService>();
@@ -244,8 +283,16 @@ public partial class App : Application
         services.AddSingleton<DashboardViewModel>(sp => new DashboardViewModel(
             sp.GetRequiredService<VehicleProfileRegistry>(),
             sp.GetRequiredService<BatteryVoltageService>(),
-            sp.GetRequiredService<LocalizationService>()));
-        services.AddSingleton<InterfacesViewModel>();
+            sp.GetRequiredService<LocalizationService>(),
+            allowBatteryPolling: !qualificationMode));
+        services.AddSingleton(sp => new InterfacesViewModel(
+            sp.GetRequiredService<IInterfaceDiscoveryService>(),
+            sp.GetRequiredService<IDiagnosticSessionManager>(),
+            sp.GetRequiredService<DiagnosticWorkspace>(),
+            qualifyVwTp20,
+            qualifyVwTp20Sustained,
+            qualifyVwTp20Reconnect,
+            obdQualification));
         services.AddSingleton<VehicleViewModel>(sp => new VehicleViewModel(
             sp.GetRequiredService<VehicleProfileRegistry>(),
             sp.GetRequiredService<LocalizationService>(),
@@ -274,7 +321,8 @@ public partial class App : Application
         services.AddSingleton(sp =>
             new LiveDataViewModel(
                 sp.GetRequiredService<LiveDataService>(),
-                localization: sp.GetRequiredService<LocalizationService>()));
+                localization: sp.GetRequiredService<LocalizationService>(),
+                allowPolling: !qualificationMode));
         services.AddSingleton(sp =>
             new ReadinessViewModel(sp.GetRequiredService<ReadinessService>(),
                 sp.GetRequiredService<IOBDIIClient>()));

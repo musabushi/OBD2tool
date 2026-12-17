@@ -4,9 +4,10 @@ using AudiAI.Core.ObdII;
 namespace AudiAI.App.Services;
 
 /// <summary>Uses the interface already opened in the workspace. The session manager owns its lifetime.</summary>
-internal sealed class WorkspaceObdClient(DiagnosticWorkspace workspace) : IOBDIIClient
+internal sealed class WorkspaceObdClient(DiagnosticWorkspace workspace) : IOBDIIClient, IObdSessionContext
 {
     public bool IsOpen => workspace.HasSession;
+    public Guid? SessionId => workspace.HasSession ? workspace.Session?.Id : null;
     public Task OpenAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task CloseAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

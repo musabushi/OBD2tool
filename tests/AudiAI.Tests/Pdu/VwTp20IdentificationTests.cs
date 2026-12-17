@@ -1,4 +1,6 @@
 using AudiAI.Communication.Pdu;
+using AudiAI.Communication.Sessions;
+using AudiAI.Core.Abstractions;
 using System.Xml.Linq;
 using Xunit;
 
@@ -35,9 +37,13 @@ public sealed class VwTp20IdentificationTests
         Assert.False(VwTp20Identification.HasResource(new XElement("MDF")));
     }
 
-    private static FakePduApi Profile()
+    internal static FakePduApi Profile(bool forQualification = false)
     {
         var api = new FakePduApi();
+        if (forQualification)
+        {
+            api.Resources = OperationResult<IReadOnlyList<uint>>.Ok([Vas6154Tp20Session.QualifiedEcu01ResourceId]);
+        }
         api.ObjectIds[VwTp20Identification.Protocol] = 100;
         api.ObjectIds["CPM_VWTP_DestAddr"] = 158;
         api.ObjectIds["CPM_VWTP_TesterAddr"] = 193;
@@ -65,6 +71,7 @@ public sealed class VwTp20IdentificationTests
         Assert.Equal(new byte[] { 0x1A, 0x9B }, Assert.Single(api.Sent));
         Assert.Equal(1u, Assert.Single(api.ExpectedResponseIds));
         Assert.True(api.Calls.IndexOf("StartChannel") < api.Calls.IndexOf("StartSendReceive"));
+        Assert.True(api.Calls.IndexOf("StopChannel") < api.Calls.IndexOf("Disconnect"));
         Assert.Contains("Destruct", api.Calls);
     }
 

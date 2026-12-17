@@ -29,6 +29,9 @@ public sealed class SimulatedPassThru : IPassThruApi
     private readonly Dictionary<int, (int CanId, byte[] Request)> _pendingRequests = [];
     private int _nextDeviceId;
     private int _nextChannelId;
+    private int _writeCount;
+
+    public int WriteCount => _writeCount;
 
     public SimulatedPassThru(bool attached = true) => _attached = attached;
 
@@ -109,6 +112,7 @@ public sealed class SimulatedPassThru : IPassThruApi
         }
 
         _pendingRequests[channelId] = (canId, data);
+        _writeCount++;
         return data.Length;
     }
 

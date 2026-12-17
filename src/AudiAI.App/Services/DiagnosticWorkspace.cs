@@ -1,6 +1,7 @@
 using AudiAI.Communication.Sessions;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
+using AudiAI.Core.ObdII;
 
 namespace AudiAI.App.Services;
 
@@ -26,12 +27,15 @@ public sealed class DiagnosticWorkspace
 
     public event EventHandler? Changed;
     public event EventHandler? IdentityChanged;
+    public event EventHandler? EcuIdentificationChanged;
     public IDiagnosticSession? Session { get; private set; }
     public string? InterfaceId { get; private set; }
     public bool HasSession => Session is { IsOpen: true } session &&
         InterfaceId is { } id && ReferenceEquals(session, _manager.TryGetOpenSession(id));
-    public bool IsSimulated => HasSession && Session?.UdsReadRoute?.IsSimulated == true;
+    public bool IsSimulated => HasSession && Session?.IsSimulated == true;
     public VehicleIdentityObservation? Identity { get; private set; }
+    private KwpIdentificationObservation? _ecuIdentification;
+    public KwpIdentificationObservation? EcuIdentification => HasSession ? _ecuIdentification : null;
 
     internal void UpdateSession(string? interfaceId)
     {
@@ -49,6 +53,35 @@ public sealed class DiagnosticWorkspace
     internal DiagnosticWork Capture() => new(this, _profiles.SelectedProfile,
         HasSession ? Session : null, InterfaceId, _revision.Token);
 
+    internal async Task<KwpIdentificationResult> ReadKwpIdentificationAsync(
+        IKwpIdentificationSession expectedSession, CancellationToken token = default)
+    {
+        var work = Capture();
+        if (work.InterfaceId is not { } interfaceId || !ReferenceEquals(work.Session, expectedSession))
+        {
+            return new(DiagnosticReadFailure.Unsupported, "Ingen vald TP 2.0-session.");
+        }
+
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(work.Token, token);
+        var result = await expectedSession.ReadIdentificationAsync(linked.Token);
+        if (linked.IsCancellationRequested || !ReferenceEquals(Session, expectedSession) ||
+            (_manager.TryGetOpenSession(interfaceId) is { } current && !ReferenceEquals(current, expectedSession)))
+        {
+            return new(DiagnosticReadFailure.Cancelled, "Diagnostiksessionen har ändrats eller läsningen avbröts.");
+        }
+        if (result.Success)
+        {
+            if (!work.IsCurrent)
+            {
+                return new(DiagnosticReadFailure.Cancelled, "Diagnostiksessionen har stängts.");
+            }
+            _ecuIdentification = new(expectedSession.Id, interfaceId, expectedSession.IsSimulated,
+                result.Identification!, result.Evidence!);
+            EcuIdentificationChanged?.Invoke(this, EventArgs.Empty);
+        }
+        return result;
+    }
+
     internal void ConfirmIdentity(VehicleIdentityObservation observation, VehicleProfile profile)
     {
         if (HasSession && Session!.Id == observation.SessionId && ReferenceEquals(profile, _profiles.SelectedProfile))
@@ -63,10 +96,12 @@ public sealed class DiagnosticWorkspace
         var previous = _revision;
         _revision = new CancellationTokenSource();
         Identity = null;
+        _ecuIdentification = null;
         previous.Cancel();
         previous.Dispose();
         Changed?.Invoke(this, EventArgs.Empty);
         IdentityChanged?.Invoke(this, EventArgs.Empty);
+        EcuIdentificationChanged?.Invoke(this, EventArgs.Empty);
     }
 }
 

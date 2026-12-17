@@ -18,7 +18,7 @@ Prioritized implementation task packages derived from Phase R3 research. Each pa
 ### Acceptance Criteria
 1. **Async D-PDU wrapper** — `ExchangeAsync` with `CancellationToken`; cancel → `PDUCancelComPrimitive` + cleanup
 2. **Per-ECU URID table** — Build from vehicle profile `EcuDefinition.PhysicalRequestId/ResponseId`; set offline, activate on Connect
-3. **TP2.0 resource selection** — Use resource 805502981 for BGU engine; prefix `1A 9B` / `5A 9B` per ACTIA
+3. **TP2.0 resource selection** — Verify applicability of declared resource `805502981` and qualify the exact KWP application service independently. [VAG transport verification](PROTOCOL-RESEARCH.md#vw-tp16-and-tp20)
 4. **Error classification** — Distinguish Timeout / TransportError / NegativeResponse / ResponsePending / InvalidResponse / ValidEmpty / Success
 5. **CoP+URID correlation** — Verify event.CoP == request.CoP && event.URID == request.URID
 
@@ -32,7 +32,7 @@ Prioritized implementation task packages derived from Phase R3 research. Each pa
 |------|--------|----------|
 | `CLL_ZeroFlags` | CLL with 4 zeroed flag bytes | Success (no 0x50) |
 | `URID_MultiECU` | URID table with 5 entries | Each ECU addressable |
-| `TP20_EngineRead` | Resource 805502981 + prefix `1A 9B` | Valid ECU response |
+| `TP20_EngineRead` | Qualified resource and ECU-specific request | Correlated, documented ECU response |
 | `Cancel_DuringBlockingCall` | Cancel token during `PDUStartComPrimitive` | Cleanup via `PDUCancelComPrimitive` |
 | `NRC78_Retry` | 0x78 → retry → success | Retry count > 0, final success |
 
@@ -102,7 +102,7 @@ Prioritized implementation task packages derived from Phase R3 research. Each pa
 
 ### Dependencies
 - `vehicle-identification` skill for identification logic
-- `automotive-library-integration` for OBD-II Mode 09 / UDS 0xF190 (from python-OBD/udsoncan)
+- `automotive-library-integration` for OBD-II Mode 09 / UDS 0xF190 (use the existing OBD-II decoder and standards-backed vectors)
 - `ecu-topology-discovery` for ECU part number reading during Auto Scan
 
 ### Regression Tests
@@ -201,20 +201,20 @@ Prioritized implementation task packages derived from Phase R3 research. Each pa
 **Priority**: MEDIUM — Expands live data capability
 
 ### Evidence
-- python-OBD (MIT): `sensors.py` has 100+ PID definitions with formulas
+- python-OBD 0.7.3 is reference only. [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review)
 - Current: `ObdPidDecode.cs` partial; `LiveDataService` implemented
 - VAS D-PDU OBD path limited to Modes 01, 02, 09
 - Freeze Frame format deviation on VAS D-PDU (known issue)
 
 ### Acceptance Criteria
-1. **PID database port** — `ObdPidDefinition` records from python-OBD `sensors.py`
+1. **PID coverage** — Extend the existing decoder using standards-backed definitions.
 2. **Decode formulas** — `Func<byte[], double>` per PID (e.g., RPM: `(A*256+B)/4`)
 3. **Mode 01/02/09** — Command/response parsing with validation
 4. **PID support bitmap** — PID 0x00 handling for dynamic PID discovery
 5. **VAG measuring blocks** — Separate from OBD PIDs; from VCDS .lbl via `VagLabelLibrary`
 
 ### Dependencies
-- `automotive-library-integration` for python-OBD port
+- `automotive-library-integration` for license guidance
 - `automotive-protocol-engineering` for OBD-II service implementation
 - `diagnostic-quality-assurance` for PID test vectors
 
@@ -240,14 +240,14 @@ Prioritized implementation task packages derived from Phase R3 research. Each pa
 ### Evidence
 - python-udsoncan (MIT): UDS services 0x10-0x85, ISO-TP stack, NRC handling, SecurityAccess
 - python-can-isotp (MIT): ISO-TP state machine, BS/STmin/WFTmax, addressing modes
-- python-OBD (MIT): PID database, formulas, Mode 01/02/09, async queue
+- python-OBD 0.7.3 is reference only. [R6 upstream review](LICENSE-COMPATIBILITY.md#r6-upstream-library-review)
 - All three: pure Python, MIT, no GPL dependencies
 - License compliance: Preserve copyright, add to `THIRD-PARTY-NOTICES.md`
 
 ### Acceptance Criteria
 1. **ISO-TP stack** — `AudiAI.Communication.Transport.IsoTp` from python-can-isotp
 2. **UDS services** — `AudiAI.Communication.Uds.Services` from python-udsoncan (0x22, 0x19, 0x10, 0x27, 0x28)
-3. **PID database** — `AudiAI.Core.ObdII.ObdPidDatabase` from python-OBD
+3. **PID coverage** — Extend the existing PID decoder and add independent vectors.
 4. **Layer separation** — Transport returns complete payload; services know nothing of framing
 5. **License compliance** — `THIRD-PARTY-NOTICES.md` complete; copyright headers on ported files
 

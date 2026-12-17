@@ -49,7 +49,7 @@ HKLM\SOFTWARE\WOW6432Node\OpenPort 2.0 J2534 Drivers
 | **Filter** | Mask/pattern on CAN ID + Flow Control filter (separate `START_MSG_FILTER`) |
 | **ExtraDataIndex** | = `DataSize` when no extra data |
 | **STmin Handling** | By driver (not application) |
-| **Tx/Rx CAN IDs** | Set in `PassThruConnect` via `ISO15765_TX_ID` / `ISO15765_RX_ID` |
+| **Tx/Rx CAN IDs** | The transmit message carries an API CAN-ID header. The flow-control filter binds expected ECU response and tester flow-control IDs. `PassThruConnect` selects protocol, flags and bitrate. |
 
 ### Current Implementation (Verified)
 | Component | Status |
@@ -71,11 +71,9 @@ HKLM\SOFTWARE\WOW6432Node\OpenPort 2.0 J2534 Drivers
 
 ### 1. Channel Setup (Correct Order)
 ```csharp
-// 1. PassThruOpen("monpj432.dll") → device handle
-// 2. PassThruConnect(device, ISO15765, &config, &channelId)
-//    config: ProtocolID=ISO15765, TxFlags=0, RxFlags=0,
-//            ISO15765_TX_ID=0x7E0, ISO15765_RX_ID=0x7E8
-// 3. StartMsgFilter(channel, PASS_FILTER, &filter) — ISO-TP flow control filter
+// 1. Load the selected driver's DLL, then call PassThruOpen → device handle
+// 2. PassThruConnect(device, ISO15765, flags, bitrate, &channelId)
+// 3. PassThruStartMsgFilter(channel, FLOW_CONTROL_FILTER, mask, pattern, flowControl, &filterId)
 // 4. WriteMsgs → Data = [4-byte CAN ID (net order)] + payload
 // 5. ReadMsgs → Returns complete reassembled payload (not START_OF_MESSAGE)
 // 6. StopMsgFilter → StopMsgFilter
@@ -85,9 +83,8 @@ HKLM\SOFTWARE\WOW6432Node\OpenPort 2.0 J2534 Drivers
 ### 2. Message Filtering (Critical)
 ```csharp
 // Flow Control Filter (required for ISO-TP):
-// Mask: 0x1FFFFFFF (29-bit) or 0x7FF (11-bit)
-// Pattern: Expected response CAN ID (e.g., 0x7E8)
-// PassThruMsgFilter: ISO15765_FLOW_CONTROL_FILTER
+// Use the address mask, expected ECU response ID and physical tester flow-control ID.
+// Keep CAN header encoding, address flags and mask consistent with the channel contract.
 // Without this: Driver may not reassemble multi-frame responses
 ```
 
@@ -96,7 +93,7 @@ HKLM\SOFTWARE\WOW6432Node\OpenPort 2.0 J2534 Drivers
 // Current bug: responseId = requestId + 8
 // Correct: Use vehicle profile EcuDefinition.PhysicalRequestId / PhysicalResponseId
 // Each ECU gets its own channel or URID-equivalent filter
-// For functional addressing (0x7DF): separate channel with ISO15765_TX_ID=0x7DF
+// Qualify functional addressing separately, with explicit correlation for each responder.
 ```
 
 ## Relevant API Contracts

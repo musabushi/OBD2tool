@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using AudiAI.Communication.Bridge;
+using AudiAI.Communication.ObdII;
+using AudiAI.Core.ObdII;
 
 namespace AudiAI.Bridge32;
 
@@ -30,7 +32,12 @@ internal static class Program
 
             case "--bridge":
                 var simulate = args.Contains("--simulate", StringComparer.OrdinalIgnoreCase);
-                return await RunBridgeAsync(simulate).ConfigureAwait(false);
+                if (!TryParseQualificationContext(args, out var qualificationContext))
+                {
+                    return 2;
+                }
+
+                return await RunBridgeAsync(simulate, qualificationContext).ConfigureAwait(false);
 
             default:
                 Usage();
@@ -51,7 +58,7 @@ internal static class Program
         return is32Bit ? 0 : 1;
     }
 
-    private static async Task<int> RunBridgeAsync(bool simulate)
+    private static async Task<int> RunBridgeAsync(bool simulate, ObdQualificationContext qualificationContext)
     {
         if (!simulate)
         {
@@ -64,10 +71,36 @@ internal static class Program
             new SimulatedPassThru(),
             Console.In,
             Console.Out,
-            message => Console.Error.WriteLine(message));
+            message => Console.Error.WriteLine(message),
+            qualificationContext);
 
         await server.RunAsync().ConfigureAwait(false);
         return 0;
+    }
+
+    private static bool TryParseQualificationContext(string[] args, out ObdQualificationContext context)
+    {
+        try
+        {
+            var policy = ObdQualificationPolicy.FromArgs(args);
+            if (policy.IsActive && policy.Mode != ObdQualificationMode.J2534)
+            {
+                throw new NotSupportedException(
+                    $"Bridge32 kan inte köra kvalificeringsscenarier för transporten {policy.Mode}. " +
+                    "HW10-HW12 kräver --qualify-obd2-j2534.");
+            }
+
+            context = policy.IsActive
+                ? ObdQualificationContext.CreateTransport(policy.Mode, policy.Scenario)
+                : ObdQualificationContext.None;
+            return true;
+        }
+        catch (NotSupportedException ex)
+        {
+            Console.Error.WriteLine($"Fel: {ex.Message}");
+            context = ObdQualificationContext.None;
+            return false;
+        }
     }
 
     private static void Usage()
