@@ -1,0 +1,121 @@
+<UserControl x:Class="AudiAI.App.Controls.EcuTopologyControl" x:Name="Root"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:AudiAI.App.ViewModels">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+        <Style x:Key="Evidence" TargetType="TextBlock" BasedOn="{StaticResource CaptionStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="Text" Value="{Binding VerificationStateDisplay}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding VerificationState}" Value="{x:Static vm:EcuVerificationState.Verified}">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding VerificationState}" Value="{x:Static vm:EcuVerificationState.Discovered}">
+                    <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding VerificationState}" Value="{x:Static vm:EcuVerificationState.Simulated}">
+                    <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <TextBlock x:Name="EmptyMessage" Text="{Binding Text[EcuTopology_Empty]}" Style="{StaticResource CaptionStyle}"
+                   TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding HasNodes, ElementName=Root, Converter={StaticResource InverseBoolToVisConverter}}" />
+        <Grid Visibility="{Binding HasNodes, ElementName=Root, Converter={StaticResource VisibleWhenTrue}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="210" />
+            </Grid.ColumnDefinitions>
+            <ListBox x:Name="NodeList" Background="Transparent" BorderThickness="0" Padding="0"
+                     ItemsSource="{Binding FilteredNodes, ElementName=Root}"
+                     SelectedItem="{Binding SelectedNode, ElementName=Root, Mode=TwoWay}"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     ScrollViewer.CanContentScroll="True" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" VerticalAlignment="Center">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="NodeCard" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="2"
+                                            CornerRadius="7" Width="145" Margin="0,0,8,6" Padding="10,8"
+                                            Background="{DynamicResource SurfaceBrush}">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="NodeCard" Property="BorderBrush" Value="{DynamicResource SecondaryBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="NodeCard" Property="Background" Value="{DynamicResource SurfaceElevatedBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding LogicalAddressHex}" FontSize="16" FontFamily="Consolas" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource BaseTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Name}" Margin="0,3" />
+                            <TextBlock Style="{StaticResource CaptionStyle}" FontFamily="Consolas">
+                                <Run Text="{Binding CanRequestIdHex, Mode=OneWay}"/> → <Run Text="{Binding CanResponseIdHex, Mode=OneWay}"/>
+                            </TextBlock>
+                            <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                <Ellipse Width="7" Height="7" Fill="{Binding Foreground, ElementName=State}" Margin="0,0,6,0" />
+                                <TextBlock x:Name="State" Style="{StaticResource Evidence}" />
+                                <Border Background="{DynamicResource SurfaceElevatedBrush}" CornerRadius="4" Padding="4,0" Margin="6,0,0,0"
+                                        Visibility="{Binding HasFaultCount, Converter={StaticResource VisibleWhenTrue}}">
+                                    <TextBlock Text="{Binding FaultCountDisplay}" Style="{StaticResource CaptionStyle}" />
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <Border Grid.Column="1" Margin="10,0,0,0" Padding="12,0,0,0" BorderThickness="1,0,0,0"
+                    BorderBrush="{DynamicResource HairlineBrush}" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="{Binding SelectedNode.Name, ElementName=Root}" TextTrimming="CharacterEllipsis"
+                               Style="{StaticResource CardHeaderTextStyle}" Margin="0,0,0,4" />
+                    <TextBlock Style="{StaticResource Evidence}" DataContext="{Binding SelectedNode, ElementName=Root}" Margin="0,0,0,6" />
+                    <Grid>
+                        <TextBlock Style="{StaticResource CaptionStyle}" Text="{Binding Text[EcuTopology_LogicalAddress]}" />
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource BaseTextBlockStyle}" FontFamily="Consolas"
+                                   Text="{Binding SelectedNode.LogicalAddressHex, ElementName=Root, TargetNullValue=—}" />
+                    </Grid>
+                    <Grid>
+                        <TextBlock Style="{StaticResource CaptionStyle}" Text="{Binding Text[EcuTopology_CanRequestId]}" />
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource BaseTextBlockStyle}" FontFamily="Consolas"
+                                   Text="{Binding SelectedNode.CanRequestIdHex, ElementName=Root, TargetNullValue=—}" />
+                    </Grid>
+                    <Grid>
+                        <TextBlock Style="{StaticResource CaptionStyle}" Text="{Binding Text[EcuTopology_CanResponseId]}" />
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource BaseTextBlockStyle}" FontFamily="Consolas"
+                                   Text="{Binding SelectedNode.CanResponseIdHex, ElementName=Root, TargetNullValue=—}" />
+                    </Grid>
+                    <Grid>
+                        <TextBlock Style="{StaticResource CaptionStyle}" Text="{Binding Text[EcuTopology_Protocol]}" />
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource BaseTextBlockStyle}" FontFamily="Consolas"
+                                   Text="{Binding SelectedNode.DiagnosticProtocol, ElementName=Root, TargetNullValue=—}" />
+                    </Grid>
+                    <Grid>
+                        <TextBlock Style="{StaticResource CaptionStyle}" Text="{Binding Text[EcuTopology_DetailDtcs]}" />
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource BaseTextBlockStyle}" FontFamily="Consolas"
+                                   Text="{Binding SelectedNode.FaultCount, ElementName=Root, TargetNullValue=—}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

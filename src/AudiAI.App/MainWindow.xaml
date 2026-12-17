@@ -1,267 +1,326 @@
 <Window x:Class="AudiAI.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:AudiAI.App.Converters"
-        Title="OBD2tool Professional"
-        Width="1440"
-        Height="900"
-        MinWidth="1100"
-        MinHeight="700"
-        WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BackgroundBrush}"
-        Foreground="{StaticResource TextPrimaryBrush}"
-        FontFamily="{StaticResource DefaultFontFamily}"
-        FontSize="{StaticResource FontSizeBase}"
-        UseLayoutRounding="True">
-
+        x:Name="ShellWindow"
+        Title="DiagCore AI" Icon="Assets/Brand/diagcore.ico"
+        Width="1360" Height="850" MinWidth="620" MinHeight="380"
+        WindowStartupLocation="CenterScreen" SizeChanged="OnShellSizeChanged"
+        WindowStyle="None" AllowsTransparency="False"
+        Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="{StaticResource DefaultFontFamily}" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="58" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" />
+    </WindowChrome.WindowChrome>
     <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
-        <local:SidebarWidthConverter x:Key="SidebarWidthConverter" />
-        <local:SidebarTooltipConverter x:Key="SidebarTooltipConverter" />
+        <BooleanToVisibilityConverter x:Key="ShellVisible" />
+        <Style TargetType="ScrollBar" BasedOn="{StaticResource WorkspaceScrollBar}" />
+        <Style x:Key="ExpandedNavigation" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsNarrow, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="SidebarColumn" Width="240" MinWidth="56" MaxWidth="280" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+    <Grid Background="{DynamicResource BackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-        <!-- === Sidebar === -->
-        <Border Grid.Column="0"
-                Background="{StaticResource SidebarBrush}"
-                BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="0,0,1,0"
-                x:Name="SidebarBorder">
-
+        <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1" Padding="14,6,0,6">
             <DockPanel LastChildFill="True">
-
-                <!-- Logo / App Title -->
-                <Border DockPanel.Dock="Top"
-                        Padding="20,24,20,16"
-                        BorderBrush="{StaticResource BorderBrush}"
-                        BorderThickness="0,0,0,1">
-                    <StackPanel x:Name="LogoPanel" Orientation="Horizontal">
-                        <TextBlock x:Name="LogoIcon" Text="OBD2tool"
-                                   FontSize="{StaticResource FontSize2XL}"
-                                   FontWeight="{StaticResource FontWeightBold}"
-                                   Foreground="{StaticResource PrimaryBrush}" />
-                        <TextBlock x:Name="LogoSubtitle" Text="Professional Diagnostics"
-                                   Style="{StaticResource CaptionStyle}"
-                                   Margin="12,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Opacity="1" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Navigation -->
-                <ListBox x:Name="NavigationListBox"
-                         ItemsSource="{Binding Pages}"
-                         SelectedItem="{Binding SelectedPage, Mode=TwoWay}"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         HorizontalContentAlignment="Stretch"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         Margin="8,12,8,8"
-                         DockPanel.Dock="Top">
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavigationItemStyle}">
-                            <Setter Property="Margin" Value="0,1" />
-                        </Style>
-                    </ListBox.ItemContainerStyle>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid x:Name="NavItemGrid">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="{Binding Glyph}"
-                                           Width="24" FontSize="16" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="{Binding Title}"
-                                           Margin="12,0,0,0" VerticalAlignment="Center"
-                                           x:Name="NavTitle" />
-                            </Grid>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                    <Setter TargetName="NavTitle" Property="Visibility" Value="Collapsed" />
-                                    <Setter TargetName="NavItemGrid" Property="HorizontalAlignment" Value="Center" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-
-                <!-- Sidebar Footer: Version & Collapse Button -->
-                <Border DockPanel.Dock="Bottom"
-                        Padding="16,8"
-                        BorderBrush="{StaticResource BorderBrush}"
-                        BorderThickness="0,1,0,0">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <StackPanel Grid.Row="0" HorizontalAlignment="Center" x:Name="FooterTextPanel">
-                            <TextBlock Text="{Binding PhaseLabel}"
-                                       Style="{StaticResource MutedTextStyle}"
-                                       HorizontalAlignment="Center" />
-                            <TextBlock Text="Endast läsning"
-                                       Style="{StaticResource MutedTextStyle}"
-                                       HorizontalAlignment="Center"
-                                       Margin="0,4,0,0" />
-                        </StackPanel>
-                        <Button Grid.Row="1"
-                                Command="{Binding ToggleSidebarCommand}"
-                                Style="{StaticResource IconButtonStyle}"
-                                HorizontalAlignment="Center"
-                                Margin="0,8,0,0"
-                                ToolTip="{Binding IsSidebarCollapsed, Converter={StaticResource SidebarTooltipConverter}}">
-                            <Button.Content>
-                                <TextBlock x:Name="CollapseIcon"
-                                           Text="◀"
-                                           FontSize="14"
-                                           Foreground="{StaticResource TextSecondaryBrush}"
-                                           RenderTransformOrigin="0.5,0.5">
-                                    <TextBlock.RenderTransform>
-                                        <RotateTransform Angle="0" />
-                                    </TextBlock.RenderTransform>
-                                </TextBlock>
-                            </Button.Content>
-                            <Button.Triggers>
-                                <EventTrigger RoutedEvent="Button.Click">
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="CollapseIcon"
-                                                             Storyboard.TargetProperty="RenderTransform.Angle"
-                                                             By="180"
-                                                             Duration="0:0:0.3">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <CubicEase EasingMode="EaseOut" />
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </EventTrigger>
-                            </Button.Triggers>
+                <!-- Right: Window caption buttons + utility controls -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,8,0"
+                                WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button Style="{StaticResource ShellCommand}" Command="{Binding ToggleLanguageCommand}"
+                                Content="{Binding LanguageLabel}" ToolTip="{Binding Text[Shell_Language]}"
+                                AutomationProperties.Name="{Binding Text[Shell_Language]}" />
+                        <Button Style="{StaticResource ShellCommand}" Command="{Binding ToggleThemeCommand}"
+                                ToolTip="{Binding Text[Shell_Theme]}" AutomationProperties.Name="{Binding Text[Shell_Theme]}">
+                            <TextBlock Text="&#xE790;" Style="{StaticResource ShellIcon}" />
                         </Button>
-                        <StackPanel Grid.Row="2" HorizontalAlignment="Center" x:Name="CollapsedTextPanel"
-                                    Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="OBD2tool"
-                                       Style="{StaticResource MutedTextStyle}"
-                                       HorizontalAlignment="Center"
-                                       Margin="0,8,0,0" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
+                        <Button Style="{StaticResource ShellCommand}" Command="{Binding NavigateToCommand}" CommandParameter="settings"
+                                ToolTip="{Binding Text[Nav_Settings]}" AutomationProperties.Name="{Binding Text[Nav_Settings]}">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource ShellIcon}" />
+                        </Button>
+                    </StackPanel>
+                    <Button Style="{StaticResource ShellCaptionButton}" Content="&#xE921;" Click="OnMinimizeClick"
+                            ToolTip="Minimize" AutomationProperties.Name="Minimize" VerticalAlignment="Top" />
+                    <Button Click="OnMaximizeRestoreClick" VerticalAlignment="Top">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource ShellCaptionButton}">
+                                <Setter Property="Content" Value="&#xE922;" />
+                                <Setter Property="ToolTip" Value="Maximize" />
+                                <Setter Property="AutomationProperties.Name" Value="Maximize" />
+                                <Style.Triggers>
+                                    <DataTrigger Value="Maximized"
+                                                 Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}">
+                                        <Setter Property="Content" Value="&#xE923;" />
+                                        <Setter Property="ToolTip" Value="Restore" />
+                                        <Setter Property="AutomationProperties.Name" Value="Restore" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Style="{StaticResource ShellCloseButton}" Content="&#xE8BB;" Click="OnCloseClick"
+                            ToolTip="Close" AutomationProperties.Name="Close" VerticalAlignment="Top" />
+                </StackPanel>
 
+                <!-- Left: DiagCore AI Motorsport Branding -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
+                    <Image Width="34" Height="34" Source="Assets/Brand/diagcore-icon.png" VerticalAlignment="Center" />
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="DiagCore " FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="AI" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="Professional Automotive Diagnostics" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,-2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Center: Motorsport Status Pills -->
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <!-- Vehicle Pill -->
+                    <Border Style="{StaticResource ShellHeaderPill}" Margin="0,2,8,2" MaxWidth="260"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text[Shell_SelectedProfile]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding VehicleSummary}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding VehicleSummary}" FontWeight="SemiBold" FontSize="12"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Adapter Pill -->
+                    <Border Style="{StaticResource ShellHeaderPill}" Margin="0,2,8,2" MaxWidth="200"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text[Shell_Adapter]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding ActiveAdapterLabel}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding ActiveAdapter}" FontWeight="SemiBold" FontSize="12"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       AutomationProperties.Name="{Binding Text[Shell_Adapter]}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Protocol Pill -->
+                    <Border Style="{StaticResource ShellHeaderPill}" Margin="0,2,8,2" MaxWidth="160"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text[Shell_Protocol]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding ProtocolText}" TextTrimming="CharacterEllipsis"
+                                       FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Connection Status Pill -->
+                    <Border Style="{StaticResource ShellHeaderPill}" Margin="0,2,8,2"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Margin="0,0,8,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasOpenSession}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource SecondaryBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HasConnectionError}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Text[Shell_Session]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding SessionStatus}" ToolTip="{Binding ConnectionDetail}"
+                                           FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </WrapPanel>
             </DockPanel>
         </Border>
 
-        <!-- === Main Content Area === -->
-        <Grid Grid.Column="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="64" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition>
+                    <ColumnDefinition.Style>
+                        <Style TargetType="ColumnDefinition">
+                            <Setter Property="Width" Value="218" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                                    <Setter Property="Width" Value="64" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsNarrow, ElementName=ShellWindow}" Value="True">
+                                    <Setter Property="Width" Value="64" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ColumnDefinition.Style>
+                </ColumnDefinition>
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-            <!-- Top Bar -->
-            <Border Grid.Row="0"
-                    Background="{StaticResource SurfaceBrush}"
-                    BorderBrush="{StaticResource BorderBrush}"
-                    BorderThickness="0,0,0,1">
-                <Grid Margin="24,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Page Title -->
-                    <TextBlock Grid.Column="0"
-                               Text="{Binding SelectedPage.Title}"
-                               FontSize="{StaticResource FontSize2XL}"
-                               FontWeight="{StaticResource FontWeightSemiBold}"
-                               VerticalAlignment="Center"
-                               Foreground="{StaticResource TextPrimaryBrush}" />
-
-                    <!-- Status Indicators -->
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                Margin="0,0,-8,0">
-
-                        <!-- Battery Voltage -->
-                        <Border Style="{StaticResource StatusCardStyle}"
-                                ToolTip="Batterispänning på OBD-kontakten (read-only). Visas bara när en session är öppen.">
-                            <StackPanel Orientation="Horizontal">
-                                <Grid Width="30" Height="14"
-                                      VerticalAlignment="Center"
-                                      Margin="0,0,10,0">
-                                    <Border Width="24" Height="12"
-                                            HorizontalAlignment="Left" VerticalAlignment="Center"
-                                            BorderBrush="{Binding BatteryState, Converter={StaticResource BatteryStateBrush}}"
-                                            BorderThickness="1.5" CornerRadius="2" />
-                                    <Border Width="3" Height="5"
-                                            HorizontalAlignment="Right" VerticalAlignment="Center"
-                                            Background="{Binding BatteryState, Converter={StaticResource BatteryStateBrush}}"
-                                            CornerRadius="1" />
-                                    <Rectangle Width="20"
-                                               Height="{Binding BatteryFillHeight}"
-                                               HorizontalAlignment="Left" VerticalAlignment="Center"
-                                               Margin="2,0,0,0"
-                                               Fill="{Binding BatteryState, Converter={StaticResource BatteryStateBrush}}"
-                                               RadiusX="1" RadiusY="1" />
+            <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,1,0">
+                <DockPanel Margin="8,7">
+                    <Button DockPanel.Dock="Top" Style="{StaticResource ShellCommand}"
+                            HorizontalAlignment="Left" Margin="0,0,0,6"
+                            Command="{Binding ToggleSidebarCommand}" ToolTip="{Binding Text[Shell_Menu]}"
+                            AutomationProperties.Name="{Binding Text[Shell_Menu]}">
+                        <TextBlock Text="&#xE700;" Style="{StaticResource ShellIcon}" />
+                    </Button>
+                    <ListBox x:Name="NavigationListBox"
+                             ItemsSource="{Binding Pages}"
+                             SelectedItem="{Binding SelectedPage}" ItemContainerStyle="{StaticResource ShellNavigationItem}"
+                             Background="Transparent" BorderThickness="0" Padding="0,0,2,0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource ExpandedNavigation}" Margin="6,8,0,2">
+                                            <ToggleButton Style="{StaticResource NavGroupHeader}"
+                                                          IsChecked="{Binding Name.IsExpanded, Mode=TwoWay}"
+                                                          AutomationProperties.Name="{Binding Name.Title}"
+                                                          ToolTip="{Binding Name.Title}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Name.Title}" FontSize="11" FontWeight="SemiBold"
+                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name.Chevron}" FontFamily="{StaticResource ShellIconFont}"
+                                                               FontSize="9" Margin="8,0,2,0"
+                                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                                </Grid>
+                                            </ToggleButton>
+                                        </Border>
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="26" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource ShellIcon}" />
+                                    <Grid Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource ExpandedNavigation}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" FontSize="13" />
+                                        <TextBlock Grid.Column="1" Text="&#xE72E;" FontSize="11" Margin="5,0,1,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource ShellIcon}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
                                 </Grid>
-                                <TextBlock Text="{Binding BatteryVoltageText}"
-                                           VerticalAlignment="Center"
-                                           FontWeight="{StaticResource FontWeightSemiBold}"
-                                           Foreground="{Binding BatteryState, Converter={StaticResource BatteryStateBrush}}"
-                                           FontSize="{StaticResource FontSizeBase}" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Vehicle Info -->
-                        <Border Style="{StaticResource StatusCardStyle}"
-                                Margin="8,0,0,0"
-                                ToolTip="{Binding VehicleSummary}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="▤"
-                                           Margin="0,0,8,0"
-                                           Foreground="{StaticResource TextSecondaryBrush}"
-                                           FontSize="{StaticResource FontSizeLG}"
-                                           VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding VehicleSummary}"
-                                           VerticalAlignment="Center"
-                                           FontSize="{StaticResource FontSizeBase}" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Connection Status -->
-                        <Border Style="{StaticResource StatusCardStyle}"
-                                Margin="8,0,0,0">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="8" Height="8"
-                                         Fill="{StaticResource WarningBrush}"
-                                         VerticalAlignment="Center"
-                                         Margin="0,0,8,0" />
-                                <TextBlock Text="{Binding ConnectionSummary}"
-                                           VerticalAlignment="Center"
-                                           FontSize="{StaticResource FontSizeBase}" />
-                            </StackPanel>
-                        </Border>
-
-                    </StackPanel>
-                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
             </Border>
 
-            <!-- Page Content -->
-            <Border Grid.Row="1"
-                    Background="{StaticResource BackgroundBrush}"
-                    Margin="24">
-                <ContentControl Content="{Binding SelectedPage.ViewModel}" />
-            </Border>
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border x:Name="PageHeading" Padding="22,13" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SelectedPage.Key}" Value="dashboard">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding SelectedPage.Title}" Style="{StaticResource Heading2Style}" />
+                </Border>
+                <ContentControl x:Name="PageContent" Grid.Row="1" Content="{Binding SelectedPage.ViewModel}"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            </Grid>
         </Grid>
+
+        <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0" Padding="14,6">
+            <DockPanel LastChildFill="True">
+                <TextBlock DockPanel.Dock="Right" Text="DiagCore AI" Style="{StaticResource ShellStatusLabel}"
+                           Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2" VerticalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasOpenSession}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                        </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource SecondaryBrush}" />
+                                            </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasConnectionError}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding SessionStatus}" FontWeight="SemiBold" FontSize="11" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
+                        <TextBlock Text="{Binding Text[Shell_Adapter]}" Style="{StaticResource ShellStatusLabel}" Margin="0,0,5,0" />
+                        <TextBlock Text="{Binding ActiveAdapter, TargetNullValue=—}" TextTrimming="CharacterEllipsis"
+                                   MaxWidth="190" ToolTip="{Binding ActiveAdapter}" FontSize="11" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
+                        <TextBlock Text="{Binding Text[Shell_Protocol]}" Style="{StaticResource ShellStatusLabel}" Margin="0,0,5,0" />
+                        <TextBlock Text="{Binding ProtocolText}" FontSize="11" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
+                        <TextBlock Text="{Binding Text[Battery_Voltage]}" Style="{StaticResource ShellStatusLabel}" Margin="0,0,5,0" />
+                        <TextBlock Text="{Binding BatteryVoltageText}" Margin="0,0,5,0" FontSize="11" />
+                        <TextBlock Text="{Binding BatterySourceText}" Style="{StaticResource ShellStatusLabel}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Text[Shell_LogConfigured]}" Style="{StaticResource ShellStatusLabel}"
+                               Margin="0,2,16,2" />
+                    <TextBlock Text="{Binding Text[Shell_ConnectionError]}" Foreground="{DynamicResource DangerBrush}"
+                               ToolTip="{Binding ConnectionDetail}" Margin="0,2,0,2" FontSize="11"
+                               Visibility="{Binding HasConnectionError, Converter={StaticResource ShellVisible}}" />
+                </WrapPanel>
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>

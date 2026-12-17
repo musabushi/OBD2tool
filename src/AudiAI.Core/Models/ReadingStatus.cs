@@ -16,5 +16,8 @@ public enum ReadingStatus
     Unsupported,
 
     /// <summary>Timeout or another communication error.</summary>
-    Error
+    Error,
+
+    /// <summary>The transport completed the receive attempt without a response.</summary>
+    NoResponse
 }

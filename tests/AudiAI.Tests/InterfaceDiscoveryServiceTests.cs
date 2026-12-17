@@ -1,4 +1,5 @@
 using AudiAI.Communication.Discovery;
+using AudiAI.Communication.Elm327;
 using AudiAI.Communication.J2534;
 using AudiAI.Communication.Vas;
 using AudiAI.Core.Models;
@@ -9,6 +10,14 @@ namespace AudiAI.Tests;
 public sealed class InterfaceDiscoveryServiceTests
 {
     private const string DriverPath = @"C:\drivers\passthru.dll";
+
+    private sealed class FakeElm327Detector : Elm327AdapterDetector
+    {
+        public override Task<IReadOnlyList<DiagnosticInterfaceDescriptor>> DiscoverAsync()
+        {
+            return Task.FromResult<IReadOnlyList<DiagnosticInterfaceDescriptor>>([]);
+        }
+    }
 
     [Fact]
     public async Task Discovery_ReturnsJ2534EntriesAndVasLast()
@@ -21,7 +30,7 @@ public sealed class InterfaceDiscoveryServiceTests
             new FakeBitnessProbe((DriverPath, TransportBitness.X86), (@"C:\SPX\spxvci32.dll", TransportBitness.X86)),
             processIs64Bit: true);
 
-        var service = new InterfaceDiscoveryService(scanner, new Vas6154Detector(new FakePnpEnumerator()));
+        var service = new InterfaceDiscoveryService(scanner, new Vas6154Detector(new FakePnpEnumerator()), new FakeElm327Detector());
 
         var result = await service.DiscoverAsync();
 

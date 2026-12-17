@@ -3,8 +3,8 @@
 
     <!-- === Base Card Border === -->
     <Style x:Key="BaseCardBorder" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -20,7 +20,7 @@
     <Style x:Key="ElevatedCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
         <Setter Property="Padding" Value="24" />
         <Setter Property="Margin" Value="8" />
-        <Setter Property="Background" Value="{StaticResource SurfaceElevatedBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}" />
         <Setter Property="Effect">
             <Setter.Value>
                 <DropShadowEffect BlurRadius="16"
@@ -53,28 +53,28 @@
     </Style>
 
     <Style x:Key="InfoBannerStyle" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}">
-        <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
     </Style>
 
     <Style x:Key="WarningBannerStyle" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}">
-        <Setter Property="Background" Value="{StaticResource WarningAltBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource WarningBrush}" />
+        <Setter Property="Background" Value="{DynamicResource WarningAltBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
     </Style>
 
     <Style x:Key="DangerBannerStyle" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}">
-        <Setter Property="Background" Value="{StaticResource DangerAltBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+        <Setter Property="Background" Value="{DynamicResource DangerAltBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
     </Style>
 
     <Style x:Key="SuccessBannerStyle" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}">
-        <Setter Property="Background" Value="{StaticResource SuccessAltBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource SuccessBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SuccessAltBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
     </Style>
 
     <Style x:Key="AIBannerStyle" TargetType="Border" BasedOn="{StaticResource BannerCardStyle}">
-        <Setter Property="Background" Value="{StaticResource AISoftBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource AIBrush}" />
+        <Setter Property="Background" Value="{DynamicResource AISoftBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AIBrush}" />
     </Style>
 
     <!-- === Card Title Style (Reusable) === -->
@@ -82,7 +82,7 @@
         <Setter Property="FontFamily" Value="{StaticResource DefaultFontFamily}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeSM}" />
         <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     </Style>
 
     <!-- === Card Subtitle Style === -->
@@ -90,7 +90,7 @@
         <Setter Property="FontFamily" Value="{StaticResource DefaultFontFamily}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeXS}" />
         <Setter Property="FontWeight" Value="{StaticResource FontWeightNormal}" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
         <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
 
@@ -99,14 +99,14 @@
         <Setter Property="FontFamily" Value="{StaticResource DefaultFontFamily}" />
         <Setter Property="FontSize" Value="{StaticResource FontSize2XL}" />
         <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="Margin" Value="0,6,0,0" />
     </Style>
 
     <!-- === Card Divider === -->
     <Style x:Key="CardDividerStyle" TargetType="Separator">
         <Setter Property="Margin" Value="0,16" />
-        <Setter Property="Background" Value="{StaticResource BorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
         <Setter Property="Height" Value="1" />
     </Style>
 
@@ -126,7 +126,7 @@
     <!-- Empty State Content -->
     <Style x:Key="EmptyStateIconStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="48" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,0,16" />
     </Style>
@@ -134,14 +134,14 @@
     <Style x:Key="EmptyStateTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
         <Setter Property="FontSize" Value="{StaticResource FontSizeXL}" />
         <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
     <Style x:Key="EmptyStateMessageStyle" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
         <Setter Property="FontSize" Value="{StaticResource FontSizeBase}" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="MaxWidth" Value="400" />
@@ -153,7 +153,7 @@
         <Setter Property="Height" Value="32" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,0,16" />
-        <Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
         <Setter Property="BorderThickness" Value="3" />
         <Setter Property="CornerRadius" Value="16" />
         <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
@@ -177,14 +177,14 @@
 
     <Style x:Key="LoadingTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
         <Setter Property="FontSize" Value="{StaticResource FontSizeBase}" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
 
     <!-- Error State Content -->
     <Style x:Key="ErrorIconStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="32" />
-        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,0,12" />
     </Style>
@@ -192,14 +192,14 @@
     <Style x:Key="ErrorTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
         <Setter Property="FontSize" Value="{StaticResource FontSizeXL}" />
         <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
     <Style x:Key="ErrorMessageStyle" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
         <Setter Property="FontSize" Value="{StaticResource FontSizeBase}" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="MaxWidth" Value="400" />
@@ -208,6 +208,59 @@
     <Style x:Key="ErrorActionStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
         <Setter Property="Margin" Value="0,16,0,0" />
         <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+
+    <!-- === UI-2 workspace building blocks === -->
+    <!-- Standard page panel: cards stack with a 12 DIP rhythm -->
+    <Style x:Key="PanelCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="18,16" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+        <Setter Property="CornerRadius" Value="12" />
+    </Style>
+
+    <!-- Compact metric tile used for counters and connection facts -->
+    <Style x:Key="MetricCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="16,13" />
+        <Setter Property="Margin" Value="0,0,10,0" />
+        <Setter Property="MinWidth" Value="148" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+
+    <!-- Command / filter bar above a table -->
+    <Style x:Key="ToolbarCardStyle" TargetType="Border" BasedOn="{StaticResource BaseCardBorder}">
+        <Setter Property="Padding" Value="14,12" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+
+    <!-- Inset surface for evidence strips and grouped sub-panels -->
+    <Style x:Key="InsetPanelStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12,10" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <Style x:Key="CardHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeLG}" />
+        <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="CardMetaTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSM}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- 1 DIP hairline rule used inside cards -->
+    <Style x:Key="CardSectionRuleStyle" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource HairlineBrush}" />
+        <Setter Property="Margin" Value="0,12" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
     </Style>
 
     <!-- Backward compatibility aliases for old theme keys -->

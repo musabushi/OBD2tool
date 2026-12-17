@@ -15,10 +15,41 @@ public sealed class BatteryVoltageServiceTests
     private static ObdIIRequest Pid42Request() =>
         new(ObdIIMode.ShowCurrentData, ObdIIProtocol.ControlModuleVoltagePid);
 
+    private static ObdIIRequest Mode01(byte pid) => new(ObdIIMode.ShowCurrentData, pid);
+
+    private static ObdIIResponse BitmapBlock(byte blockPid, params byte[] pids) =>
+        new(0x41, blockPid, BuildBitmapForBlock(blockPid, pids));
+
+    private static byte[] BuildBitmapForBlock(byte blockPid, byte[] pids)
+    {
+        var bitmap = new byte[4];
+        foreach (var pid in pids)
+        {
+            var blockBase = ObdPidSupport.BlockPidFor(pid);
+            if (blockBase != blockPid) continue; // PID not in this block
+            var index = pid - blockBase - 1;
+            bitmap[index / 8] |= (byte)(0x80 >> (index % 8));
+        }
+        return bitmap;
+    }
+
+    private static FakeClient CreateClient(bool isOpen = true)
+    {
+        var client = new FakeClient { IsOpen = isOpen };
+        // Advertise PID 0x00, 0x20, 0x40 chain for PID 0x42 (block 0x40 covers 0x41-0x60)
+        // Block 0x00 (0x01-0x20) advertises next block 0x20
+        client.Responses[Mode01(0x00)] = BitmapBlock(0x00, 0x20);
+        // Block 0x20 (0x21-0x40) advertises next block 0x40
+        client.Responses[Mode01(0x20)] = BitmapBlock(0x20, 0x40);
+        // Block 0x40 (0x41-0x60) advertises PID 0x42
+        client.Responses[Mode01(0x40)] = BitmapBlock(0x40, 0x42);
+        return client;
+    }
+
     [Fact]
     public async Task Read_WhenOpen_ReturnsLiveVoltage()
     {
-        var client = new FakeClient { IsOpen = true };
+        var client = CreateClient();
         client.Responses[Pid42Request()] = new ObdIIResponse(0x41, 0x42, [0x31, 0x38]); // 12.6 V
         var service = new BatteryVoltageService(client);
 
@@ -26,7 +57,8 @@ public sealed class BatteryVoltageServiceTests
 
         Assert.Equal(BatteryVoltageStatus.Live, result.Status);
         Assert.Equal(12.6, result.Volts!.Value, precision: 3);
-        Assert.Equal(1, client.SendCalls);
+        // 4 calls: 0x00, 0x20, 0x40, 0x42
+        Assert.Equal(4, client.SendCalls);
     }
 
     [Fact]
@@ -59,7 +91,7 @@ public sealed class BatteryVoltageServiceTests
     [Fact]
     public async Task Read_NegativeResponse_ReturnsUnsupported()
     {
-        var client = new FakeClient { IsOpen = true };
+        var client = CreateClient();
         client.Failures[Pid42Request()] = ObdIIResult.Failed("ECU negative response: mode 0x01, error 0x31.");
         var service = new BatteryVoltageService(client);
 
@@ -72,7 +104,7 @@ public sealed class BatteryVoltageServiceTests
     [Fact]
     public async Task Read_Timeout_ReturnsError()
     {
-        var client = new FakeClient { IsOpen = true };
+        var client = CreateClient();
         client.Failures[Pid42Request()] = ObdIIResult.Failed(
             "OBD-II-förfrågan misslyckades: The bridge did not answer obdRequest within 5 s.");
         var service = new BatteryVoltageService(client);
@@ -81,13 +113,14 @@ public sealed class BatteryVoltageServiceTests
 
         Assert.Equal(BatteryVoltageStatus.Error, result.Status);
         Assert.Null(result.Volts);
-        Assert.Contains("did not answer", result.Message, StringComparison.Ordinal);
+        // The error message now comes from the bitmap chain failure when timeout occurs on PID 0x42
+        Assert.Contains("misslyckades", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public async Task Read_InvalidResponseFrame_ReturnsError()
     {
-        var client = new FakeClient { IsOpen = true };
+        var client = CreateClient();
         client.Responses[Pid42Request()] = new ObdIIResponse(0x41, 0x42, [0x31]); // one byte short
         var service = new BatteryVoltageService(client);
 
@@ -100,7 +133,8 @@ public sealed class BatteryVoltageServiceTests
     [Fact]
     public async Task Read_ClientThrows_ReturnsError()
     {
-        var client = new FakeClient { IsOpen = true, ThrowOnSend = true };
+        var client = CreateClient();
+        client.ThrowOnSend = true;
         var service = new BatteryVoltageService(client);
 
         var result = await service.ReadAsync();
@@ -111,7 +145,8 @@ public sealed class BatteryVoltageServiceTests
     [Fact]
     public async Task Read_NeverRunsParallelRequests()
     {
-        var client = new FakeClient { IsOpen = true, SendDelay = TimeSpan.FromMilliseconds(80) };
+        var client = CreateClient();
+        client.SendDelay = TimeSpan.FromMilliseconds(80);
         client.Responses[Pid42Request()] = new ObdIIResponse(0x41, 0x42, [0x38, 0x40]); // 14.4 V
         var service = new BatteryVoltageService(client);
 
@@ -120,7 +155,8 @@ public sealed class BatteryVoltageServiceTests
 
         Assert.All(results, r => Assert.Equal(BatteryVoltageStatus.Live, r.Status));
         Assert.Equal(1, client.MaxConcurrentSends); // serialized: never more than one in flight
-        Assert.Equal(5, client.SendCalls);
+        // First read: 4 calls (0x00, 0x20, 0x40, 0x42), subsequent reads: 1 call each (0x42 cached)
+        Assert.Equal(8, client.SendCalls);
     }
 
     private sealed class FakeClient : IOBDIIClient

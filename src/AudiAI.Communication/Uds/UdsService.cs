@@ -2,6 +2,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using AudiAI.Communication.Sessions;
+using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
 using AudiAI.Core.ObdII;
 using AudiAI.Core.Uds;
@@ -36,6 +37,36 @@ public sealed class UdsService : IAutoScanUdsService
     /// <summary>True when an already open session was found at the last <see cref="AttachAsync"/>.</summary>
     public bool IsOpen => _isOpen;
 
+    public async Task<UdsReadContext?> FindReadContextAsync(CancellationToken cancellationToken = default)
+    {
+        var interfaces = await _sessions.GetAvailableInterfaces(cancellationToken).ConfigureAwait(false);
+        UdsReadContext? context = null;
+        var openCount = 0;
+        foreach (var descriptor in interfaces.DistinctBy(item => item.Id))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_sessions.TryGetOpenSession(descriptor.Id) is not { } session)
+            {
+                continue;
+            }
+
+            if (++openCount > 1)
+            {
+                return null;
+            }
+
+            if (session.UdsReadRoute is { } route)
+            {
+                context = new UdsReadContext(session, new AutoScanSource(session.Id, descriptor.Id, descriptor.DisplayName, route));
+            }
+        }
+
+        return context;
+    }
+
+    public bool IsCurrent(UdsReadContext context) => context.Session.IsOpen
+        && ReferenceEquals(context.Session, _sessions.TryGetOpenSession(context.Source.InterfaceId));
+
     /// <summary>
     /// Finds an open diagnostic session and attaches to it. Opens no connection and sends
     /// nothing to the vehicle.
@@ -66,11 +97,15 @@ public sealed class UdsService : IAutoScanUdsService
     /// Sends a read-only UDS request. Only 0x22 and 0x19 0x02 are accepted; anything else is
     /// refused locally (no session is touched). No open session → failed result, no traffic.
     /// </summary>
-    public async Task<UdsResult> SendReadOnlyAsync(
+    public Task<UdsResult> SendReadOnlyAsync(
         int canId,
         byte[] payload,
         TimeSpan? timeout = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        SendReadOnlyCoreAsync(canId, payload, timeout, cancellationToken, null);
+
+    private async Task<UdsResult> SendReadOnlyCoreAsync(
+        int canId, byte[] payload, TimeSpan? timeout, CancellationToken cancellationToken, UdsReadContext? context)
     {
         ArgumentNullException.ThrowIfNull(payload);
 
@@ -81,7 +116,7 @@ public sealed class UdsService : IAutoScanUdsService
                 "(ReadDtcByStatusMask). Förfrågan avvisades lokalt och skickades inte.");
         }
 
-        if (!_isOpen || _interfaceId is null)
+        if (context is null && (!_isOpen || _interfaceId is null))
         {
             return UdsResult.Failed(NoSessionMessage);
         }
@@ -89,6 +124,24 @@ public sealed class UdsService : IAutoScanUdsService
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (context is not null)
+            {
+                if (!IsCurrent(context))
+                {
+                    return UdsResult.Failed(NoSessionMessage);
+                }
+
+                if (context.Source.Route.RequestCanId != canId)
+                {
+                    return UdsResult.Failed("Adressen ligger utanför den dokumenterade läsrutten.");
+                }
+
+                var boundResult = await context.Session.SendUdsRequestAsync(canId, payload, timeout, cancellationToken)
+                    .ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return IsCurrent(context) ? boundResult : UdsResult.Failed(NoSessionMessage);
+            }
+
             var interfaceId = _interfaceId;
             if (!_isOpen || interfaceId is null)
             {
@@ -115,18 +168,26 @@ public sealed class UdsService : IAutoScanUdsService
     }
 
     /// <summary>Reads the VIN with UDS 0x22 0xF190.</summary>
-    public async Task<ReadResult<string>> ReadVinUdsAsync(
+    public Task<ReadResult<string>> ReadVinUdsAsync(
         int canId = EngineCanId,
         TimeSpan? timeout = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ReadVinCoreAsync(canId, timeout, cancellationToken, null);
+
+    public Task<ReadResult<string>> ReadVinUdsAsync(UdsReadContext context, TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default) =>
+        ReadVinCoreAsync(context.Source.Route.RequestCanId, timeout, cancellationToken, context);
+
+    private async Task<ReadResult<string>> ReadVinCoreAsync(
+        int canId, TimeSpan? timeout, CancellationToken cancellationToken, UdsReadContext? context)
     {
-        var result = await SendReadOnlyAsync(
+        var result = await SendReadOnlyCoreAsync(
             canId,
             UdsProtocol.EncodeReadDataByIdentifier(VinDid),
             timeout,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken, context).ConfigureAwait(false);
 
-        var failure = MapFailure<string>(result);
+        var failure = MapFailure<string>(result, 0x22);
         if (failure is not null)
         {
             return failure;
@@ -142,25 +203,32 @@ public sealed class UdsService : IAutoScanUdsService
             .GetString(data.Skip(3).ToArray())
             .Trim('\0', ' ');
 
-        return vin.Length == 0
-            ? ReadResult<string>.Error("ECU svarade utan VIN.")
-            : ReadResult<string>.Live(vin);
+        return VehicleIdentificationNumber.IsValid(vin)
+            ? ReadResult<string>.Live(vin)
+            : ReadResult<string>.Error("ECU-svaret innehöll inget giltigt VIN.") with { CorrelatedResponse = true };
     }
 
     /// <summary>Reads stored/pending DTCs with UDS 0x19 0x02.</summary>
-    public async Task<ReadResult<IReadOnlyList<DtcRecord>>> ReadDtcsUdsAsync(
+    public Task<ReadResult<IReadOnlyList<DtcRecord>>> ReadDtcsUdsAsync(
         byte mask = 0xFF,
         int canId = EngineCanId,
         TimeSpan? timeout = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => ReadDtcsCoreAsync(mask, canId, timeout, cancellationToken, null);
+
+    public Task<ReadResult<IReadOnlyList<DtcRecord>>> ReadDtcsUdsAsync(UdsReadContext context, byte mask = 0xFF,
+        TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
+        ReadDtcsCoreAsync(mask, context.Source.Route.RequestCanId, timeout, cancellationToken, context);
+
+    private async Task<ReadResult<IReadOnlyList<DtcRecord>>> ReadDtcsCoreAsync(
+        byte mask, int canId, TimeSpan? timeout, CancellationToken cancellationToken, UdsReadContext? context)
     {
-        var result = await SendReadOnlyAsync(
+        var result = await SendReadOnlyCoreAsync(
             canId,
             UdsProtocol.EncodeReadDtcByStatusMask(mask),
             timeout,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken, context).ConfigureAwait(false);
 
-        var failure = MapFailure<IReadOnlyList<DtcRecord>>(result);
+        var failure = MapFailure<IReadOnlyList<DtcRecord>>(result, 0x19);
         if (failure is not null)
         {
             return failure;
@@ -173,23 +241,27 @@ public sealed class UdsService : IAutoScanUdsService
                 "Oväntat svar på DTC-förfrågan (fel service eller subfunktion).");
         }
 
-        // 59 02 <statusAvailabilityMask> then 3-byte groups: DTC high, DTC low, status.
-        if ((data.Count - 3) % 3 != 0)
+        // 59 02 <statusAvailabilityMask> then three DTC bytes and one status byte per record.
+        if ((data.Count - 3) % 4 != 0)
         {
             return ReadResult<IReadOnlyList<DtcRecord>>.Error("DTC-svaret har fel längd.");
         }
+        if ((data[2] & mask) == 0)
+        {
+            return ReadResult<IReadOnlyList<DtcRecord>>.Unsupported("Inga efterfrågade DTC-statusbitar stöds.")
+                with { CorrelatedResponse = true };
+        }
 
         var records = new List<DtcRecord>();
-        for (var offset = 3; offset + 2 < data.Count; offset += 3)
+        for (var offset = 3; offset < data.Count; offset += 4)
         {
-            var high = data[offset];
-            var low = data[offset + 1];
-            var status = data[offset + 2];
+            var status = data[offset + 3];
 
             records.Add(new DtcRecord
             {
-                Code = ObdIIProtocol.DecodeDtc(high, low),
+                Code = $"0x{data[offset]:X2}{data[offset + 1]:X2}{data[offset + 2]:X2}",
                 Status = DecodeDtcStatus(status),
+                UdsStatusByte = status,
                 Ecu = $"0x{canId:X3}"
             });
         }
@@ -210,7 +282,7 @@ public sealed class UdsService : IAutoScanUdsService
             timeout,
             cancellationToken).ConfigureAwait(false);
 
-        var failure = MapFailure<string>(result);
+        var failure = MapFailure<string>(result, 0x22);
         if (failure is not null)
         {
             return failure;
@@ -233,13 +305,13 @@ public sealed class UdsService : IAutoScanUdsService
 
     private static DtcStatus DecodeDtcStatus(byte status)
     {
-        // ISO 14229 status byte: 0x08 confirmedDTC, 0x10 testNotCompletedSinceLastClear.
+        // ISO 14229 status byte: 0x08 confirmedDTC, 0x04 pendingDTC.
         if ((status & 0x08) != 0)
         {
             return DtcStatus.Stored;
         }
 
-        if ((status & 0x10) != 0)
+        if ((status & 0x04) != 0)
         {
             return DtcStatus.Pending;
         }
@@ -247,7 +319,7 @@ public sealed class UdsService : IAutoScanUdsService
         return DtcStatus.Unknown;
     }
 
-    private static ReadResult<T>? MapFailure<T>(UdsResult result) where T : class
+    private static ReadResult<T>? MapFailure<T>(UdsResult result, byte expectedService) where T : class
     {
         if (result.Success)
         {
@@ -258,11 +330,22 @@ public sealed class UdsService : IAutoScanUdsService
         {
             return ReadResult<T>.Disconnected();
         }
-
-        if (UdsProtocol.TryParseNegative(result.Data.ToArray(), out _, out var nrc))
+        if (result.NoReply)
         {
-            return ReadResult<T>.Unsupported(
-                $"Stöds ej (NRC 0x{nrc:X2} {UdsProtocol.NrcText(nrc)}).");
+            return ReadResult<T>.NoResponse(result.Message);
+        }
+
+        if (UdsProtocol.TryParseNegative(result.Data.ToArray(), out var service, out var nrc))
+        {
+            if (service != expectedService)
+            {
+                return ReadResult<T>.Error("Negativt svar matchade inte begärd tjänst.");
+            }
+
+            var message = $"NRC 0x{nrc:X2} {UdsProtocol.NrcText(nrc)}.";
+            return (nrc is 0x11 or 0x12 or 0x31
+                ? ReadResult<T>.Unsupported(message)
+                : ReadResult<T>.Error(message)) with { CorrelatedResponse = true };
         }
 
         if (result.Message.Contains("stöds ännu inte", StringComparison.Ordinal))
@@ -277,4 +360,16 @@ public sealed class UdsService : IAutoScanUdsService
         message.Equals(NoSessionMessage, StringComparison.Ordinal) ||
         message.Contains("not open", StringComparison.OrdinalIgnoreCase) ||
         message.Contains("No open session", StringComparison.OrdinalIgnoreCase);
+}
+
+public sealed class UdsReadContext
+{
+    internal UdsReadContext(IDiagnosticSession session, AutoScanSource source)
+    {
+        Session = session;
+        Source = source;
+    }
+
+    internal IDiagnosticSession Session { get; }
+    public AutoScanSource Source { get; }
 }

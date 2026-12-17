@@ -9,6 +9,9 @@ public sealed record VehicleProfile
 
     public required string Model { get; init; }
 
+    /// <summary>Documented platform of the catalogue profile, when available.</summary>
+    public string? Platform { get; init; }
+
     public required int ModelYear { get; init; }
 
     public required string Engine { get; init; }

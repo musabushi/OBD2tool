@@ -41,17 +41,10 @@ public sealed class Vas6154Detector
 
     public DiagnosticInterfaceDescriptor Detect()
     {
-        PnpDevice? match = null;
-
-        foreach (var device in _enumerator.GetDevices())
-        {
-            if (NameMarkers.Any(marker => device.Name.Contains(marker, StringComparison.OrdinalIgnoreCase)) ||
-                DeviceIdMarkers.Any(marker => device.DeviceId.Contains(marker, StringComparison.OrdinalIgnoreCase)))
-            {
-                match = device;
-                break;
-            }
-        }
+        var matches = _enumerator.GetDevices().Where(device =>
+            NameMarkers.Any(marker => device.Name.Contains(marker, StringComparison.OrdinalIgnoreCase)) ||
+            DeviceIdMarkers.Any(marker => device.DeviceId.Contains(marker, StringComparison.OrdinalIgnoreCase))).ToArray();
+        var match = matches.FirstOrDefault();
 
         if (match is null)
         {
@@ -74,6 +67,10 @@ public sealed class Vas6154Detector
             Vendor = "Volkswagen Group",
             LibraryPath = match.DeviceId,
             UsbDevicePath = _usbPathResolver.ResolveDevicePath(match.DeviceId),
+            HasUnambiguousVasUsbDevice = matches.Length == 1 &&
+                match.Status.Equals("OK", StringComparison.OrdinalIgnoreCase) &&
+                match.DeviceId.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase) &&
+                DeviceIdMarkers.Any(marker => match.DeviceId.Contains(marker, StringComparison.OrdinalIgnoreCase)),
             Availability = InterfaceAvailability.DevicePresent,
             StatusReason = $"Enhet hittad: {match.Name}. Kommunikation är inte verifierad (fas 5)."
         };

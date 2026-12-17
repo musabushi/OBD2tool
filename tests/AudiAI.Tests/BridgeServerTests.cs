@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AudiAI.Communication.Bridge;
 using AudiAI.Core.Bridge;
+using Moq;
 using Xunit;
 
 namespace AudiAI.Tests;
@@ -183,6 +184,64 @@ public sealed class BridgeServerTests
 
         Assert.False(response.Ok);
         Assert.Equal(BridgeErrorCodes.InvalidRequest, response.Error!.Code);
+    }
+
+    [Theory]
+    [InlineData("obdRequest", "0400")]
+    [InlineData("obdRequest", "0800")]
+    [InlineData("obdRequest", "01")]
+    [InlineData("obdRequest", "010C00")]
+    [InlineData("obdRequest", "0301")]
+    [InlineData("udsRequest", "2EF19000")]
+    [InlineData("udsRequest", "1903FF")]
+    [InlineData("udsRequest", "22F1")]
+    [InlineData("udsRequest", "22F19000")]
+    public void DiagnosticRequest_RejectsUnsupportedPayloadBeforeCallingDriver(string method, string data)
+    {
+        var api = new Mock<IPassThruApi>(MockBehavior.Strict);
+        var server = new BridgeServer(api.Object, TextReader.Null, TextWriter.Null);
+
+        var response = Handle(server, Json(31, method, new { channelId = 1, data }));
+
+        Assert.False(response.Ok);
+        Assert.Equal(BridgeErrorCodes.InvalidRequest, response.Error!.Code);
+        api.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("010C")]
+    [InlineData("020C")]
+    [InlineData("020C00")]
+    [InlineData("03")]
+    [InlineData("0300")]
+    [InlineData("07")]
+    [InlineData("0700")]
+    [InlineData("0902")]
+    public void ObdRequest_ForwardsSupportedReadPayload(string data)
+    {
+        var api = new Mock<IPassThruApi>();
+        var server = new BridgeServer(api.Object, TextReader.Null, TextWriter.Null);
+        var bytes = Convert.FromHexString(data);
+
+        var response = Handle(server, Json(32, "obdRequest", new { channelId = 1, data }));
+
+        Assert.True(response.Ok);
+        api.Verify(driver => driver.WriteMsgs(1, It.Is<byte[]>(payload => payload.SequenceEqual(bytes))), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("22F190")]
+    [InlineData("1902FF")]
+    public void UdsRequest_ForwardsSupportedReadPayload(string data)
+    {
+        var api = new Mock<IPassThruApi>();
+        var server = new BridgeServer(api.Object, TextReader.Null, TextWriter.Null);
+        var bytes = Convert.FromHexString(data);
+
+        var response = Handle(server, Json(33, "udsRequest", new { channelId = 1, data, canId = 0x7E1 }));
+
+        Assert.True(response.Ok);
+        api.Verify(driver => driver.WriteMsgs(1, It.Is<byte[]>(payload => payload.SequenceEqual(bytes)), 0x7E1), Times.Once);
     }
 
     [Fact]

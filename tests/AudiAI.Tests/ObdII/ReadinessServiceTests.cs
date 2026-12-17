@@ -24,10 +24,29 @@ public sealed class ReadinessServiceTests
         return new byte[] { 0x41, 0x01, byte0, byte1, byte2, byte3 };
     }
 
+    private static ObdIIRequest Mode01(byte pid) => new(ObdIIMode.ShowCurrentData, pid);
+
+    private static ObdIIResponse BitmapBlock(byte blockPid, params byte[] pids) =>
+        new(0x41, blockPid, BuildBitmapForBlock(blockPid, pids));
+
+    private static byte[] BuildBitmapForBlock(byte blockPid, byte[] pids)
+    {
+        var bitmap = new byte[4];
+        foreach (var pid in pids)
+        {
+            var blockBase = ObdPidSupport.BlockPidFor(pid);
+            if (blockBase != blockPid) continue; // PID not in this block
+            var index = pid - blockBase - 1;
+            bitmap[index / 8] |= (byte)(0x80 >> (index % 8));
+        }
+        return bitmap;
+    }
+
     private sealed class FakeObdIIClient : IOBDIIClient
     {
         private byte[]? _nextResponse;
         private ObdIIResult _lastResult = ObdIIResult.Ok(new ObdIIResponse(0x41, 0x01, Array.Empty<byte>()));
+        private readonly Dictionary<ObdIIRequest, ObdIIResult> _responses = new();
 
         public bool IsOpen => true;
 
@@ -43,6 +62,10 @@ public sealed class ReadinessServiceTests
 
         public Task<ObdIIResult> SendRequestAsync(ObdIIRequest request, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
         {
+            if (_responses.TryGetValue(request, out var configured))
+            {
+                return Task.FromResult(configured);
+            }
             if (_nextResponse is not null)
             {
                 var result = _lastResult;
@@ -53,13 +76,23 @@ public sealed class ReadinessServiceTests
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public void SetResponse(ObdIIRequest request, ObdIIResult result) => _responses[request] = result;
+    }
+
+    private static FakeObdIIClient CreateClient()
+    {
+        var client = new FakeObdIIClient();
+        // Advertise PID 0x01 support in block 0x00
+        client.SetResponse(Mode01(0x00), ObdIIResult.Ok(BitmapBlock(0x00, 0x01)));
+        return client;
     }
 
     [Fact]
     public async Task ReadReadinessAsync_ParsesPid01_MilOnAndDtcCount()
     {
         // Arrange
-        var client = new FakeObdIIClient();
+        var client = CreateClient();
         client.QueueResponse(Pid01Response(milOn: true, dtcCount: 5, bitmap: 0x000007FF)); // MIL=1, 5 DTCs, first 11 bits set
         var logger = new Mock<Microsoft.Extensions.Logging.ILogger<ReadinessService>>();
         var svc = new ReadinessService(client, logger.Object);
@@ -75,7 +108,7 @@ public sealed class ReadinessServiceTests
     [Fact]
     public async Task ReadReadinessAsync_MilOff_ReturnsFalse()
     {
-        var client = new FakeObdIIClient();
+        var client = CreateClient();
         client.QueueResponse(Pid01Response(milOn: false, dtcCount: 0, bitmap: 0));
         var logger = new Mock<Microsoft.Extensions.Logging.ILogger<ReadinessService>>();
         var svc = new ReadinessService(client, new Mock<Microsoft.Extensions.Logging.ILogger<ReadinessService>>().Object);
@@ -90,7 +123,7 @@ public sealed class ReadinessServiceTests
     public async Task ReadReadinessAsync_StandardMonitorsParsed()
     {
         // All 11 standard monitors supported and tested (bitmap 0x7FF = 11 bits set)
-        var client = new FakeObdIIClient();
+        var client = CreateClient();
         client.QueueResponse(Pid01Response(milOn: false, dtcCount: 0, bitmap: 0x7FF));
         var logger = new Mock<Microsoft.Extensions.Logging.ILogger<ReadinessService>>();
         var svc = new ReadinessService(client, logger.Object);
@@ -108,7 +141,7 @@ public sealed class ReadinessServiceTests
     [Fact]
     public async Task ReadReadinessAsync_NegativeResponse_ReturnsEmpty()
     {
-        var client = new FakeObdIIClient();
+        var client = CreateClient();
         // Negative response: 7F 01 12 (sub-function not supported)
         client.QueueResponse(new byte[] { 0x7F, 0x01, 0x12 });
         var logger = new Mock<Microsoft.Extensions.Logging.ILogger<ReadinessService>>();

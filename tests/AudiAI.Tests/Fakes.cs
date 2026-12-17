@@ -1,6 +1,9 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using AudiAI.AI;
 using AudiAI.Communication.J2534;
 using AudiAI.Communication.Sessions;
+using AudiAI.Communication.Uds;
 using AudiAI.Communication.Vas;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
@@ -161,4 +164,67 @@ internal sealed class FakeDbContextFactory : IDbContextFactory<AudiAiDbContext>
             .Options;
         return new AudiAiDbContext(options);
     }
+}
+
+/// <summary>Fake UdsService for testing vehicle identification.</summary>
+internal sealed class FakeUdsService : IAutoScanUdsService
+{
+    public ReadResult<string>? VinResult { get; set; }
+    public UdsReadContext? ReadContext { get; set; }
+    public bool AttachCalled { get; private set; }
+    public bool FindReadContextCalled { get; private set; }
+
+    public Task<UdsReadContext?> FindReadContextAsync(CancellationToken cancellationToken = default)
+    {
+        FindReadContextCalled = true;
+        return Task.FromResult(ReadContext);
+    }
+
+    public Task<ReadResult<string>> ReadVinUdsAsync(int canId = UdsService.EngineCanId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(VinResult ?? ReadResult<string>.Error("not configured"));
+    }
+
+    public Task<ReadResult<string>> ReadVinUdsAsync(UdsReadContext context, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(VinResult ?? ReadResult<string>.Error("not configured"));
+    }
+
+    public Task<ReadResult<IReadOnlyList<DtcRecord>>> ReadDtcsUdsAsync(byte mask = 0xFF, int canId = UdsService.EngineCanId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(ReadResult<IReadOnlyList<DtcRecord>>.Live(Array.Empty<DtcRecord>()));
+    }
+
+    public Task<ReadResult<string>> ReadDidAsync(ushort did, int canId = UdsService.EngineCanId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(ReadResult<string>.Error("not configured"));
+    }
+
+    public Task AttachAsync(CancellationToken cancellationToken = default)
+    {
+        AttachCalled = true;
+        return Task.CompletedTask;
+    }
+
+    public bool IsOpen => true;
+}
+
+/// <summary>Fake OBD-II client for testing fallback VIN reading.</summary>
+internal sealed class FakeObdIIClient : IOBDIIClient
+{
+    public bool IsOpen { get; set; }
+    public ObdIIResult? VinResult { get; set; }
+    public ObdIIRequest? LastRequest { get; private set; }
+
+    public Task OpenAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task CloseAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task<ObdIIResult> SendRequestAsync(ObdIIRequest request, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        LastRequest = request;
+        return Task.FromResult(VinResult ?? ObdIIResult.Failed("not configured"));
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

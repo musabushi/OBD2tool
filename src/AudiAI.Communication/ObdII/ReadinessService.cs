@@ -21,7 +21,7 @@ public sealed class ReadinessService
 
     public ReadinessService(IOBDIIClient client, ILogger<ReadinessService> logger)
     {
-        _client = client ?? throw new ArgumentNullException(nameof(client));
+        _client = ObdRequestBoundary.Ensure(client ?? throw new ArgumentNullException(nameof(client)));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 

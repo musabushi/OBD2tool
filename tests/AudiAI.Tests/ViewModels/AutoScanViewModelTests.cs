@@ -29,7 +29,11 @@ public sealed class AutoScanViewModelTests
             DateTimeOffset.Now,
             DateTimeOffset.Now);
 
-        public Task<AutoScanResult> RunAsync(CancellationToken cancellationToken = default) =>
+        public Task<UdsReadContext?> FindReadContextAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<UdsReadContext?>(new UdsReadContext(Mock.Of<IDiagnosticSession>(),
+                new AutoScanSource(Guid.NewGuid(), "test", "test", new UdsReadRoute(0x7E0, 0x7E8, "test", true))));
+
+        public Task<AutoScanResult> RunAsync(UdsReadContext context, CancellationToken cancellationToken = default) =>
             Task.FromResult(Result);
     }
 

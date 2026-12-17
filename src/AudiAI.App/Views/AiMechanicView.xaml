@@ -19,7 +19,7 @@
                     <TextBlock Text="AI-MEKANIKER" Style="{StaticResource CardTitleStyle}" />
                     <TextBlock Text="{Binding ProviderText}" Style="{StaticResource CaptionStyle}"
                                Margin="12,0,0,0" VerticalAlignment="Center"
-                               Foreground="{StaticResource AIBrush}" />
+                               Foreground="{DynamicResource AIBrush}" />
                 </StackPanel>
                 <TextBlock Text="{Binding StatusText}" Style="{StaticResource CaptionStyle}"
                            Margin="0,6,0,0" TextWrapping="Wrap" />
@@ -49,8 +49,8 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Style="{StaticResource DtcChipStyle}"
-                                    Background="{StaticResource WarningAltBrush}"
-                                    BorderBrush="{StaticResource WarningBrush}">
+                                    Background="{DynamicResource WarningAltBrush}"
+                                    BorderBrush="{DynamicResource WarningBrush}">
                                 <TextBlock FontSize="12">
                                     <Run Text="{Binding Code}" FontWeight="SemiBold" />
                                     <Run Text="·" />
@@ -87,7 +87,7 @@
                             <DataTemplate>
                                 <StackPanel Margin="6,8,6,4">
                                     <TextBlock>
-                                        <Run Text="{Binding StrengthLabel}" FontWeight="Bold" FontSize="11" Foreground="{StaticResource AIBrush}" />
+                                        <Run Text="{Binding StrengthLabel}" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource AIBrush}" />
                                         <Run Text=" " />
                                         <Run Text="{Binding Title}" FontWeight="SemiBold" />
                                     </TextBlock>
@@ -96,7 +96,7 @@
                                                Margin="0,4,0,0" TextWrapping="Wrap" />
                                     <TextBlock Text="Bevis:"
                                                Style="{StaticResource CaptionStyle}"
-                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                Margin="0,8,0,2" />
                                     <ItemsControl ItemsSource="{Binding Evidence}"
                                                   Margin="12,0,0,4">
@@ -109,7 +109,7 @@
                                     </ItemsControl>
                                     <TextBlock Text="Kontrollera:"
                                                Style="{StaticResource CaptionStyle}"
-                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                Margin="0,8,0,2" />
                                     <ItemsControl ItemsSource="{Binding NextChecks}"
                                                   Margin="12,0,0,0">
@@ -146,7 +146,7 @@
                 <TextBlock Text="Hypoteser – inte fastställd diagnos. Inga kommandon skickas till bilen."
                            Style="{StaticResource CaptionStyle}"
                            Margin="0,12,0,0"
-                           Foreground="{StaticResource TextMutedBrush}"
+                           Foreground="{DynamicResource TextMutedBrush}"
                            TextWrapping="Wrap" />
             </StackPanel>
         </Border>

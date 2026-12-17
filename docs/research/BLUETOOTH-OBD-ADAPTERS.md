@@ -1,0 +1,32 @@
+# Windows identification of an ELM327-compatible adapter
+
+Identify the physical variant, the Windows endpoint and the adapter command channel as separate pieces of evidence. A Bluetooth version, display name, model number or successful pairing alone cannot identify the command channel. See the [adapter compatibility matrix](ADAPTER-COMPATIBILITY-MATRIX.md) for manufacturer claims about variants.
+
+## Preparation
+
+This procedure is for separately authorized adapter identification. Use a vendor-approved, power-only setup isolated from vehicle data lines where power is required. If that setup is unavailable, stop at documentation and label inspection. Keep this procedure separate from any vehicle read, traffic capture or qualification. Pairing changes Windows state. Use an existing pairing for inspection and obtain separate authorization if a new pairing is required.
+
+Record the model, variant or revision from the label, packaging or vendor record, and the Windows build. Keep Bluetooth addresses, serial numbers, device instance paths, passwords, PINs, VINs and raw captures local. In a shared report, retain only non-unique model/revision, transport, result status and firmware version. A model-wide GATT service or characteristic UUID may be recorded once its purpose is established.
+
+## Discover the host endpoint
+
+1. **Find candidates.** Review existing entries in Windows **Settings → Bluetooth & devices**, then use separate selectors in `DeviceWatcher` for `BluetoothDevice` and `BluetoothLEDevice`. A `BluetoothLEAdvertisementWatcher` can observe BLE advertisements without pairing. Match the candidate to the physical unit using vendor metadata and, when authorized, controlled presence. A dual-mode unit can appear in both lists. An absent result can reflect a sleeping adapter, a cached view, radio visibility, access or pairing state. [Microsoft BluetoothDevice](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.bluetoothdevice) · [Microsoft GATT client and discovery](https://learn.microsoft.com/windows/apps/develop/devices-sensors/gatt-client)
+2. **Check Bluetooth Classic SPP.** On the matching Classic device, query `GetRfcommServicesForIdAsync(RfcommServiceId.SerialPort, BluetoothCacheMode.Uncached)`. For an already paired device, service enumeration can also use `RfcommDeviceService.GetDeviceSelector(RfcommServiceId.SerialPort)`. Check the result status and look for the standardized Serial Port service, short ID `0x1101`. Record whether it was exposed. A documented, authorized host-only test can open a `StreamSocket` using the selected service's connection host and service name. [Microsoft BluetoothDevice](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.bluetoothdevice) · [RFCOMM client](https://learn.microsoft.com/en-us/windows/uwp/devices-sensors/send-or-receive-files-with-rfcomm) · [Serial Port service ID](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.rfcomm.rfcommserviceid.serialport)
+3. **Check BLE GATT.** Open a Windows device object for the matching BLE endpoint. Query `GetGattServicesAsync(BluetoothCacheMode.Uncached)` and `GetCharacteristicsAsync(BluetoothCacheMode.Uncached)` and record their statuses. Inventory service and characteristic UUIDs and the advertised `Read`, `Write`, `WriteWithoutResponse`, `Notify` or `Indicate` properties. Correlate a write endpoint and a response endpoint with vendor documentation or separately verified adapter evidence. Property flags alone establish possible operations. Discovery can initiate a connection. Enabling notifications writes the client configuration descriptor and belongs to the authorized command-channel check. Avoid writes to unknown characteristics. [Microsoft GATT client](https://learn.microsoft.com/windows/apps/develop/devices-sensors/gatt-client)
+4. **Check an alternate documented endpoint.** For Wi-Fi, match the unit and use the exact vendor-documented host and port for the variant. Keep any credentials local and avoid scanning for candidate ports. For USB serial, associate the Windows COM device and existing driver with the physical adapter in Device Manager. A USB connector, a COM port or a VID/PID by itself cannot establish a USB CDC implementation or an ELM327 command channel. Keep per-device identifiers local. [Microsoft TcpClient](https://learn.microsoft.com/en-us/dotnet/api/system.net.sockets.tcpclient) · [Microsoft SerialPort](https://learn.microsoft.com/en-us/dotnet/api/system.io.ports.serialport)
+
+## Verify adapter-local command exchange
+
+1. On the confirmed endpoint, with the adapter isolated from the vehicle, send `AT I` followed by a carriage return and read through `>`. Optionally query `AT @1` for the description. On an independently identified STN device, `STI` and `STDI` provide firmware and hardware strings. Record the reported version, plus whether the response and prompt were readable. A banner reflects what the firmware reports and cannot establish chipset authenticity or broader command support. Keep the optional stored identifier query `AT @2` out of this minimal procedure. [Elm Electronics datasheet, pp. 7–9, 26](https://www.elmelectronics.com/wp-content/uploads/2016/07/ELM327DSH.pdf#page=7) · [OBDLink FRPM rev. F, pp. 25, 32](https://www.scantool.net/scantool/downloads/682/obdlink_frpm_f.pdf#page=32)
+2. Record separate outcomes for endpoint discovered, endpoint opened, and identification command round-trip. Close the socket or port, or release the BLE subscription and device. An incomplete or failed identification leaves command support unverified. Keep vehicle requests, auto-protocol qualification, transport fallback, adapter resets, persistent configuration, and firmware updates outside this procedure.
+
+## Evidence to retain
+
+| Milestone | What it establishes |
+|---|---|
+| Product and variant documented | Which datasheet or guide applies |
+| RFCOMM Serial Port service, GATT roles, verified Wi-Fi endpoint or USB serial device observed | Which host endpoint Windows exposed under the recorded conditions |
+| Adapter-local identification and prompt received | Basic application-level exchange over that endpoint |
+| Separately authorized, correlated OBD read | Vehicle-side capability for the tested operation and responder |
+
+The procedure has not been executed for R6. For transport ownership and retry behavior see the [implementation plan](ELM327-IMPLEMENTATION-PLAN.md).

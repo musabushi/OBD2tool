@@ -7,12 +7,13 @@ namespace AudiAI.Tests.Services;
 public sealed class VehicleProfileRegistryTests
 {
     [Fact]
-    public void DefaultRegistry_ContainsAllFiveProfiles()
+    public void DefaultRegistry_ContainsAllSixProfiles()
     {
         var registry = VehicleProfileRegistry.CreateDefault();
 
-        Assert.Equal(5, registry.Profiles.Count);
-        Assert.Contains(registry.Profiles, p => p.Model == "A3 8P");
+        Assert.Equal(6, registry.Profiles.Count);
+        Assert.Contains(registry.Profiles, p => p.Model == "A3 8P" && p.EngineCode == "BGU");
+        Assert.Contains(registry.Profiles, p => p.Model == "A3 8P" && p.EngineCode == "BSE");
         Assert.Contains(registry.Profiles, p => p.Model == "Golf 1K");
         Assert.Contains(registry.Profiles, p => p.Model == "A4 B6");
         Assert.Contains(registry.Profiles, p => p.Model == "Leon 1M");
@@ -20,12 +21,11 @@ public sealed class VehicleProfileRegistryTests
     }
 
     [Fact]
-    public void DefaultRegistry_StartsWithA3Profile()
+    public void DefaultRegistry_HasNoSelectedProfile()
     {
         var registry = VehicleProfileRegistry.CreateDefault();
 
-        Assert.Equal("A3 8P", registry.SelectedProfile.Model);
-        Assert.Equal("BGU", registry.SelectedProfile.EngineCode);
+        Assert.Null(registry.SelectedProfile);
     }
 
     [Fact]
@@ -35,18 +35,17 @@ public sealed class VehicleProfileRegistryTests
 
         registry.SelectProfile("vw-golf-1k-2003-apf");
 
-        Assert.Equal("Golf 1K", registry.SelectedProfile.Model);
+        Assert.Equal("Golf 1K", registry.SelectedProfile!.Model);
         Assert.Equal("APF", registry.SelectedProfile.EngineCode);
     }
 
     [Fact]
-    public void SelectProfile_UnknownKey_KeepsCurrentSelection()
+    public void SelectProfile_UnknownKey_KeepsNullSelection()
     {
         var registry = VehicleProfileRegistry.CreateDefault();
-        var before = registry.SelectedProfile;
 
         registry.SelectProfile("finns-inte");
 
-        Assert.Same(before, registry.SelectedProfile);
+        Assert.Null(registry.SelectedProfile);
     }
 }

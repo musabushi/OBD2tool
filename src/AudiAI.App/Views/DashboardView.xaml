@@ -1,145 +1,641 @@
 <UserControl x:Class="AudiAI.App.Views.DashboardView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel>
-            <!-- Safety Notice Banner -->
-            <Border Style="{StaticResource WarningBannerStyle}">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="⚠" FontSize="15" Foreground="{StaticResource WarningBrush}"
-                               Margin="0,0,10,0" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding SafetyNotice}" Foreground="{StaticResource TextPrimaryBrush}"
-                               TextWrapping="Wrap" VerticalAlignment="Center" />
-                </StackPanel>
-            </Border>
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AudiAI.App.Controls"
+             xmlns:conv="clr-namespace:AudiAI.App.Converters"
+             xmlns:vm="clr-namespace:AudiAI.App.ViewModels">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="ShowWhenTrue" />
+        <conv:NullToVisibilityConverter x:Key="NullToVis" />
 
-            <!-- Vehicle Info + Interfaces -->
-            <Grid Margin="0,16,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+        <Style x:Key="HeroChip" TargetType="Border" BasedOn="{StaticResource ShellBadge}">
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Padding" Value="9,4" />
+            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="BorderBrush" Value="#33FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
 
-                <Border Grid.Column="0" Style="{StaticResource DiagnosticCardStyle}">
-                    <StackPanel>
-                        <TextBlock Text="FORDON" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="{Binding VehicleTitle}" Style="{StaticResource CardValueStyle}" />
-                        <TextBlock Text="{Binding VehicleSubtitle}"
-                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
-                        <TextBlock Text="{Binding DrivetrainTitle}"
-                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
-                        <Separator Style="{StaticResource CardDividerStyle}" />
-                        <TextBlock Text="{Binding PhaseNotice}" Style="{StaticResource CaptionStyle}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
+        <Style x:Key="ChipText" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSM}" />
+            <Setter Property="Foreground" Value="{DynamicResource HeroMutedBrush}" />
+        </Style>
 
-                <Border Grid.Column="2" Style="{StaticResource DiagnosticCardStyle}">
-                    <StackPanel>
-                        <TextBlock Text="GRÄNSSNITT" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="{Binding InterfaceSummary}"
-                                   Style="{StaticResource CardValueStyle}" FontSize="17" TextWrapping="Wrap" />
-                        <ItemsControl ItemsSource="{Binding Interfaces}" Margin="0,12,0,0">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="0,4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding DisplayName}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center" />
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                            <Ellipse Width="7" Height="7" VerticalAlignment="Center"
-                                                     Margin="0,0,6,0"
-                                                     Fill="{Binding Availability, Converter={StaticResource AvailabilityBrush}}" />
-                                            <TextBlock Text="{Binding StatusText}" FontSize="12"
-                                                       Foreground="{Binding Availability, Converter={StaticResource AvailabilityBrush}}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-            </Grid>
+        <Style x:Key="CompactCard" TargetType="Border" BasedOn="{StaticResource PanelCardStyle}">
+            <Setter Property="Padding" Value="13,11" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
 
-            <!-- Implemented + Pending -->
-            <Grid Margin="0,16,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+        <Style x:Key="StatusFact" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
 
-                <Border Grid.Column="0" Style="{StaticResource DiagnosticCardStyle}">
-                    <StackPanel>
-                        <TextBlock Text="KLART I DENNA FAS" Style="{StaticResource CardTitleStyle}" />
-                        <ItemsControl ItemsSource="{Binding Implemented}" Margin="0,10,0,0">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="0,3">
-                                        <TextBlock Text="✓" Foreground="{StaticResource SuccessBrush}" Margin="0,0,8,0" />
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+        <Style x:Key="StatusFactLabel" TargetType="TextBlock" BasedOn="{StaticResource OverlineStyle}">
+            <Setter Property="FontSize" Value="9" />
+        </Style>
+
+        <Style x:Key="StatusFactValue" TargetType="TextBlock" BasedOn="{StaticResource BaseTextBlockStyle}">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeMD}" />
+            <Setter Property="FontWeight" Value="{StaticResource FontWeightSemiBold}" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+
+        <Style x:Key="RailToggle" TargetType="Button" BasedOn="{StaticResource ShellCommand}">
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="MinWidth" Value="26" />
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+
+        <Style x:Key="ReadoutLabel" TargetType="TextBlock" BasedOn="{StaticResource OverlineStyle}">
+            <Setter Property="FontSize" Value="9" />
+        </Style>
+
+        <Style x:Key="ReadoutCaption" TargetType="TextBlock" BasedOn="{StaticResource CaptionStyle}">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MaxHeight" Value="30" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- === Main workspace === -->
+        <ScrollViewer x:Name="DashboardScroll" Grid.Column="0" Margin="18,14,12,18"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                      VerticalContentAlignment="Stretch">
+            <Grid MinHeight="{Binding ViewportHeight, ElementName=DashboardScroll}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- === Hero: vehicle visualization, identity, diagnostic status === -->
+                <Border Grid.Row="0" x:Name="DashboardHero" Style="{StaticResource WorkspacePanel}" Margin="0,0,8,10" Padding="0"
+                        Background="{DynamicResource DashboardHeroBrush}" ClipToBounds="True">
+                    <Grid MinHeight="240">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="232" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0" ClipToBounds="True">
+                            <Border Background="{DynamicResource HeroGlowBrush}" />
+                            <Border Background="{DynamicResource VehicleStageBrush}" />
+                            <Border Background="{DynamicResource HeroScrimBrush}" />
+
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Left" Margin="22,16,12,14" VerticalAlignment="Top" MaxWidth="540">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="3" Height="13" CornerRadius="2" Margin="0,0,8,0"
+                                                VerticalAlignment="Center" Background="{DynamicResource AccentRuleBrush}" />
+                                        <TextBlock Text="{Binding Text[Dashboard_ProfileOverline]}" Style="{StaticResource OverlineStyle}"
+                                                   Foreground="{DynamicResource HeroAccentBrush}" />
                                     </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
 
-                <Border Grid.Column="2" Style="{StaticResource DiagnosticCardStyle}">
-                    <StackPanel>
-                        <TextBlock Text="ÅTERSTÅR" Style="{StaticResource CardTitleStyle}" />
-                        <ItemsControl ItemsSource="{Binding Pending}" Margin="0,10,0,0">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="0,3">
-                                        <TextBlock Text="○" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0" />
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <!-- Selected vehicle -->
+                                    <StackPanel Visibility="{Binding Dashboard.Profile, Converter={StaticResource NullToVis}}">
+                                        <TextBlock Text="{Binding Dashboard.VehicleTitle}" Style="{StaticResource DisplayStyle}"
+                                                   FontSize="30" Margin="0,7,0,0" Foreground="{DynamicResource HeroTextBrush}" />
+                                        <TextBlock Text="{Binding Dashboard.VehicleSubtitle}" Margin="0,3,0,0"
+                                                   Style="{StaticResource WorkspaceCaption}" FontSize="13"
+                                                   Foreground="{DynamicResource HeroMutedBrush}" />
+                                        <WrapPanel Margin="0,12,0,0">
+                                            <Border Style="{StaticResource HeroChip}">
+                                                <TextBlock Text="{Binding Dashboard.Profile.ModelYear}" Style="{StaticResource ChipText}" />
+                                            </Border>
+                                            <Border Style="{StaticResource HeroChip}">
+                                                <TextBlock Text="{Binding Dashboard.Profile.EngineCode}" Style="{StaticResource MonospaceSmallStyle}" Foreground="{DynamicResource HeroMutedBrush}" />
+                                            </Border>
+                                            <Border Style="{StaticResource HeroChip}">
+                                                <TextBlock Text="{Binding Dashboard.Profile.FuelType}" Style="{StaticResource ChipText}" />
+                                            </Border>
+                                            <Border Style="{StaticResource HeroChip}">
+                                                <TextBlock Text="{Binding Dashboard.Profile.Transmission}" Style="{StaticResource ChipText}" />
+                                            </Border>
+                                            <Border>
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource HeroChip}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Dashboard.Profile.Platform}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding Dashboard.Profile.Platform}" Style="{StaticResource ChipText}" />
+                                            </Border>
+                                        </WrapPanel>
                                     </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
+
+                                    <!-- No vehicle: neutral identity, never fabricated -->
+                                    <StackPanel Margin="0,2,0,0">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Dashboard.Profile}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{Binding Dashboard.VehicleTitle}" Style="{StaticResource DisplayStyle}"
+                                                   FontSize="30" Margin="0,7,0,0" Foreground="{DynamicResource HeroTextBrush}" />
+                                        <TextBlock Text="{Binding Dashboard.VehicleSubtitle}" Margin="0,4,0,0"
+                                                   Style="{StaticResource WorkspaceCaption}" FontSize="13"
+                                                   Foreground="{DynamicResource HeroMutedBrush}" />
+                                    </StackPanel>
+
+                                    <WrapPanel Margin="0,12,0,0">
+                                        <Button Command="{Binding NavigateToCommand}" CommandParameter="hardware"
+                                                Content="{Binding Text[Dashboard_ConnectAdapter]}"
+                                                Style="{StaticResource PrimaryButtonStyle}" Padding="15,8" />
+                                        <Button Command="{Binding NavigateToCommand}" CommandParameter="autoscan"
+                                                Content="{Binding Text[Nav_AutoScan]}"
+                                                Style="{StaticResource SecondaryButtonStyle}" Padding="14,7" Margin="8,0,0,0" />
+                                        <Button Command="{Binding OpenVehicleSelectionCommand}" CommandParameter="identify"
+                                                Content="{Binding Text[Dashboard_IdentifyVehicle]}"
+                                                Style="{StaticResource GhostButtonStyle}" Padding="11,7" Margin="4,0,0,0"
+                                                Foreground="{DynamicResource HeroMutedBrush}" />
+                                    </WrapPanel>
+
+                                    <TextBlock Text="{Binding Dashboard.ProfileSourceText}" Margin="0,8,0,0"
+                                               Style="{StaticResource CaptionStyle}" FontSize="10"
+                                               Foreground="{DynamicResource HeroMutedBrush}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Dashboard.ProfileSourceText}" />
+                                </StackPanel>
+                                <Image x:Name="VehicleHeroImage" Source="{StaticResource VehicleSilhouetteImage}"
+                                       Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       MaxHeight="224" Margin="0,8,12,8" Opacity="0.95" IsHitTestVisible="False" />
+                            </DockPanel>
+                        </Grid>
+
+                        <!-- Right-hand diagnostic status -->
+                        <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}"
+                                BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1,0,0,0" Padding="14,12,14,10">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Text[Dashboard_StatusPanel]}" Style="{StaticResource OverlineStyle}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Ellipse Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasOpenSession}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsSimulatedSession}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource SecondaryBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding HasConnectionError}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <TextBlock Text="{Binding SessionStatus}" FontSize="16" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding SessionStatus}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding ConnectionDetail}" Style="{StaticResource CaptionStyle}"
+                                               FontSize="10" Margin="0,3,0,0" MaxHeight="30" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource DangerBrush}"
+                                               Visibility="{Binding HasConnectionError, Converter={StaticResource ShowWhenTrue}}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="1" Margin="0,8,0,0">
+                                    <Border Style="{StaticResource CardSectionRuleStyle}" Margin="0,0,0,7" />
+
+                                    <StackPanel Style="{StaticResource StatusFact}">
+                                        <TextBlock Text="{Binding Text[Shell_Adapter]}" Style="{StaticResource StatusFactLabel}" />
+                                        <TextBlock Text="{Binding ActiveAdapterLabel}" Style="{StaticResource StatusFactValue}"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding ActiveAdapter}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource StatusFact}">
+                                        <TextBlock Text="{Binding Text[Shell_Protocol]}" Style="{StaticResource StatusFactLabel}" />
+                                        <TextBlock Text="{Binding ProtocolText}" Style="{StaticResource StatusFactValue}"
+                                                   Foreground="{DynamicResource SecondaryBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource StatusFact}">
+                                        <TextBlock Text="{Binding Text[Dashboard_Profile]}" Style="{StaticResource StatusFactLabel}" />
+                                        <TextBlock Text="{Binding VehicleSummary}" Style="{StaticResource StatusFactValue}"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding VehicleSummary}" />
+                                    </StackPanel>
+                                    <ProgressBar Height="3" Margin="0,6,0,0" IsIndeterminate="True"
+                                                 Style="{StaticResource ModernProgressBarStyle}"
+                                                 Visibility="{Binding IsDiscovering, Converter={StaticResource ShowWhenTrue}}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
                 </Border>
-            </Grid>
 
-            <!-- Battery Voltage -->
-            <Border Margin="0,16,0,0" Style="{StaticResource DiagnosticCardStyle}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+                <!-- Connection error / discovery banner -->
+                <Border Grid.Row="1" Style="{StaticResource WorkspacePanel}" BorderBrush="{DynamicResource DangerBrush}"
+                        Background="{DynamicResource DangerAltBrush}" Padding="12,8" Margin="0,0,8,12"
+                        Visibility="{Binding HasConnectionError, Converter={StaticResource ShowWhenTrue}}">
+                    <TextBlock Text="{Binding ConnectionDetail}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextPrimaryBrush}" AutomationProperties.LiveSetting="Polite" />
+                </Border>
 
-                    <StackPanel Grid.Column="0" Margin="0,0,24,0" VerticalAlignment="Center">
-                        <TextBlock Text="BATTERY VOLTAGE" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="{Binding BatteryVoltageText}" Style="{StaticResource CardValueStyle}"
-                                   FontSize="28"
-                                   Foreground="{Binding BatteryVoltageStatus, Converter={StaticResource BatteryVoltageStatusBrush}}" />
-                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,7,0"
-                                     Fill="{Binding BatteryVoltageStatus, Converter={StaticResource BatteryVoltageStatusBrush}}" />
-                            <TextBlock Text="{Binding BatteryStatusText}" Style="{StaticResource CaptionStyle}"
-                                       Foreground="{Binding BatteryVoltageStatus, Converter={StaticResource BatteryVoltageStatusBrush}}" />
+                <!-- === Three compact information panels === -->
+                <UniformGrid x:Name="DashboardSummary" Grid.Row="2" Margin="0,0,8,0">
+                    <UniformGrid.Style>
+                        <Style TargetType="UniformGrid">
+                            <Setter Property="Columns" Value="3" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsNarrow, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                    <Setter Property="Columns" Value="1" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </UniformGrid.Style>
+
+                    <!-- ECU and identification -->
+                    <Border Style="{StaticResource CompactCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,4">
+                                <TextBlock Text="{Binding Text[Dashboard_EcuPanel]}" Style="{StaticResource CardHeaderTextStyle}" />
+                                <Button Command="{Binding NavigateToCommand}" CommandParameter="autoscan"
+                                        Content="{Binding Text[Dashboard_ScanLink]}" HorizontalAlignment="Right"
+                                        Style="{StaticResource GhostButtonStyle}" Padding="0" FontSize="11" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Dashboard.ScannedEcuCount, TargetNullValue=—}"
+                                           Style="{StaticResource MetricValueStyle}" FontSize="30" />
+                                <TextBlock Text="{Binding Text[Dashboard_Ecus]}" Style="{StaticResource CaptionStyle}"
+                                           Margin="8,0,0,4" VerticalAlignment="Bottom" TextWrapping="Wrap" MaxWidth="120" />
+                            </StackPanel>
+                            <Border Style="{StaticResource CardSectionRuleStyle}" Margin="0,8,0,6" />
+                            <TextBlock Text="{Binding Text[Dashboard_ScanVin]}" Style="{StaticResource OverlineStyle}" />
+                            <TextBlock Text="{Binding Dashboard.ScannedVin, TargetNullValue=—}" Style="{StaticResource DataValueStyle}"
+                                       Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Text[Dashboard_ScanSource]}" Style="{StaticResource CaptionStyle}"
+                                       FontSize="10" Margin="0,2,0,0" />
                         </StackPanel>
-                    </StackPanel>
+                    </Border>
 
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <ProgressBar Value="{Binding BatteryVoltagePercent}" Maximum="100" Height="12"
-                                     Style="{StaticResource ModernProgressBarStyle}"
-                                     Foreground="{Binding BatteryVoltageStatus, Converter={StaticResource BatteryVoltageStatusBrush}}"
-                                     Background="{StaticResource SurfaceAltBrush}" />
-                        <TextBlock Text="Styrdonsspänning via OBD-II Mode 01 PID 0x42 (read-only). Uppdateras varannan sekund när en session är öppen."
-                                   Style="{StaticResource CaptionStyle}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                        <TextBlock Text="{Binding BatteryVoltageDetail}" Style="{StaticResource CaptionStyle}"
-                                   TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+                    <!-- Vehicle information -->
+                    <Border Style="{StaticResource CompactCard}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text[Dashboard_VehiclePanel]}" Style="{StaticResource CardHeaderTextStyle}"
+                                       Margin="0,0,0,6" />
+
+                            <StackPanel x:Name="VehicleSelectedPanel"
+                                        Visibility="{Binding Dashboard.Profile, Converter={StaticResource NullToVis}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Margin="0,0,8,8">
+                                        <TextBlock Text="{Binding Text[Dashboard_Make]}" Style="{StaticResource OverlineStyle}" />
+                                        <TextBlock Text="{Binding Dashboard.Profile.Manufacturer}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,0,8">
+                                        <TextBlock Text="{Binding Text[Dashboard_Model]}" Style="{StaticResource OverlineStyle}" />
+                                        <TextBlock Text="{Binding Dashboard.Profile.Model}" FontWeight="SemiBold" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Margin="0,0,8,8">
+                                        <TextBlock Text="{Binding Text[Dashboard_Year]}" Style="{StaticResource OverlineStyle}" />
+                                        <TextBlock Text="{Binding Dashboard.Profile.ModelYear}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,8">
+                                        <TextBlock Text="{Binding Text[Dashboard_Engine]}" Style="{StaticResource OverlineStyle}" />
+                                        <TextBlock Text="{Binding Dashboard.Profile.EngineCode}" Style="{StaticResource MonospaceSmallStyle}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.ColumnSpan="2">
+                                        <TextBlock Text="{Binding Text[Dashboard_ProfileVin]}" Style="{StaticResource OverlineStyle}" />
+                                        <TextBlock Text="{Binding Dashboard.Profile.Vin, TargetNullValue=—}" Style="{StaticResource DataValueStyle}"
+                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+
+                            <StackPanel x:Name="NoVehiclePanel">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Dashboard.Profile}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="{Binding Dashboard.VehicleTitle}" FontWeight="SemiBold" FontSize="15"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Dashboard.VehicleSubtitle}" Style="{StaticResource CaptionStyle}"
+                                           TextWrapping="Wrap" Margin="0,4,0,0" />
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Command="{Binding OpenVehicleSelectionCommand}" CommandParameter="identify"
+                                            Content="{Binding Text[Dashboard_IdentifyVehicle]}"
+                                            Style="{StaticResource PrimaryButtonStyle}" Padding="10,6" FontSize="11" />
+                                    <Button Command="{Binding OpenVehicleSelectionCommand}" CommandParameter="catalog"
+                                            Content="{Binding Text[Dashboard_SelectVehicle]}"
+                                            Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Telemetry status -->
+                    <Border Style="{StaticResource CompactCard}" Margin="0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text[Dashboard_TelemetryPanel]}" Style="{StaticResource CardHeaderTextStyle}"
+                                       Margin="0,0,0,6" />
+
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,7,0"
+                                         Fill="{Binding Dashboard.BatteryVoltageStatus, Converter={StaticResource BatteryVoltageStatusBrush}}" />
+                                <TextBlock Text="{Binding Dashboard.BatteryStatusText}" Style="{StaticResource CaptionStyle}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Dashboard.BatteryVoltageText}" Style="{StaticResource MetricValueStyle}"
+                                       FontSize="27" ToolTip="{Binding Dashboard.BatteryVoltageDetail}" />
+                            <TextBlock Text="{Binding Text[Battery_Voltage]}" Style="{StaticResource CaptionStyle}" FontSize="10" />
+
+                            <Border Style="{StaticResource CardSectionRuleStyle}" Margin="0,8,0,6" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Dashboard.ObservedDtcCount, TargetNullValue=—}"
+                                           Style="{StaticResource ReadoutValue}" />
+                                <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Text[Dashboard_Dtcs]}" Style="{StaticResource OverlineStyle}" FontSize="9" />
+                                    <TextBlock Text="{Binding Text[Dashboard_ScanSource]}" Style="{StaticResource CaptionStyle}" FontSize="10" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Button Command="{Binding NavigateToCommand}" CommandParameter="livedata"
+                                    Content="{Binding Text[Dashboard_LiveLink]}" Style="{StaticResource GhostButtonStyle}"
+                                    Foreground="{DynamicResource SecondaryBrush}" HorizontalAlignment="Left"
+                                    Padding="0,4,4,0" FontSize="11" Margin="0,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <Border Grid.Row="3" x:Name="DashboardInstrument" Style="{StaticResource InstrumentPanel}"
+                        Margin="0,6,8,0" Padding="14,8" MinHeight="206">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <DockPanel>
+                            <ToggleButton x:Name="TopologyToggle" DockPanel.Dock="Right" Padding="10,4"
+                                          Content="{Binding Text[EcuTopology_Title]}" FontSize="11">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Tab" CornerRadius="5" Padding="{TemplateBinding Padding}"
+                                                Background="{DynamicResource SurfaceElevatedBrush}" BorderThickness="1"
+                                                BorderBrush="{DynamicResource BorderBrush}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock x:Name="Arrow" Text="＋" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryBrush}" />
+                                                <ContentPresenter TextElement.Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Arrow" Property="Text" Value="−" />
+                                                <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource SecondaryBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource SecondaryBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <TextBlock Text="{Binding Text[LiveData_SimulatedBanner]}" Style="{StaticResource CaptionStyle}"
+                                       Foreground="{DynamicResource SecondaryBrush}" VerticalAlignment="Center"
+                                       Visibility="{Binding IsSimulatedSession, Converter={StaticResource ShowWhenTrue}}" />
+                            <TextBlock Text="{Binding Text[Dashboard_Readouts]}" Style="{StaticResource OverlineStyle}"
+                                       VerticalAlignment="Center" Visibility="{Binding IsSimulatedSession, Converter={StaticResource InverseBoolToVisConverter}}" />
+                        </DockPanel>
+                        <!-- Size to the remaining space without increasing the ScrollViewer extent. -->
+                        <Canvas x:Name="InstrumentSlot" Grid.Row="1" MinHeight="158"
+                                     Visibility="{Binding IsChecked, ElementName=TopologyToggle, Converter={StaticResource InverseBoolToVisConverter}}">
+                            <Grid Width="{Binding ActualWidth, ElementName=InstrumentSlot}" Height="{Binding ActualHeight, ElementName=InstrumentSlot}">
+                                <UniformGrid Columns="3" MaxHeight="330">
+                                    <controls:RpmGauge Style="{StaticResource {x:Type controls:GaugeBase}}" Width="Auto" Height="Auto"
+                                                       Title="{Binding Text[Gauge_RpmTitle]}" UnavailableText="{Binding Text[Gauge_Unavailable]}"
+                                                       Value="{Binding LiveData.RpmTile.NumericValue}" IsAvailable="{Binding LiveData.RpmTile.HasValue, FallbackValue=False}"
+                                                       Provenance="{Binding LiveData.RpmTile.Provenance}" />
+                                    <controls:CoolantGauge Style="{StaticResource {x:Type controls:GaugeBase}}" Width="Auto" Height="Auto"
+                                                       Title="{Binding Text[Gauge_CoolantTitle]}" UnavailableText="{Binding Text[Gauge_Unavailable]}"
+                                                       Value="{Binding LiveData.CoolantTile.NumericValue}" IsAvailable="{Binding LiveData.CoolantTile.HasValue, FallbackValue=False}"
+                                                       Provenance="{Binding LiveData.CoolantTile.Provenance}" />
+                                    <controls:VoltageGauge Style="{StaticResource {x:Type controls:GaugeBase}}" Width="Auto" Height="Auto"
+                                                       Title="{Binding Text[Gauge_VoltageTitle]}" UnavailableText="{Binding Text[Gauge_Unavailable]}"
+                                                       Value="{Binding LiveData.VoltageTile.NumericValue}" IsAvailable="{Binding LiveData.VoltageTile.HasValue, FallbackValue=False}"
+                                                       Provenance="{Binding LiveData.VoltageTile.Provenance}" />
+                                </UniformGrid>
+                            </Grid>
+                        </Canvas>
+                        <controls:EcuTopologyControl Grid.Row="1" x:Name="Topology" Nodes="{Binding Dashboard.EcuTopologyNodes}"
+                                                     Visibility="{Binding IsChecked, ElementName=TopologyToggle, Converter={StaticResource ShowWhenTrue}}" />
+                    </Grid>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- === Right rail: AI assistant and diagnostic activity === -->
+        <Border Grid.Column="1" Width="300" Background="{DynamicResource SidebarBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsNarrow, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="12,14,12,14">
+
+                    <!-- AI assistant, collapsible -->
+                    <Border Style="{StaticResource RailPanel}">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="3" Height="12" CornerRadius="2" Margin="0,0,7,0"
+                                            Background="{DynamicResource AIBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Text[Dashboard_Assistant]}" Style="{StaticResource RailHeader}" />
+                                </StackPanel>
+                                <Button HorizontalAlignment="Right" Style="{StaticResource RailToggle}"
+                                        Command="{Binding Dashboard.ToggleAssistantCommand}"
+                                        ToolTip="{Binding Text[Dashboard_Assistant]}"
+                                        AutomationProperties.Name="{Binding Text[Dashboard_Assistant]}">
+                                    <TextBlock Style="{StaticResource ShellIcon}" FontSize="10"
+                                               Text="{Binding Dashboard.AssistantChevron}" />
+                                </Button>
+                            </Grid>
+
+                            <StackPanel Margin="0,8,0,0">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Dashboard.IsAssistantExpanded}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <TextBlock TextWrapping="Wrap" MaxHeight="150">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionStyle}">
+                                            <Setter Property="Text" Value="{Binding AiAssistant.SummaryText}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding AiAssistant.SummaryText}" Value="">
+                                                    <Setter Property="Text" Value="{Binding Text[Dashboard_AiEmpty]}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding AiAssistant.SummaryText}" Value="{x:Null}">
+                                                    <Setter Property="Text" Value="{Binding Text[Dashboard_AiEmpty]}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <Button Content="{Binding Text[Dashboard_OpenAssistant]}" Command="{Binding NavigateToCommand}"
+                                        CommandParameter="aimechanic" Style="{StaticResource GhostButtonStyle}"
+                                        Foreground="{DynamicResource AIBrush}" Padding="0,7,4,0"
+                                        HorizontalAlignment="Left" FontSize="11" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Diagnostic activity -->
+                    <Border Style="{StaticResource RailPanel}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text[Dashboard_Activity]}" Style="{StaticResource RailHeader}" />
+                            <TextBlock Text="{Binding Text[Dashboard_ActivityHint]}" Style="{StaticResource CaptionStyle}"
+                                       FontSize="10" TextWrapping="Wrap" Margin="0,3,0,8" />
+
+                            <ItemsControl ItemsSource="{Binding Dashboard.Steps}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Ellipse x:Name="ActivityDot" Width="7" Height="7" VerticalAlignment="Top"
+                                                     Margin="0,4,0,0" Fill="{DynamicResource TextMutedBrush}" />
+                                            <StackPanel Grid.Column="1" Margin="2,0,6,0">
+                                                <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                <TextBlock Text="{Binding Detail}" FontSize="10"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}" />
+                                            </StackPanel>
+                                            <TextBlock x:Name="ActivityState" Grid.Column="2" Text="{Binding StateLabel}"
+                                                       FontSize="9" FontWeight="SemiBold" VerticalAlignment="Top"
+                                                       Margin="0,2,0,0" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding State}" Value="{x:Static vm:DashboardStepState.Simulated}">
+                                                <Setter TargetName="ActivityDot" Property="Fill" Value="{DynamicResource SecondaryBrush}" />
+                                                <Setter TargetName="ActivityState" Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="{x:Static vm:DashboardStepState.Verified}">
+                                                <Setter TargetName="ActivityDot" Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                                <Setter TargetName="ActivityState" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="{x:Static vm:DashboardStepState.Pending}">
+                                                <Setter TargetName="ActivityDot" Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                                                <Setter TargetName="ActivityState" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="{x:Static vm:DashboardStepState.Blocked}">
+                                                <Setter TargetName="ActivityDot" Property="Fill" Value="{DynamicResource WarningBrush}" />
+                                                <Setter TargetName="ActivityState" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Connection guide -->
+                    <Border Style="{StaticResource RailPanel}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text[Dashboard_ConnectGuide]}" Style="{StaticResource RailHeader}"
+                                       Margin="0,0,0,8" />
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="18" Height="18" CornerRadius="9" VerticalAlignment="Top"
+                                        Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource PrimaryBrush}"
+                                        BorderThickness="1">
+                                    <TextBlock Text="1" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="{Binding Text[Dashboard_ConnectStep1]}"
+                                           Style="{StaticResource CaptionStyle}" FontSize="11" TextWrapping="Wrap" />
+                            </Grid>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="18" Height="18" CornerRadius="9" VerticalAlignment="Top"
+                                        Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource PrimaryBrush}"
+                                        BorderThickness="1">
+                                    <TextBlock Text="2" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="{Binding Text[Dashboard_ConnectStep2]}"
+                                           Style="{StaticResource CaptionStyle}" FontSize="11" TextWrapping="Wrap" />
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="18" Height="18" CornerRadius="9" VerticalAlignment="Top"
+                                        Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource PrimaryBrush}"
+                                        BorderThickness="1">
+                                    <TextBlock Text="3" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="{Binding Text[Dashboard_ConnectStep3]}"
+                                           Style="{StaticResource CaptionStyle}" FontSize="11" TextWrapping="Wrap" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
 </UserControl>

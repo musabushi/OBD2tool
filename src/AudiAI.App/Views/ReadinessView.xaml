@@ -24,7 +24,7 @@
 
         <!-- Header -->
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-            <TextBlock Text="Readiness / Emissions" Style="{StaticResource HeaderTextStyle}" />
+            <TextBlock Text="Readiness / Emissions" Style="{StaticResource Heading2Style}" />
             <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
                 <Ellipse Width="12" Height="12" Margin="0,0,6,0"
                          Fill="{Binding MilOn, Converter={StaticResource MilToBrush}}"
@@ -34,7 +34,7 @@
                            FontWeight="SemiBold" />
                 <TextBlock Text="  |  DTC: "
                            VerticalAlignment="Center"
-                           Foreground="{StaticResource TextSecondaryBrush}" />
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Text="{Binding DtcCount}"
                            VerticalAlignment="Center"
                            FontWeight="SemiBold" />
@@ -54,7 +54,7 @@
                        VerticalAlignment="Center"
                        Margin="12,0,0,0"
                        Style="{StaticResource BodyTextStyle}"
-                       Foreground="{StaticResource TextSecondaryBrush}" />
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
         </StackPanel>
 
         <!-- Results Table -->
@@ -66,9 +66,9 @@
                   CanUserResizeColumns="True"
                   HeadersVisibility="Column"
                   GridLinesVisibility="Horizontal"
-                  AlternatingRowBackground="{StaticResource AlternatingRowBrush}"
-                  RowBackground="{StaticResource RowBackgroundBrush}"
-                  BorderBrush="{StaticResource BorderBrush}"
+                  AlternatingRowBackground="{DynamicResource SurfaceAltBrush}"
+                  RowBackground="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource BorderBrush}"
                   BorderThickness="1"
                   Margin="0,8,0,0">
             <DataGrid.Columns>
@@ -96,7 +96,7 @@
         <!-- Legend -->
         <TextBlock Grid.Row="3"
                    Text="Grönt = Stöds och testad (OK)  |  Gul = Stöds men ej testad  |  Röd = Ej stödd"
-                   Foreground="{StaticResource TextMutedBrush}"
+                   Foreground="{DynamicResource TextMutedBrush}"
                    Margin="0,12,0,0"
                    FontSize="12" />
     </Grid>

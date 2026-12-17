@@ -44,6 +44,22 @@ internal static class PduStructs
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct ResourceIdItem
+    {
+        public uint ItemType;
+        public uint NumModules;
+        public IntPtr ModuleResources;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ResourceIdItemData
+    {
+        public uint HMod;
+        public uint NumIds;
+        public IntPtr ResourceIds;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct PduFlagData
     {
         public uint NumFlagBytes;
@@ -82,6 +98,22 @@ internal static class PduStructs
         public uint ComParamDataType;
         public uint ComParamClass;
         public IntPtr ComParamData;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct UniqueResponseTable
+    {
+        public uint ItemType;
+        public uint NumEntries;
+        public IntPtr Entries;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct UniqueResponseEntry
+    {
+        public uint UniqueRespIdentifier;
+        public uint NumParamItems;
+        public IntPtr Parameters;
     }
 
     [StructLayout(LayoutKind.Sequential)]

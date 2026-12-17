@@ -15,10 +15,10 @@
 
   <!-- Application -->
   <data name="App_Title" xml:space="preserve">
-    <value>OBD2tool Professional</value>
+    <value>DiagCore AI</value>
   </data>
   <data name="App_Subtitle" xml:space="preserve">
-    <value>Professional Diagnostics</value>
+    <value>Vehicle diagnostics</value>
   </data>
 
   <!-- Navigation -->
@@ -26,19 +26,19 @@
     <value>Dashboard</value>
   </data>
   <data name="Nav_Vehicle" xml:space="preserve">
-    <value>Vehicle Overview</value>
+    <value>Vehicle Information</value>
   </data>
   <data name="Nav_Hardware" xml:space="preserve">
-    <value>Hardware Manager</value>
+    <value>Adapter &amp; connection</value>
   </data>
   <data name="Nav_FaultCodes" xml:space="preserve">
     <value>Fault Codes</value>
   </data>
   <data name="Nav_AIMechanic" xml:space="preserve">
-    <value>AI Mechanic</value>
+    <value>AI Assistant</value>
   </data>
   <data name="Nav_Reports" xml:space="preserve">
-    <value>Reports</value>
+    <value>Diagnostic Reports</value>
   </data>
   <data name="Nav_Settings" xml:space="preserve">
     <value>Settings</value>
@@ -53,10 +53,10 @@
     <value>Control Units</value>
   </data>
   <data name="Nav_ECUCoding" xml:space="preserve">
-    <value>ECU Coding</value>
+    <value>Coding</value>
   </data>
   <data name="Nav_Adaptations" xml:space="preserve">
-    <value>Adaptations</value>
+    <value>Adaptation</value>
   </data>
 
   <!-- Common Actions -->
@@ -148,6 +148,10 @@
   <data name="Status_Unsupported" xml:space="preserve">
     <value>Unsupported</value>
   </data>
+  <data name="Status_Simulated" xml:space="preserve"><value>Simulated</value></data>
+  <data name="Status_Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Status_NotRequested" xml:space="preserve"><value>Not requested</value></data>
+  <data name="Status_Loading" xml:space="preserve"><value>Reading…</value></data>
   <data name="Battery_LowWarning" xml:space="preserve">
     <value>Low control module voltage: {0} V (below 11.8 V). Check battery and charging.</value>
   </data>
@@ -458,6 +462,66 @@
   <data name="LiveData_ChartInfo" xml:space="preserve">
     <value>History from live readings (max 120 points, ~4 min at 2 s). No fabricated points.</value>
   </data>
+  <data name="LiveData_ChartBackground" xml:space="preserve">
+    <value>Chart</value>
+  </data>
+  <data name="LiveData_SensorSearch" xml:space="preserve">
+    <value>Search sensor…</value>
+  </data>
+  <data name="LiveData_SimulatedBanner" xml:space="preserve">
+    <value>Simulated data — generated, not measured</value>
+  </data>
+  <data name="LiveData_Gap" xml:space="preserve">
+    <value>Data missing</value>
+  </data>
+  <data name="LiveData_ChartPaused" xml:space="preserve">
+    <value>Chart paused</value>
+  </data>
+  <data name="LiveData_PauseChart" xml:space="preserve">
+    <value>Pause chart</value>
+  </data>
+  <data name="LiveData_ResumeChart" xml:space="preserve">
+    <value>Resume chart</value>
+  </data>
+  <data name="LiveData_ProvenanceMeasured" xml:space="preserve">
+    <value>Measured</value>
+  </data>
+  <data name="LiveData_ProvenanceSimulated" xml:space="preserve">
+    <value>Simulated</value>
+  </data>
+  <data name="LiveData_ProvenanceUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="LiveData_ChartValueAxis" xml:space="preserve">
+    <value>Value ({0})</value>
+  </data>
+  <data name="LiveData_Measurements" xml:space="preserve">
+    <value>MEASUREMENTS</value>
+  </data>
+  <data name="LiveData_LegendTitle" xml:space="preserve">
+    <value>Legend</value>
+  </data>
+  <data name="LiveData_MetricTotal" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="LiveData_MetricLive" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveData_MetricUnsupported" xml:space="preserve">
+    <value>Unsupported</value>
+  </data>
+  <data name="LiveData_MetricNoValue" xml:space="preserve">
+    <value>No value</value>
+  </data>
+  <data name="LiveData_NoHistory" xml:space="preserve">
+    <value>No history to display</value>
+  </data>
+  <data name="LiveData_Protocol" xml:space="preserve">
+    <value>Protocol</value>
+  </data>
+  <data name="LiveData_Interval" xml:space="preserve">
+    <value>Interval: {0} s</value>
+  </data>
 
   <!-- Auto Scan -->
   <data name="AutoScan_Title" xml:space="preserve">
@@ -736,6 +800,9 @@
   <data name="Sensor_OilTemp" xml:space="preserve">
     <value>Oil Temperature</value>
   </data>
+  <data name="Sensor_OilTemp2" xml:space="preserve">
+    <value>Oil temperature 2</value>
+  </data>
   <data name="Sensor_LoadPercent" xml:space="preserve">
     <value>Engine Load</value>
   </data>
@@ -882,4 +949,892 @@
   <data name="Avail_Ready" xml:space="preserve">
     <value>Ready (32-bit bridge)</value>
   </data>
+  <data name="Nav_FreezeFrame" xml:space="preserve">
+    <value>Freeze Frame</value>
+  </data>
+  <data name="Nav_Readiness" xml:space="preserve">
+    <value>Readiness</value>
+  </data>
+  <data name="Nav_EcuId" xml:space="preserve">
+    <value>ECU Identification</value>
+  </data>
+  <data name="Nav_ObdII" xml:space="preserve">
+    <value>OBD-II</value>
+  </data>
+  <data name="Nav_Measuring" xml:space="preserve">
+    <value>Measuring Values</value>
+  </data>
+  <data name="Nav_BasicSettings" xml:space="preserve">
+    <value>Basic Settings</value>
+  </data>
+  <data name="Nav_OutputTests" xml:space="preserve">
+    <value>Output Tests</value>
+  </data>
+  <data name="Nav_ServiceFunctions" xml:space="preserve">
+    <value>Service Functions</value>
+  </data>
+  <data name="Nav_History" xml:space="preserve">
+    <value>Vehicle History</value>
+  </data>
+  <data name="Nav_Protocol" xml:space="preserve">
+    <value>Protocol Monitor</value>
+  </data>
+  <data name="Group_Overview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="Group_Diagnostics" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="Group_Advanced" xml:space="preserve">
+    <value>Advanced</value>
+  </data>
+  <data name="Group_Intelligence" xml:space="preserve">
+    <value>Intelligence</value>
+  </data>
+  <data name="Group_System" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Shell_SelectedProfile" xml:space="preserve">
+    <value>Selected vehicle profile</value>
+  </data>
+  <data name="Shell_Planned" xml:space="preserve">
+    <value>Planned feature</value>
+  </data>
+  <data name="Shell_Language" xml:space="preserve">
+    <value>Switch language</value>
+  </data>
+  <data name="Shell_Theme" xml:space="preserve">
+    <value>Switch between light and dark themes</value>
+  </data>
+  <data name="Shell_Menu" xml:space="preserve">
+    <value>Toggle sidebar</value>
+  </data>
+  <data name="Shell_LinkOpen" xml:space="preserve">
+    <value>Diagnostic session open</value>
+  </data>
+  <data name="Shell_MultipleSessions" xml:space="preserve">
+    <value>Multiple open sessions</value>
+  </data>
+  <data name="Shell_NotAvailable" xml:space="preserve">
+    <value>Not available</value>
+  </data>
+  <data name="Shell_Unverified" xml:space="preserve">
+    <value>Unverified</value>
+  </data>
+  <data name="Shell_AdapterReading" xml:space="preserve">
+    <value>Adapter · READ_VBATT</value>
+  </data>
+  <data name="Shell_Adapter" xml:space="preserve">
+    <value>Adapter</value>
+  </data>
+  <data name="Shell_Protocol" xml:space="preserve">
+    <value>Protocol</value>
+  </data>
+  <data name="Shell_Session" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="Shell_LogConfigured" xml:space="preserve">
+    <value>File logging configured</value>
+  </data>
+  <data name="Shell_ConnectionError" xml:space="preserve">
+    <value>Communication error</value>
+  </data>
+  <data name="Shell_UnexpectedError" xml:space="preserve">
+    <value>An unexpected error occurred</value>
+  </data>
+  <data name="Shell_LogDetails" xml:space="preserve">
+    <value>Details are available in the application log.</value>
+  </data>
+  <data name="Shell_NoVehicleSelected" xml:space="preserve">
+    <value>No vehicle selected</value>
+  </data>
+  <data name="Dashboard_Ecus" xml:space="preserve">
+    <value>Responding ECUs</value>
+  </data>
+  <data name="Dashboard_Dtcs" xml:space="preserve">
+    <value>Retrieved fault codes</value>
+  </data>
+  <data name="Dashboard_ScanSource" xml:space="preserve">
+    <value>Latest Auto Scan</value>
+  </data>
+  <data name="Dashboard_EcuVoltage" xml:space="preserve">
+    <value>ECU voltage</value>
+  </data>
+  <data name="Dashboard_Discovery" xml:space="preserve">
+    <value>Discovering interfaces</value>
+  </data>
+  <data name="Dashboard_Make" xml:space="preserve">
+    <value>Manufacturer</value>
+  </data>
+  <data name="Dashboard_Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Dashboard_Year" xml:space="preserve">
+    <value>Model year</value>
+  </data>
+  <data name="Dashboard_Platform" xml:space="preserve">
+    <value>Platform</value>
+  </data>
+  <data name="Dashboard_Engine" xml:space="preserve">
+    <value>Engine</value>
+  </data>
+  <data name="Dashboard_ProfileVin" xml:space="preserve">
+    <value>VIN in vehicle profile</value>
+  </data>
+  <data name="Dashboard_ScanVin" xml:space="preserve">
+    <value>VIN from latest Auto Scan</value>
+  </data>
+  <data name="Dashboard_Profile" xml:space="preserve">
+    <value>Vehicle profile</value>
+  </data>
+  <data name="Dashboard_Session" xml:space="preserve">
+    <value>Diagnostic session</value>
+  </data>
+  <data name="Dashboard_LastOpen" xml:space="preserve">
+    <value>Last opened in this run</value>
+  </data>
+  <data name="Dashboard_AiSummary" xml:space="preserve">
+    <value>AI assessment</value>
+  </data>
+  <data name="Dashboard_AiEmpty" xml:space="preserve">
+    <value>No AI assessment yet.</value>
+  </data>
+  <data name="Dashboard_OpenAssistant" xml:space="preserve">
+    <value>Open AI Assistant</value>
+  </data>
+  <data name="Shell_NoActiveAdapter" xml:space="preserve">
+    <value>No active adapter</value>
+  </data>
+  <data name="Dashboard_ProfileOverline" xml:space="preserve">
+    <value>VEHICLE PROFILE</value>
+  </data>
+  <data name="Dashboard_ProfileSource" xml:space="preserve">
+    <value>Profile source</value>
+  </data>
+  <data name="Dashboard_ProfileSourceValue" xml:space="preserve">
+    <value>Application vehicle profile – not read from vehicle</value>
+  </data>
+  <data name="Dashboard_Evidence" xml:space="preserve">
+    <value>Basis: selected profile, open session and latest read. Missing values are shown as not run.</value>
+  </data>
+  <data name="Dashboard_Pipeline" xml:space="preserve">
+    <value>Diagnostic pipeline</value>
+  </data>
+  <data name="Dashboard_QuickActions" xml:space="preserve">
+    <value>Quick actions</value>
+  </data>
+  <data name="Dashboard_StepAdapter" xml:space="preserve">
+    <value>Adapter</value>
+  </data>
+  <data name="Dashboard_StepLink" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="Dashboard_StepEcu" xml:space="preserve">
+    <value>ECU response</value>
+  </data>
+  <data name="Dashboard_StepFaults" xml:space="preserve">
+    <value>Fault codes</value>
+  </data>
+  <data name="Dashboard_Step_Ready" xml:space="preserve">
+    <value>{0} of {1} ready</value>
+  </data>
+  <data name="Dashboard_Step_None" xml:space="preserve">
+    <value>No adapters found</value>
+  </data>
+  <data name="Dashboard_Step_LinkOpen" xml:space="preserve">
+    <value>Open session</value>
+  </data>
+  <data name="Dashboard_Step_Multiple" xml:space="preserve">
+    <value>Multiple sessions</value>
+  </data>
+  <data name="Dashboard_Step_NoLink" xml:space="preserve">
+    <value>No session</value>
+  </data>
+  <data name="Dashboard_Step_EcuVerified" xml:space="preserve">
+    <value>{0} responses</value>
+  </data>
+  <data name="Dashboard_Step_EcuNone" xml:space="preserve">
+    <value>Not verified</value>
+  </data>
+  <data name="Dashboard_Step_DtcVerified" xml:space="preserve">
+    <value>{0} observed</value>
+  </data>
+  <data name="Dashboard_Step_DtcNone" xml:space="preserve">
+    <value>Not read</value>
+  </data>
+  <data name="Dashboard_InterfacesReady" xml:space="preserve">
+    <value>{0} of {1} interfaces ready for reading</value>
+  </data>
+  <data name="Dashboard_NoInterfaces" xml:space="preserve">
+    <value>No interfaces found.</value>
+  </data>
+  <data name="Dashboard_StateVerified" xml:space="preserve">
+    <value>Verified</value>
+  </data>
+  <data name="Dashboard_StatePending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="Dashboard_StateBlocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="Dashboard_StateNotRun" xml:space="preserve">
+    <value>Not run</value>
+  </data>
+  <data name="Dashboard_LatestRead" xml:space="preserve">
+    <value>Latest read</value>
+  </data>
+  <data name="Dashboard_NotRead" xml:space="preserve">
+    <value>Not read</value>
+  </data>
+  <data name="Dashboard_NoVehicleTitle" xml:space="preserve">
+    <value>No vehicle identified</value>
+  </data>
+  <data name="Dashboard_NoVehicleMessage" xml:space="preserve">
+    <value>Identify the vehicle automatically or select from the catalog.</value>
+  </data>
+  <data name="Dashboard_NoVehicleDrivetrain" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Dashboard_ProfileSourceNone" xml:space="preserve">
+    <value>No vehicle selected — choose profile or identify automatically</value>
+  </data>
+  <data name="Dashboard_IdentifyVehicle" xml:space="preserve">
+    <value>Identify Vehicle</value>
+  </data>
+  <data name="Dashboard_SelectVehicle" xml:space="preserve">
+    <value>Select Vehicle</value>
+  </data>
+  <data name="Vehicle_ProfileOverline" xml:space="preserve">
+    <value>VEHICLE PROFILE</value>
+  </data>
+  <data name="Vehicle_IdentitySource" xml:space="preserve">
+    <value>Identity source</value>
+  </data>
+  <data name="Vehicle_IdentityProfile" xml:space="preserve">
+    <value>Application profile (not verified against vehicle)</value>
+  </data>
+  <data name="Vehicle_BrandModel" xml:space="preserve">
+    <value>MAKE / MODEL</value>
+  </data>
+  <data name="Vehicle_ModelYear" xml:space="preserve">
+    <value>MODEL YEAR</value>
+  </data>
+  <data name="Vehicle_Platform" xml:space="preserve">
+    <value>PLATFORM</value>
+  </data>
+  <data name="Vehicle_VinNotRead" xml:space="preserve">
+    <value>Not read from vehicle</value>
+  </data>
+  <data name="Vehicle_SensorDefinitions" xml:space="preserve">
+    <value>SENSOR DEFINITIONS</value>
+  </data>
+  <data name="Vehicle_SensorCount" xml:space="preserve">
+    <value>{0} sensor definitions</value>
+  </data>
+  <data name="Vehicle_ColSensor" xml:space="preserve">
+    <value>Sensor</value>
+  </data>
+  <data name="Vehicle_ColKey" xml:space="preserve">
+    <value>Key</value>
+  </data>
+  <data name="Vehicle_ColUnit" xml:space="preserve">
+    <value>Unit</value>
+  </data>
+  <data name="Vehicle_ColPid" xml:space="preserve">
+    <value>PID</value>
+  </data>
+  <data name="Vehicle_ColRange" xml:space="preserve">
+    <value>Range</value>
+  </data>
+  <data name="Vehicle_ColSource" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="Vehicle_ColSupport" xml:space="preserve">
+    <value>Support</value>
+  </data>
+  <data name="Vehicle_SupportUnverified" xml:space="preserve">
+    <value>Unverified</value>
+  </data>
+  <data name="Vehicle_ReadOnlyNotice" xml:space="preserve">
+    <value>Vehicle profile and sensor catalogue only. No values are read on this page.</value>
+  </data>
+  <data name="Vehicle_NoVehicleTitle" xml:space="preserve">
+    <value>No vehicle selected</value>
+  </data>
+  <data name="Vehicle_NoVehicleMessage" xml:space="preserve">
+    <value>Select a vehicle profile to view specifications and sensor definitions.</value>
+  </data>
+  <data name="Vehicle_IdentitySelect" xml:space="preserve">
+    <value>Select a profile from the catalog or identify the vehicle automatically.</value>
+  </data>
+  <data name="Vehicle_SelectNotice" xml:space="preserve">
+    <value>No profile selected. Select a vehicle profile from the catalog or identify the vehicle via open session.</value>
+  </data>
+  <data name="VehicleSelection_Title" xml:space="preserve">
+    <value>Select Vehicle</value>
+  </data>
+  <data name="VehicleSelection_Subtitle" xml:space="preserve">
+    <value>Identify or select your vehicle profile</value>
+  </data>
+  <data name="VehicleSelection_Description" xml:space="preserve">
+    <value>Use automatic identification via open diagnostic session, or select manually from the catalog.</value>
+  </data>
+  <data name="VehicleSelection_IdentifyTab" xml:space="preserve">
+    <value>Identify Automatically</value>
+  </data>
+  <data name="VehicleSelection_SelectTab" xml:space="preserve">
+    <value>Select Manually</value>
+  </data>
+  <data name="VehicleSelection_IdentifyRequiresSession" xml:space="preserve">
+    <value>Requires an open diagnostic session to read VIN.</value>
+  </data>
+  <data name="VehicleSelection_ReadingVin" xml:space="preserve">
+    <value>Reading VIN from vehicle…</value>
+  </data>
+  <data name="VehicleSelection_VinRead" xml:space="preserve">
+    <value>VIN read: {0}</value>
+  </data>
+  <data name="VehicleSelection_MatchFound" xml:space="preserve">
+    <value>Matching profiles found</value>
+  </data>
+  <data name="VehicleSelection_NoMatch" xml:space="preserve">
+    <value>No matching profile for VIN</value>
+  </data>
+  <data name="VehicleSelection_NoMatchHint" xml:space="preserve">
+    <value>No catalog profile matches this VIN. Select manually from the catalog.</value>
+  </data>
+  <data name="VehicleSelection_ConfirmMatch" xml:space="preserve">
+    <value>Confirm and use this profile</value>
+  </data>
+  <data name="VehicleSelection_VinReadFailed" xml:space="preserve">
+    <value>Could not read VIN from vehicle.</value>
+  </data>
+  <data name="VehicleSelection_Error" xml:space="preserve">
+    <value>Identification error: {0}</value>
+  </data>
+  <data name="VehicleSelection_CatalogEmpty" xml:space="preserve">
+    <value>No profiles available</value>
+  </data>
+  <data name="VehicleSelection_IdleHint" xml:space="preserve">
+    <value>Press &quot;Identify Automatically&quot; to read VIN from an open session, or switch to the &quot;Select Manually&quot; tab to browse the catalog.</value>
+  </data>
+  <data name="VehicleSelection_BrandAudi" xml:space="preserve">
+    <value>Audi</value>
+  </data>
+  <data name="VehicleSelection_BrandVolkswagen" xml:space="preserve">
+    <value>Volkswagen</value>
+  </data>
+  <data name="VehicleSelection_BrandSeat" xml:space="preserve">
+    <value>Seat</value>
+  </data>
+  <data name="VehicleSelection_BrandSkoda" xml:space="preserve">
+    <value>Skoda</value>
+  </data>
+  <data name="VehicleSelection_BrandCupra" xml:space="preserve">
+    <value>CUPRA</value>
+  </data>
+  <data name="VehicleSelection_BrandVWCommercial" xml:space="preserve">
+    <value>Volkswagen Commercial Vehicles</value>
+  </data>
+  <data name="Nav_VehicleSelection" xml:space="preserve">
+    <value>Select Vehicle</value>
+  </data>
+  <data name="AutoScan_Start" xml:space="preserve">
+    <value>Start Auto Scan</value>
+  </data>
+  <data name="AutoScan_Ready" xml:space="preserve">
+    <value>Ready – start an Auto Scan for the open session.</value>
+  </data>
+  <data name="AutoScan_Idle" xml:space="preserve">
+    <value>No open session. Connect through Interfaces to scan.</value>
+  </data>
+  <data name="AutoScan_Starting" xml:space="preserve">
+    <value>Starting Auto Scan…</value>
+  </data>
+  <data name="AutoScan_Running" xml:space="preserve">
+    <value>Reading ECU responses…</value>
+  </data>
+  <data name="AutoScan_Completed" xml:space="preserve">
+    <value>Auto Scan complete</value>
+  </data>
+  <data name="AutoScan_Cancelled" xml:space="preserve">
+    <value>Auto Scan cancelled</value>
+  </data>
+  <data name="AutoScan_Failed" xml:space="preserve">
+    <value>Auto Scan failed: {0}</value>
+  </data>
+  <data name="AutoScan_NoContext" xml:space="preserve">
+    <value>No available UDS route</value>
+  </data>
+  <data name="AutoScan_ContextSimulated" xml:space="preserve">
+    <value>Simulator · 0x{0:X3}</value>
+  </data>
+  <data name="AutoScan_ContextSession" xml:space="preserve">
+    <value>Diagnostic session · 0x{0:X3}</value>
+  </data>
+  <data name="AutoScan_RouteUnavailable" xml:space="preserve">
+    <value>No open session</value>
+  </data>
+  <data name="AutoScan_SummaryAnswered" xml:space="preserve">
+    <value>Responding ECUs</value>
+  </data>
+  <data name="AutoScan_SummaryFault" xml:space="preserve">
+    <value>ECUs with fault codes</value>
+  </data>
+  <data name="AutoScan_SummaryNoResponse" xml:space="preserve">
+    <value>No response</value>
+  </data>
+  <data name="AutoScan_SummaryDtcs" xml:space="preserve">
+    <value>Verified fault codes</value>
+  </data>
+  <data name="AutoScan_FilterAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="AutoScan_FilterFault" xml:space="preserve">
+    <value>Fault codes</value>
+  </data>
+  <data name="AutoScan_FilterNoResponse" xml:space="preserve">
+    <value>No response</value>
+  </data>
+  <data name="AutoScan_SearchHint" xml:space="preserve">
+    <value>Search address or name</value>
+  </data>
+  <data name="AutoScan_EmptyTitle" xml:space="preserve">
+    <value>No Auto Scan run yet</value>
+  </data>
+  <data name="AutoScan_EmptyMessage" xml:space="preserve">
+    <value>Start a read to see ECU responses. Results are shown per control unit with address, VIN and fault code count.</value>
+  </data>
+  <data name="AutoScan_ColAddress" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="AutoScan_ColName" xml:space="preserve">
+    <value>Control unit</value>
+  </data>
+  <data name="AutoScan_ColEvidence" xml:space="preserve">
+    <value>Evidence</value>
+  </data>
+  <data name="AutoScan_ColDtc" xml:space="preserve">
+    <value>DTC</value>
+  </data>
+  <data name="AutoScan_ColStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="AutoScan_StateIdle" xml:space="preserve">
+    <value>Not run</value>
+  </data>
+  <data name="AutoScan_StateReady" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="AutoScan_StateRunning" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="AutoScan_StateCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="AutoScan_StateFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="AutoScan_ReportSaved" xml:space="preserve">
+    <value>Report saved:</value>
+  </data>
+  <data name="AutoScan_Evidence" xml:space="preserve">
+    <value>Responses via UDS 0x22 and 0x19 0x02 · session-bound</value>
+  </data>
+  <data name="AutoScan_ScanScope" xml:space="preserve">
+    <value>Profile-backed addresses only. Nothing is written to the vehicle.</value>
+  </data>
+  <data name="AutoScan_NoMatch" xml:space="preserve">
+    <value>No rows match the filter.</value>
+  </data>
+  <data name="Nav_EcuStatus" xml:space="preserve">
+    <value>Control Units</value>
+  </data>
+  <data name="Nav_VagCatalog" xml:space="preserve">
+    <value>Label catalogue</value>
+  </data>
+  <data name="EcuStatus_Title" xml:space="preserve">
+    <value>CONTROL UNITS</value>
+  </data>
+  <data name="EcuStatus_Evidence" xml:space="preserve">
+    <value>Addresses are catalogue values. Review the current session and scan result for communication evidence.</value>
+  </data>
+  <data name="EcuStatus_Verified" xml:space="preserve">
+    <value>Responded</value>
+  </data>
+  <data name="EcuStatus_Fault" xml:space="preserve">
+    <value>Fault codes</value>
+  </data>
+  <data name="EcuStatus_NoResponse" xml:space="preserve">
+    <value>No response</value>
+  </data>
+  <data name="EcuStatus_Unsupported" xml:space="preserve">
+    <value>Unsupported</value>
+  </data>
+  <data name="EcuStatus_CommError" xml:space="preserve">
+    <value>Communication error</value>
+  </data>
+  <data name="EcuStatus_Skipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="EcuStatus_NotScanned" xml:space="preserve">
+    <value>Not scanned</value>
+  </data>
+  <data name="EcuStatus_NoScanTitle" xml:space="preserve">
+    <value>No Auto Scan run yet</value>
+  </data>
+  <data name="EcuStatus_NoScanMessage" xml:space="preserve">
+    <value>Run an Auto Scan to verify which control units respond. Until then only catalogue addresses are shown.</value>
+  </data>
+  <data name="EcuStatus_Catalogue" xml:space="preserve">
+    <value>Catalogue address (unverified)</value>
+  </data>
+  <data name="EcuStatus_SummaryTotal" xml:space="preserve">
+    <value>Addresses</value>
+  </data>
+  <data name="EcuStatus_SummaryAnswered" xml:space="preserve">
+    <value>Responding</value>
+  </data>
+  <data name="EcuStatus_SummaryNoResponse" xml:space="preserve">
+    <value>No response</value>
+  </data>
+  <data name="EcuStatus_SummaryNotScanned" xml:space="preserve">
+    <value>Not scanned</value>
+  </data>
+  <data name="EcuStatus_ScanAt" xml:space="preserve">
+    <value>Auto Scan {0}</value>
+  </data>
+  <data name="EcuStatus_RunHint" xml:space="preserve">
+    <value>Run Auto Scan to verify communication.</value>
+  </data>
+  <data name="EcuStatus_DtcRead" xml:space="preserve">
+    <value>{0} fault codes read</value>
+  </data>
+  <data name="EcuStatus_DtcNotRead" xml:space="preserve">
+    <value>Fault codes not read</value>
+  </data>
+  <data name="EcuStatus_SearchHint" xml:space="preserve">
+    <value>Search address or name</value>
+  </data>
+  <data name="EcuStatus_NoMatch" xml:space="preserve">
+    <value>No control units match the filter.</value>
+  </data>
+  <data name="EcuStatus_ColAddress" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="EcuStatus_ColName" xml:space="preserve">
+    <value>Control unit</value>
+  </data>
+  <data name="EcuStatus_ColState" xml:space="preserve">
+    <value>Communication</value>
+  </data>
+  <data name="EcuStatus_ColEvidence" xml:space="preserve">
+    <value>Evidence</value>
+  </data>
+  <data name="FaultCodes_Title" xml:space="preserve">
+    <value>FAULT CODES</value>
+  </data>
+  <data name="FaultCodes_ReadOnly" xml:space="preserve">
+    <value>Read-only UDS 0x22 / 0x19 0x02</value>
+  </data>
+  <data name="FaultCodes_EcuLabel" xml:space="preserve">
+    <value>Control unit</value>
+  </data>
+  <data name="FaultCodes_ReadVin" xml:space="preserve">
+    <value>Read VIN (UDS)</value>
+  </data>
+  <data name="FaultCodes_ReadDtcs" xml:space="preserve">
+    <value>Read fault codes (UDS)</value>
+  </data>
+  <data name="FaultCodes_NotReadTitle" xml:space="preserve">
+    <value>No fault codes read yet</value>
+  </data>
+  <data name="FaultCodes_NotReadMessage" xml:space="preserve">
+    <value>Select a control unit and read fault codes. An empty list is shown only after a successful read.</value>
+  </data>
+  <data name="FaultCodes_EmptyTitle" xml:space="preserve">
+    <value>No fault codes reported</value>
+  </data>
+  <data name="FaultCodes_EmptyMessage" xml:space="preserve">
+    <value>The control unit answered with zero fault codes (0x19 0x02).</value>
+  </data>
+  <data name="FaultCodes_SearchHint" xml:space="preserve">
+    <value>Search code or description</value>
+  </data>
+  <data name="FaultCodes_ColCode" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="FaultCodes_ColDescription" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="FaultCodes_ColStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="FaultCodes_ColSeverity" xml:space="preserve">
+    <value>Severity</value>
+  </data>
+  <data name="FaultCodes_ColEcu" xml:space="preserve">
+    <value>Control unit</value>
+  </data>
+  <data name="FaultCodes_ColEvidence" xml:space="preserve">
+    <value>UDS status</value>
+  </data>
+  <data name="FaultCodes_SeverityCritical" xml:space="preserve">
+    <value>Critical</value>
+  </data>
+  <data name="FaultCodes_SeverityWarning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="FaultCodes_SeverityInfo" xml:space="preserve">
+    <value>Info</value>
+  </data>
+  <data name="FaultCodes_SeverityUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="FaultCodes_SummaryTotal" xml:space="preserve">
+    <value>Fault codes</value>
+  </data>
+  <data name="FaultCodes_ReadState" xml:space="preserve">
+    <value>Read state</value>
+  </data>
+  <data name="FaultCodes_StateNotRead" xml:space="preserve">
+    <value>Not read</value>
+  </data>
+  <data name="FaultCodes_StateLive" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="FaultCodes_StateEmpty" xml:space="preserve">
+    <value>No stored faults</value>
+  </data>
+  <data name="FaultCodes_StateError" xml:space="preserve">
+    <value>Read failed</value>
+  </data>
+  <data name="FaultCodes_Disconnected" xml:space="preserve">
+    <value>Disconnected – connect via Adapter &amp; connection.</value>
+  </data>
+  <data name="FaultCodes_Connected" xml:space="preserve">
+    <value>Connected – reading is read-only (UDS 0x22 / 0x19 0x02).</value>
+  </data>
+  <data name="FaultCodes_VinRead" xml:space="preserve">
+    <value>VIN read from {0}.</value>
+  </data>
+  <data name="FaultCodes_DtcsRead" xml:space="preserve">
+    <value>{0} fault code(s) read from {1}.</value>
+  </data>
+  <data name="FaultCodes_NoDtcs" xml:space="preserve">
+    <value>No fault codes reported.</value>
+  </data>
+  <data name="FaultCodes_SeveritySource" xml:space="preserve">
+    <value>Severity is derived from DTC status (stored, pending, permanent).</value>
+  </data>
+  <data name="Dtc_StatusStored" xml:space="preserve">
+    <value>Stored</value>
+  </data>
+  <data name="Dtc_StatusPending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="Dtc_StatusPermanent" xml:space="preserve">
+    <value>Permanent</value>
+  </data>
+  <data name="Dtc_StatusUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="LiveData_SummaryLive" xml:space="preserve">
+    <value>{0} live</value>
+  </data>
+  <data name="LiveData_SummaryUnsupported" xml:space="preserve">
+    <value>{0} unsupported</value>
+  </data>
+  <data name="LiveData_SummaryNoValue" xml:space="preserve">
+    <value>{0} without value</value>
+  </data>
+  <data name="LiveData_Updated" xml:space="preserve">
+    <value>Latest read {0}</value>
+  </data>
+  <data name="LiveData_ChartTimeAxis" xml:space="preserve">
+    <value>Time (local)</value>
+  </data>
+  <data name="LiveData_Source" xml:space="preserve">
+    <value>Source: {0}</value>
+  </data>
+  <data name="LiveData_StatusLabel" xml:space="preserve">
+    <value>Polling</value>
+  </data>
+  <data name="AutoScan_FilterAnswered" xml:space="preserve">
+    <value>Responding</value>
+  </data>
+  <data name="AutoScan_StatusOk" xml:space="preserve">
+    <value>Responded – no fault codes</value>
+  </data>
+  <data name="AutoScan_StatusFault" xml:space="preserve">
+    <value>{0} fault codes</value>
+  </data>
+  <data name="AutoScan_StateCancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="ControlUnits_LibraryMissing" xml:space="preserve">
+    <value>VCDS label files not found: {0}</value>
+  </data>
+  <data name="ControlUnits_LibrarySummary" xml:space="preserve">
+    <value>{0} label files · {1} encrypted .clb files are not shown</value>
+  </data>
+  <data name="ControlUnits_NoPartNumber" xml:space="preserve">
+    <value>No part number to save.</value>
+  </data>
+  <data name="ControlUnits_FavoriteSaved" xml:space="preserve">
+    <value>Saved "{0}" as a favourite.</value>
+  </data>
+  <data name="ControlUnits_FavoriteExists" xml:space="preserve">
+    <value>"{0}" is already a favourite.</value>
+  </data>
+  <data name="ControlUnits_FavoriteRemoved" xml:space="preserve">
+    <value>Removed "{0}" from favourites.</value>
+  </data>
+  <data name="ControlUnits_NoSearchText" xml:space="preserve">
+    <value>Enter a part number first.</value>
+  </data>
+  <data name="ControlUnits_NoLabelMatch" xml:space="preserve">
+    <value>No label file matches "{0}".</value>
+  </data>
+  <data name="ControlUnits_NoChassisFiles" xml:space="preserve">
+    <value>No label files for chassis "{0}".</value>
+  </data>
+  <data name="ControlUnits_ChassisFileCount" xml:space="preserve">
+    <value>{0} files for chassis {1}.</value>
+  </data>
+  <data name="ControlUnits_SelectLabelFirst" xml:space="preserve">
+    <value>Select a label file first.</value>
+  </data>
+  <data name="ControlUnits_ResolveFailed" xml:space="preserve">
+    <value>The redirect could not be resolved with the given part number.</value>
+  </data>
+  <data name="ControlUnits_RedirectSummary" xml:space="preserve">
+    <value>{0} is a redirect ({1} targets). Enter a part number and choose Resolve.</value>
+  </data>
+  <data name="ControlUnits_NoRedirects" xml:space="preserve">
+    <value>{0} has no readable redirects.</value>
+  </data>
+  <data name="ControlUnits_GroupSummary" xml:space="preserve">
+    <value>{0} · {1} groups</value>
+  </data>
+  <data name="ControlUnits_NoGroups" xml:space="preserve">
+    <value>{0} has no measuring blocks.</value>
+  </data>
+  <data name="ControlUnits_Exported" xml:space="preserve">
+    <value>Exported to: {0}</value>
+  </data>
+  <data name="ControlUnits_ExportFailed" xml:space="preserve">
+    <value>Export failed: {0}</value>
+  </data>
+  <data name="ControlUnits_CatalogueTitle" xml:space="preserve">
+    <value>LABEL CATALOGUE</value>
+  </data>
+  <data name="ControlUnits_CatalogueHint" xml:space="preserve">
+    <value>Local VCDS label catalogue. Shows measuring-block labels, not verified ECU responses.</value>
+  </data>
+  <data name="FaultCodes_NoDescription" xml:space="preserve">
+    <value>(no description)</value>
+  </data>
+  <data name="FaultCodes_FilterAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="FaultCodes_FilterStored" xml:space="preserve">
+    <value>Stored</value>
+  </data>
+  <data name="FaultCodes_FilterPending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="FaultCodes_FilterPermanent" xml:space="preserve">
+    <value>Permanent</value>
+  </data>
+  <data name="FaultCodes_SummaryStored" xml:space="preserve">
+    <value>Stored</value>
+  </data>
+  <data name="FaultCodes_SummaryPending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="FaultCodes_SummaryPermanent" xml:space="preserve">
+    <value>Permanent</value>
+  </data>
+  <data name="Shell_SearchingInterfaces" xml:space="preserve">
+    <value>Searching for interfaces…</value>
+  </data>
+  <data name="Shell_NoInterfaces" xml:space="preserve">
+    <value>No interfaces found</value>
+  </data>
+  <data name="Shell_InterfacesReady" xml:space="preserve">
+    <value>{0} of {1} interfaces ready</value>
+  </data>
+  <data name="VehicleSelection_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="VehicleSelection_SimulatedVin" xml:space="preserve"><value>VIN from simulator · {0}</value></data>
+  <data name="VehicleSelection_SessionVin" xml:space="preserve"><value>VIN read from the open session · {0}</value></data>
+  <data name="VehicleSelection_CandidateMatch" xml:space="preserve"><value>Model candidate. Confirm the engine and configuration separately.</value></data>
+  <data name="VehicleSelection_AmbiguousMatch" xml:space="preserve"><value>Several catalogue profiles match. Confirm the exact configuration before selecting one.</value></data>
+  <data name="VehicleSelection_SelectProfile" xml:space="preserve"><value>Use this profile</value></data>
+  <data name="VehicleSelection_SimulatorSession" xml:space="preserve"><value>Simulator session</value></data>
+  <data name="VehicleSelection_ConfirmedVin" xml:space="preserve"><value>VIN read via {0} and profile confirmed</value></data>
+  <data name="VehicleSelection_ConfirmedSimulatedVin" xml:space="preserve"><value>Simulated VIN via {0} and profile confirmed</value></data>
+  <data name="FaultCodes_EvidenceSource" xml:space="preserve"><value>Status and evidence come from the diagnostic response.</value></data>
+  <data name="FaultCodes_RouteUnavailable" xml:space="preserve"><value>The chosen ECU has no documented read route in this session.</value></data>
+  <data name="Dashboard_ConnectAdapter" xml:space="preserve"><value>Connect adapter</value></data>
+  <data name="Dashboard_BatterySource" xml:space="preserve"><value>Mode 01 · PID 42 · read-only</value></data>
+  <data name="Dashboard_TelemetryTitle" xml:space="preserve"><value>Live telemetry</value></data>
+  <data name="Dashboard_TelemetryEmpty" xml:space="preserve"><value>No live telemetry yet. Open Live Data and start polling once a session is open – the chart only draws real answers.</value></data>
+  <data name="Dashboard_TelemetryOpen" xml:space="preserve"><value>Open Live Data</value></data>
+  <data name="Dashboard_StatusPanel" xml:space="preserve"><value>Diagnostic status</value></data>
+  <data name="Dashboard_Activity" xml:space="preserve"><value>Diagnostic activity</value></data>
+  <data name="Dashboard_Assistant" xml:space="preserve"><value>AI assistant</value></data>
+  <data name="Dashboard_ConnectGuide" xml:space="preserve"><value>Connect in three steps</value></data>
+  <data name="Dashboard_ConnectStep1" xml:space="preserve"><value>Select an interface and connect the adapter.</value></data>
+  <data name="Dashboard_ConnectStep2" xml:space="preserve"><value>Open a diagnostic session with the vehicle.</value></data>
+  <data name="Dashboard_ConnectStep3" xml:space="preserve"><value>Run Auto Scan to read ECUs and fault codes.</value></data>
+  <data name="Dashboard_VehiclePanel" xml:space="preserve"><value>Vehicle information</value></data>
+  <data name="Dashboard_EcuPanel" xml:space="preserve"><value>Control units</value></data>
+  <data name="Dashboard_Interfaces" xml:space="preserve"><value>Interfaces</value></data>
+  <data name="Dashboard_TelemetryPanel" xml:space="preserve"><value>Telemetry status</value></data>
+  <data name="Dashboard_Readouts" xml:space="preserve"><value>Instrument panel</value></data>
+  <data name="Dashboard_NoLiveValue" xml:space="preserve"><value>No live reading</value></data>
+  <data name="Dashboard_LiveLink" xml:space="preserve"><value>To Live Data</value></data>
+  <data name="Dashboard_ScanLink" xml:space="preserve"><value>To Auto Scan</value></data>
+  <data name="Dashboard_TelemetryHint" xml:space="preserve"><value>Only fresh measured values become points.</value></data>
+  <data name="Dashboard_ActivityHint" xml:space="preserve"><value>Adapter, session, ECU response and fault codes.</value></data>
+
+  <!-- ECU Topology -->
+  <data name="EcuTopology_Title" xml:space="preserve"><value>ECU TOPOLOGY</value></data>
+  <data name="EcuTopology_Empty" xml:space="preserve"><value>No ECU topology available — run Auto Scan to discover control units</value></data>
+  <data name="EcuTopology_LogicalAddress" xml:space="preserve"><value>Logical address</value></data>
+  <data name="EcuTopology_CanRequestId" xml:space="preserve"><value>CAN request</value></data>
+  <data name="EcuTopology_CanResponseId" xml:space="preserve"><value>CAN response</value></data>
+  <data name="EcuTopology_Protocol" xml:space="preserve"><value>Protocol</value></data>
+  <data name="EcuTopology_VerificationCatalogue" xml:space="preserve"><value>Catalogue</value></data>
+  <data name="EcuTopology_VerificationDiscovered" xml:space="preserve"><value>Discovered</value></data>
+  <data name="EcuTopology_VerificationVerified" xml:space="preserve"><value>Verified</value></data>
+  <data name="EcuTopology_VerificationSimulated" xml:space="preserve"><value>Simulated</value></data>
+  <data name="EcuTopology_DetailVin" xml:space="preserve"><value>VIN</value></data>
+  <data name="EcuTopology_DetailDtcs" xml:space="preserve"><value>Fault codes</value></data>
+  <data name="EcuTopology_DetailEvidence" xml:space="preserve"><value>Communication evidence</value></data>
+
+  <!-- Gauges -->
+  <data name="Gauge_RpmTitle"><value>ENGINE RPM</value></data>
+  <data name="Gauge_CoolantTitle"><value>COOLANT</value></data>
+  <data name="Gauge_VoltageTitle"><value>ECU VOLTAGE</value></data>
+  <data name="Gauge_Unavailable"><value>Unavailable</value></data>
+  <data name="Gauge_WarningRange"><value>Warning range</value></data>
+  <data name="Gauge_CriticalRange"><value>Critical range</value></data>
+
+  <!-- LiveData Task 4 additions -->
+  <data name="LiveData_MetricMeasured"><value>{0} measured</value></data>
+  <data name="LiveData_MetricSimulated"><value>{0} simulated</value></data>
+
+  <!-- LiveData Task 5 additions -->
+  <data name="LiveData_PresentationMode"><value>View as</value></data>
+  <data name="LiveData_ModeTable"><value>Table</value></data>
+  <data name="LiveData_ModeCards"><value>Cards</value></data>
+  <data name="LiveData_ModeInstruments"><value>Instruments</value></data>
+  <data name="LiveData_ModeGraph"><value>Graph</value></data>
+  <data name="LiveData_ColSensor"><value>Sensor</value></data>
+  <data name="LiveData_ColValue"><value>Value</value></data>
+  <data name="LiveData_ColUnit"><value>Unit</value></data>
+  <data name="LiveData_ColStatus"><value>Status</value></data>
+  <data name="Shell_AdapterConnected"><value>Adapter connected</value></data>
 </root>

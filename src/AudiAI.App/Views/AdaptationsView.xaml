@@ -13,9 +13,9 @@
 
             <Border Style="{StaticResource WarningBannerStyle}" Margin="0,16,0,0">
                 <StackPanel>
-                    <TextBlock Text="⚠ Säkerhetsvarning" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
+                    <TextBlock Text="⚠ Säkerhetsvarning" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}" />
                     <TextBlock Text="Felaktiga anpassningar kan orsaka fordonsskador eller säkerhetsrisker. Endast för kvalificerad personal med tillgång till officiell dokumentation."
-                               Style="{StaticResource BodyTextStyle}" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}" />
+                               Style="{StaticResource BodyTextStyle}" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
                 </StackPanel>
             </Border>
 
@@ -23,7 +23,7 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                         <TextBlock Text="ECU" VerticalAlignment="Center"
-                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
                         <ComboBox ItemsSource="{Binding Ecus}"
                                   DisplayMemberPath="Name"
                                   SelectedItem="{Binding SelectedEcu}"
@@ -44,12 +44,12 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0" Text="{Binding Channel}" FontWeight="SemiBold"
                                                    FontFamily="{StaticResource MonospaceFontFamily}" Margin="0,0,12,0"
-                                                   Foreground="{StaticResource PrimaryBrush}" />
+                                                   Foreground="{DynamicResource PrimaryBrush}" />
                                         <TextBlock Grid.Column="1" Text="{Binding Description}"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2" Text="{Binding CurrentValue}"
                                                    VerticalAlignment="Center"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                    Margin="0,0,12,0" />
                                         <Button Grid.Column="3" Content="Ändra"
                                                 Command="{Binding DataContext.ModifyChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

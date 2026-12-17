@@ -1,8 +1,11 @@
 using System;
+using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using AudiAI.Core.Bridge;
+using static AudiAI.Communication.J2534.J2534NativeAbi;
 
 namespace AudiAI.Communication.J2534;
 
@@ -15,50 +18,39 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
     private const uint Iso15765 = 0x06;
     private const uint Iso15765FramePad = 0x40;
     private const uint FlowControlFilter = 0x03;
-    private const uint ErrBufferEmpty = 0x10;
     private const uint ReadVbatt = 0x03;
+    private const int CanIdSize = sizeof(uint);
+    private const int MaxIso15765PayloadSize = 4095;
+    private const int NativeBufferSize = 4128;
+    private const int ResponseCanIdOffset = 8; // Existing bridge contract for supported physical pairs.
 
-    // RxStatus bits that mark a message as our own transmission rather than an ECU answer.
     private const uint TxMsgType = 0x01;
+    private const uint StartOfMessage = 0x02;
     private const uint TxIndication = 0x08;
+    private const uint Iso15765PaddingError = 0x10;
+    private const uint Iso15765ExtendedAddress = 0x80;
+    private const uint Can29BitId = 0x100;
 
     private IntPtr _module;
     private readonly string _dllPath;
     private uint _protocolId = Iso15765;
 
-    [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
-    private delegate int PassThruOpenDelegate(string? name, out uint deviceId);
-
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PassThruCloseDelegate(uint deviceId);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PassThruConnectDelegate(
-        uint deviceId,
-        uint protocolId,
-        uint flags,
-        uint baudRate,
-        out uint channelId);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PassThruDisconnectDelegate(uint channelId);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PassThruWriteMsgsDelegate(
+    internal delegate int PassThruWriteMsgsDelegate(
         uint channelId,
         ref PassthruMsg msg,
         ref uint numMsgs,
         uint timeout);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PassThruReadMsgsDelegate(
+    internal delegate int PassThruReadMsgsDelegate(
         uint channelId,
         ref PassthruMsg msg,
         ref uint numMsgs,
         uint timeout);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PassThruStartMsgFilterDelegate(
+    internal delegate int PassThruStartMsgFilterDelegate(
         uint channelId,
         uint filterType,
         ref PassthruMsg mask,
@@ -70,10 +62,10 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
     private delegate int PassThruStopMsgFilterDelegate(uint channelId, uint filterId);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PassThruIoctlDelegate(uint channelId, uint ioctlId, IntPtr input, IntPtr output);
+    internal delegate int PassThruIoctlDelegate(uint channelId, uint ioctlId, IntPtr input, IntPtr output);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
-    private delegate int PassThruGetLastErrorDelegate(byte[] description);
+    internal delegate int PassThruGetLastErrorDelegate(byte[] description);
 
     private readonly PassThruOpenDelegate _open;
     private readonly PassThruCloseDelegate _close;
@@ -82,7 +74,6 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
     private readonly PassThruWriteMsgsDelegate _writeMsgs;
     private readonly PassThruReadMsgsDelegate _readMsgs;
     private readonly PassThruStartMsgFilterDelegate _startMsgFilter;
-    private readonly PassThruStopMsgFilterDelegate _stopMsgFilter;
     private readonly PassThruIoctlDelegate _ioctl;
     private readonly PassThruGetLastErrorDelegate _getLastError;
     private readonly HashSet<(int ChannelId, int RequestCanId)> _flowControlFilters = [];
@@ -114,9 +105,32 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
         _writeMsgs = LoadDelegate<PassThruWriteMsgsDelegate>("PassThruWriteMsgs");
         _readMsgs = LoadDelegate<PassThruReadMsgsDelegate>("PassThruReadMsgs");
         _startMsgFilter = LoadDelegate<PassThruStartMsgFilterDelegate>("PassThruStartMsgFilter");
-        _stopMsgFilter = LoadDelegate<PassThruStopMsgFilterDelegate>("PassThruStopMsgFilter");
+        _ = LoadDelegate<PassThruStopMsgFilterDelegate>("PassThruStopMsgFilter");
         _ioctl = LoadDelegate<PassThruIoctlDelegate>("PassThruIoctl");
         _getLastError = LoadDelegate<PassThruGetLastErrorDelegate>("PassThruGetLastError");
+    }
+
+    internal J2534NativeApi(
+        PassThruOpenDelegate open,
+        PassThruCloseDelegate close,
+        PassThruConnectDelegate connect,
+        PassThruDisconnectDelegate disconnect,
+        PassThruWriteMsgsDelegate writeMsgs,
+        PassThruReadMsgsDelegate readMsgs,
+        PassThruStartMsgFilterDelegate startMsgFilter,
+        PassThruIoctlDelegate ioctl,
+        PassThruGetLastErrorDelegate getLastError)
+    {
+        _dllPath = "test-driver";
+        _open = open;
+        _close = close;
+        _connect = connect;
+        _disconnect = disconnect;
+        _writeMsgs = writeMsgs;
+        _readMsgs = readMsgs;
+        _startMsgFilter = startMsgFilter;
+        _ioctl = ioctl;
+        _getLastError = getLastError;
     }
 
     private T LoadDelegate<T>(string name) where T : Delegate
@@ -161,14 +175,28 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
             throw new PassThruException(status, $"PassThruConnect failed: {J2534StatusText.Describe(status)} — {LastErrorText()}");
         }
 
-        _protocolId = protocolId;
-
         if (protocolId == Iso15765)
         {
-            InstallFlowControlFilter(channelId, IsoTpFraming.ObdRequestId);
+            try
+            {
+                InstallFlowControlFilter(channelId, IsoTpFraming.ObdRequestId);
+            }
+            catch (PassThruException error)
+            {
+                var disconnectStatus = _disconnect(channelId);
+                if (disconnectStatus != 0)
+                {
+                    throw new PassThruException(error.Status,
+                        $"{error.Message} PassThruDisconnect during cleanup failed (0x{disconnectStatus:X2}): {LastErrorText()}");
+                }
+
+                throw;
+            }
+
             _flowControlFilters.Add(((int)channelId, IsoTpFraming.ObdRequestId));
         }
 
+        _protocolId = protocolId;
         return (int)channelId;
     }
 
@@ -217,25 +245,44 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
             throw new PassThruException((int)J2534Status.NullParameter, "Request data must not be empty.");
         }
 
-        // A J2534 ISO15765 message carries the 4-byte CAN id followed by the ISO-TP frame.
-        // The bridge protocol sends the bare payload, so the framing is added here. Each
-        // request id needs its own flow-control filter (response canId+8, flow canId).
-        var message = _protocolId == Iso15765 ? IsoTpFraming.BuildRequest(data, canId) : data;
-
-        if (_protocolId == Iso15765 && _flowControlFilters.Add((channelId, canId)))
+        var msg = NewMessage(_protocolId);
+        var payloadOffset = 0;
+        if (_protocolId == Iso15765)
         {
-            InstallFlowControlFilter((uint)channelId, canId);
+            if (canId is < 0 or > 0x7FF - ResponseCanIdOffset || data.Length > MaxIso15765PayloadSize)
+            {
+                throw new PassThruException(J2534Status.Failed, "Request exceeds the supported physical ISO15765 address or payload range.");
+            }
+
+            var filter = (channelId, canId);
+            if (!_flowControlFilters.Contains(filter))
+            {
+                InstallFlowControlFilter((uint)channelId, canId);
+                _flowControlFilters.Add(filter);
+            }
+
+            // J2534 takes a CAN ID followed by diagnostic data. The driver owns ISO-TP PCI and segmentation.
+            BinaryPrimitives.WriteUInt32BigEndian(msg.Data, (uint)canId);
+            msg.TxFlags = Iso15765FramePad;
+            payloadOffset = CanIdSize;
+        }
+        else if (data.Length > msg.Data.Length)
+        {
+            throw new PassThruException(J2534Status.Failed, "Request exceeds the J2534 message buffer.");
         }
 
-        var msg = NewMessage(_protocolId);
-        msg.DataSize = (uint)message.Length;
-        Array.Copy(message, msg.Data, message.Length);
+        msg.DataSize = (uint)(data.Length + payloadOffset);
+        data.CopyTo(msg.Data, payloadOffset);
 
         uint num = 1;
         var status = _writeMsgs((uint)channelId, ref msg, ref num, 5000);
         if (status != 0)
         {
             throw new PassThruException(status, $"PassThruWriteMsgs failed: {J2534StatusText.Describe(status)} — {LastErrorText()}");
+        }
+        if (num != 1)
+        {
+            throw new PassThruException(J2534Status.Failed, $"PassThruWriteMsgs reported {num} messages written instead of one.");
         }
 
         return data.Length;
@@ -255,16 +302,18 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
             return 0;
         }
 
-        var assembler = new IsoTpMessageAssembler();
-
-        while (true)
+        ArgumentOutOfRangeException.ThrowIfNegative(timeout);
+        var stopwatch = Stopwatch.StartNew();
+        long remaining = timeout;
+        var responseCanId = expectedResponseCanId ?? IsoTpFraming.FirstObdResponseId;
+        do
         {
             var msg = NewMessage(_protocolId);
             uint num = 1;
-            var status = _readMsgs((uint)channelId, ref msg, ref num, (uint)timeout);
+            var status = _readMsgs((uint)channelId, ref msg, ref num, (uint)remaining);
 
             // The bridge treats the return value as a byte count, so "nothing yet" must be 0.
-            if (status == (int)ErrBufferEmpty || status == (int)J2534Status.Timeout || num == 0)
+            if (status is J2534Status.BufferEmpty or J2534Status.Timeout)
             {
                 return 0;
             }
@@ -274,85 +323,68 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
                 throw new PassThruException(status, $"PassThruReadMsgs failed: {J2534StatusText.Describe(status)} — {LastErrorText()}");
             }
 
-            if (msg.DataSize == 0)
+            if (num == 0)
             {
-                continue;
+                return 0;
             }
-
-            // Skip the driver's loopback of our own request.
-            if ((msg.RxStatus & (TxMsgType | TxIndication)) != 0)
+            if (num != 1)
+            {
+                throw new PassThruException(J2534Status.Failed, $"PassThruReadMsgs reported {num} messages in a one-message buffer.");
+            }
+            if ((msg.RxStatus & (TxMsgType | TxIndication)) != 0 || msg.ProtocolID != _protocolId)
             {
                 continue;
             }
 
             if (_protocolId != Iso15765)
             {
+                if (msg.DataSize == 0)
+                {
+                    continue;
+                }
+
                 var rawCount = (int)Math.Min(msg.DataSize, (uint)buffer.Length);
                 Array.Copy(msg.Data, buffer, rawCount);
                 numMsgs = 1;
                 return rawCount;
             }
-
-            IsoTpFrame frame;
-            try
-            {
-                frame = IsoTpFraming.Parse(msg.Data.AsSpan(0, (int)msg.DataSize));
-            }
-            catch (FormatException)
-            {
-                // Not an ISO-TP frame (bus noise or a duplicate of our own request); ignore it.
-                continue;
-            }
-
-            var matchesResponse = expectedResponseCanId is { } expected
-                ? IsoTpFraming.IsResponseId(frame.CanId, expected)
-                : IsoTpFraming.IsObdResponseId(frame.CanId);
-            if (!matchesResponse)
+            if ((msg.RxStatus & (StartOfMessage | Iso15765PaddingError | Iso15765ExtendedAddress | Can29BitId)) != 0)
             {
                 continue;
             }
-
-            if (!assembler.TryAppend(frame, out var payload))
+            if (msg.DataSize is < CanIdSize or > CanIdSize + MaxIso15765PayloadSize)
+            {
+                throw new PassThruException(J2534Status.Failed, "PassThruReadMsgs returned an invalid ISO15765 message size.");
+            }
+            if (BinaryPrimitives.ReadUInt32BigEndian(msg.Data) != responseCanId)
             {
                 continue;
             }
-
-            if (payload.Length == 0)
+            if (msg.ExtraDataIndex <= CanIdSize || msg.ExtraDataIndex > msg.DataSize)
             {
-                continue;
+                throw new PassThruException(J2534Status.Failed, "PassThruReadMsgs returned an invalid diagnostic payload boundary.");
             }
 
-            var count = Math.Min(payload.Length, buffer.Length);
-            Array.Copy(payload, buffer, count);
+            var count = (int)msg.ExtraDataIndex - CanIdSize;
+            if (count > buffer.Length)
+            {
+                throw new PassThruException(J2534Status.Failed, "The receive buffer is too small for the ISO15765 diagnostic payload.");
+            }
+
+            msg.Data.AsSpan(CanIdSize, count).CopyTo(buffer);
             numMsgs = 1;
             return count;
         }
+        while ((remaining = timeout - stopwatch.ElapsedMilliseconds) > 0);
+
+        return 0;
     }
 
     private void InstallFlowControlFilter(uint channelId, int requestCanId)
     {
-        var responseCanId = requestCanId + 8;
-
-        var mask = NewMessage(Iso15765);
-        mask.DataSize = 4;
-        mask.Data[0] = 0xFF;
-        mask.Data[1] = 0xFF;
-        mask.Data[2] = 0xF8;
-        mask.Data[3] = 0x00;
-
-        var pattern = NewMessage(Iso15765);
-        pattern.DataSize = 4;
-        pattern.Data[0] = (byte)(responseCanId >> 24);
-        pattern.Data[1] = (byte)(responseCanId >> 16);
-        pattern.Data[2] = (byte)(responseCanId >> 8);
-        pattern.Data[3] = (byte)responseCanId;
-
-        var flow = NewMessage(Iso15765);
-        flow.DataSize = 4;
-        flow.Data[0] = (byte)(requestCanId >> 24);
-        flow.Data[1] = (byte)(requestCanId >> 16);
-        flow.Data[2] = (byte)(requestCanId >> 8);
-        flow.Data[3] = (byte)requestCanId;
+        var mask = NewFilterMessage(uint.MaxValue);
+        var pattern = NewFilterMessage((uint)(requestCanId + ResponseCanIdOffset));
+        var flow = NewFilterMessage((uint)requestCanId);
 
         var status = _startMsgFilter(channelId, FlowControlFilter, ref mask, ref pattern, ref flow, out _);
         if (status != 0)
@@ -361,11 +393,19 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
         }
     }
 
+    private static PassthruMsg NewFilterMessage(uint header)
+    {
+        var msg = NewMessage(Iso15765);
+        msg.DataSize = CanIdSize;
+        msg.TxFlags = Iso15765FramePad;
+        BinaryPrimitives.WriteUInt32BigEndian(msg.Data, header);
+        return msg;
+    }
+
     private static PassthruMsg NewMessage(uint protocolId) => new()
     {
         ProtocolID = protocolId,
-        TxFlags = Iso15765FramePad,
-        Data = new byte[4128]
+        Data = new byte[NativeBufferSize]
     };
 
     private string LastErrorText()
@@ -398,7 +438,7 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct PassthruMsg
+    internal struct PassthruMsg
     {
         public uint ProtocolID;
         public uint RxStatus;
@@ -407,7 +447,7 @@ public sealed class J2534NativeApi : IPassThruApi, IDisposable
         public uint DataSize;
         public uint ExtraDataIndex;
 
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4128)]
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = NativeBufferSize)]
         public byte[] Data;
     }
 }

@@ -22,7 +22,7 @@
 
         <!-- Header -->
         <TextBlock Text="Freeze Frame (Mode 02)"
-                   Style="{StaticResource HeaderTextStyle}" />
+                   Style="{StaticResource Heading2Style}" />
 
         <!-- Toolbar -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,12">
@@ -46,7 +46,7 @@
                        VerticalAlignment="Center"
                        Margin="12,0,0,0"
                        Style="{StaticResource BodyTextStyle}"
-                       Foreground="{StaticResource TextSecondaryBrush}" />
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
         </StackPanel>
 
         <!-- Results Table -->
@@ -58,9 +58,9 @@
                   CanUserResizeColumns="True"
                   HeadersVisibility="Column"
                   GridLinesVisibility="Horizontal"
-                  AlternatingRowBackground="{StaticResource AlternatingRowBrush}"
-                  RowBackground="{StaticResource RowBackgroundBrush}"
-                  BorderBrush="{StaticResource BorderBrush}"
+                  AlternatingRowBackground="{DynamicResource SurfaceAltBrush}"
+                  RowBackground="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource BorderBrush}"
                   BorderThickness="1"
                   Margin="0,8,0,0">
             <DataGrid.Columns>

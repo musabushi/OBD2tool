@@ -1,6 +1,7 @@
 using System.IO;
 using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
+using AudiAI.AI;
 using AudiAI.Communication.ObdII;
 using AudiAI.Communication.Sessions;
 using AudiAI.Communication.Uds;
@@ -41,7 +42,7 @@ public sealed class BatteryCornerGaugeTests
         var registry = VehicleProfileRegistry.CreateDefault();
         var fakeUds = new UdsService(sessions);
         var autoScan = new AutoScanViewModel(
-            new AutoScanService(new UdsService(sessions), sessions, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
+            new AutoScanService(fakeUds, new Mock<Microsoft.Extensions.Logging.ILogger<AutoScanService>>().Object),
             sessions);
         var fakeClient = new StubObdIIClient();
         var readiness = new ReadinessViewModel(
@@ -56,23 +57,25 @@ public sealed class BatteryCornerGaugeTests
 
         return new MainViewModel(
             registry,
-            new DashboardViewModel(registry.SelectedProfile),
+            new DashboardViewModel(registry, null, new LocalizationService()),
             interfaces,
-            new VehicleViewModel(registry),
-            new DiagnosticsViewModel(fakeUds),
+            new VehicleViewModel(registry, new LocalizationService()),
+            new DiagnosticsViewModel(fakeUds, ecus: null, localization: new LocalizationService()),
             new AiMechanicViewModel(
                 new FakeSnapshotService(),
                 new FakeMechanicService(),
-                registry.SelectedProfile),
+                registry,
+                new AiProviderSettings()),
             new HistoryViewModel(),
             new SettingsViewModel(new AppSettingsService()),
             new ObdIIViewModel(new LiveDataService(fakeClient)),
-            new LiveDataViewModel(new LiveDataService(fakeClient)),
+            new LiveDataViewModel(new LiveDataService(fakeClient), null, new LocalizationService()),
             new VagCatalogViewModel(
-                registry.SelectedProfile,
+                registry,
                 new VagLabelLibrary(Path.Combine(Path.GetTempPath(), "audiai-battery-tests")),
                 new AppSettingsService(),
-                new VagCatalogExportService()),
+                new VagCatalogExportService(),
+                new LocalizationService()),
             new ReportsViewModel(new FakeDbContextFactory(), new LocalizationService()),
             new ECUCodingViewModel(),
             new AdaptationsViewModel(),
@@ -80,6 +83,12 @@ public sealed class BatteryCornerGaugeTests
             readiness,
             freezeFrame,
             ecuIdentification,
+            new VehicleSelectionViewModel(
+                registry,
+                sessions,
+                new UdsService(sessions),
+                new StubObdIIClient(),
+                new LocalizationService()),
             sessions);
     }
 
@@ -181,6 +190,7 @@ public sealed class BatteryCornerGaugeTests
         public Guid Id { get; } = Guid.NewGuid();
         public string InterfaceName => "Test";
         public bool IsOpen => true;
+        public bool IsSimulated => true;
 
         public Task<OperationResult> OpenAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(OperationResult.Ok());

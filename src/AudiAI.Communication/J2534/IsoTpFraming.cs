@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace AudiAI.Communication.J2534;
 
-/// <summary>Kind of ISO 15765-2 frame carried in one J2534 <c>PASSTHRU_MSG</c>.</summary>
+/// <summary>Kind of ISO 15765-2 frame carried in one raw CAN message.</summary>
 public enum IsoTpFrameType
 {
     Single,
@@ -12,13 +12,12 @@ public enum IsoTpFrameType
     FlowControl
 }
 
-/// <summary>One ISO 15765-2 frame as delivered by a J2534 driver: 4-byte CAN id plus data.</summary>
+/// <summary>One decoded ISO 15765-2 frame from a raw CAN message.</summary>
 public readonly record struct IsoTpFrame(int CanId, IsoTpFrameType Type, byte[] Payload, int TotalLength);
 
 /// <summary>
-/// ISO 15765-2 (CAN) framing for J2534. A J2534 ISO15765 message carries the 4-byte CAN
-/// identifier in <c>Data[0..3]</c> followed by the ISO-TP frame itself; the driver neither adds
-/// nor removes the identifier. These helpers are pure so they can be verified without a cable.
+/// ISO 15765-2 framing for raw CAN buffers with a four-byte CAN ID prefix.
+/// In the J2534 ISO15765 protocol, the driver handles this framing.
 /// </summary>
 public static class IsoTpFraming
 {
@@ -39,7 +38,7 @@ public static class IsoTpFraming
 
     /// <summary>
     /// Wraps a short request in a single-frame ISO-TP message on the engine ECU id (0x7E0).
-    /// Padding to 8 bytes is left to the driver via <c>ISO15765_FRAME_PAD</c>.
+    /// The returned frame contains only the ID, PCI byte and payload.
     /// </summary>
     public static byte[] BuildRequest(ReadOnlySpan<byte> payload) => BuildRequest(payload, ObdRequestId);
 
@@ -76,12 +75,12 @@ public static class IsoTpFraming
         return frame;
     }
 
-    /// <summary>Parses one J2534 message into its CAN id and ISO-TP frame.</summary>
+    /// <summary>Parses the CAN ID and ISO-TP frame in a raw CAN buffer.</summary>
     public static IsoTpFrame Parse(ReadOnlySpan<byte> data)
     {
         if (data.Length < 5)
         {
-            throw new FormatException($"A J2534 ISO15765 message needs at least 5 bytes; got {data.Length}.");
+            throw new FormatException($"A raw ISO-TP frame with a CAN ID needs at least 5 bytes. Got {data.Length}.");
         }
 
         var canId = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
@@ -133,7 +132,7 @@ public static class IsoTpFraming
 }
 
 /// <summary>
-/// Reassembles one ISO 15765-2 message from the frames a J2534 driver delivers. A single frame
+/// Reassembles one ISO 15765-2 message from raw CAN frames. A single frame
 /// completes immediately; a first frame starts a multi-frame message that completes when the
 /// announced length has been collected.
 /// </summary>

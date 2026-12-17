@@ -13,9 +13,9 @@
 
             <Border Style="{StaticResource WarningBannerStyle}" Margin="0,16,0,0">
                 <StackPanel>
-                    <TextBlock Text="⚠ Säkerhetsvarning" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
+                    <TextBlock Text="⚠ Säkerhetsvarning" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}" />
                     <TextBlock Text="ECU-kodning kan ändra fordonets beteende permanent. Endast för erfarna tekniker med tillgång till officiell verkstadslitteratur och säkerhetskopior."
-                               Style="{StaticResource BodyTextStyle}" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}" />
+                               Style="{StaticResource BodyTextStyle}" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
                 </StackPanel>
             </Border>
 

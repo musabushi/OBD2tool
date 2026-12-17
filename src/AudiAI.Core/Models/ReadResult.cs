@@ -6,6 +6,8 @@ namespace AudiAI.Core.Models;
 /// </summary>
 public sealed record ReadResult<T>(ReadingStatus Status, T? Value, string Message) where T : class
 {
+    public bool CorrelatedResponse { get; init; }
+
     public static ReadResult<T> Live(T value) =>
         new(ReadingStatus.Live, value, string.Empty);
 
@@ -17,4 +19,7 @@ public sealed record ReadResult<T>(ReadingStatus Status, T? Value, string Messag
 
     public static ReadResult<T> Error(string message) =>
         new(ReadingStatus.Error, null, message);
+
+    public static ReadResult<T> NoResponse(string message) =>
+        new(ReadingStatus.NoResponse, null, message);
 }

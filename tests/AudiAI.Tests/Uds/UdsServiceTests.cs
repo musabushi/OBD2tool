@@ -116,7 +116,7 @@ public sealed class UdsServiceTests
     public async Task ReadDtcs_ParsesStoredAndPending()
     {
         var sessions = Manager((_, _) => Always(UdsResult.Ok(
-            [0x59, 0x02, 0xFF, 0x03, 0x00, 0x18, 0x01, 0x23, 0x10])));
+            [0x59, 0x02, 0xFF, 0x03, 0x00, 0x00, 0x18, 0x01, 0x23, 0x55, 0x04])));
         var service = new UdsService(sessions);
 
         await service.AttachAsync();
@@ -125,9 +125,9 @@ public sealed class UdsServiceTests
         Assert.Equal(ReadingStatus.Live, result.Status);
         Assert.NotNull(result.Value);
         Assert.Equal(2, result.Value!.Count);
-        Assert.Equal("P0300", result.Value[0].Code);
+        Assert.Equal("0x030000", result.Value[0].Code);
         Assert.Equal(DtcStatus.Stored, result.Value[0].Status);
-        Assert.Equal("P0123", result.Value[1].Code);
+        Assert.Equal("0x012355", result.Value[1].Code);
         Assert.Equal(DtcStatus.Pending, result.Value[1].Status);
     }
 

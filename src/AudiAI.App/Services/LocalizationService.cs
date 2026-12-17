@@ -1,12 +1,13 @@
 using System.Globalization;
 using System.Resources;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AudiAI.App.Services;
 
 /// <summary>
 /// Localization service using .resx resource files.
 /// </summary>
-public sealed class LocalizationService
+public sealed class LocalizationService : ObservableObject
 {
     private readonly ResourceManager _resourceManager;
     private CultureInfo _currentCulture;
@@ -26,9 +27,14 @@ public sealed class LocalizationService
             {
                 throw new ArgumentNullException(nameof(value));
             }
-            _currentCulture = value;
+            if (SetProperty(ref _currentCulture, value))
+            {
+                OnPropertyChanged("Item[]");
+            }
         }
     }
+
+    public string this[string key] => GetString(key);
 
     public string GetString(string key)
     {
@@ -55,17 +61,17 @@ public sealed class LocalizationService
     {
         if (string.IsNullOrWhiteSpace(cultureName))
         {
-            _currentCulture = CultureInfo.GetCultureInfo("sv-SE");
+            CurrentCulture = CultureInfo.GetCultureInfo("sv-SE");
             return;
         }
 
         try
         {
-            _currentCulture = CultureInfo.GetCultureInfo(cultureName);
+            CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
         }
         catch
         {
-            _currentCulture = CultureInfo.GetCultureInfo("sv-SE");
+            CurrentCulture = CultureInfo.GetCultureInfo("sv-SE");
         }
     }
 }

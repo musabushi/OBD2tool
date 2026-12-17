@@ -9,11 +9,14 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Themes/Colors.xaml" />
+                <ResourceDictionary Source="Themes/GraphThemeResources.xaml" />
                 <ResourceDictionary Source="Themes/Typography.xaml" />
                 <ResourceDictionary Source="Themes/Spacing.xaml" />
                 <ResourceDictionary Source="Themes/Buttons.xaml" />
                 <ResourceDictionary Source="Themes/Cards.xaml" />
                 <ResourceDictionary Source="Themes/Controls.xaml" />
+                <ResourceDictionary Source="Themes/Workspace.xaml" />
+                <ResourceDictionary Source="Themes/VehicleArt.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <conv:AvailabilityToBrushConverter x:Key="AvailabilityBrush" />
@@ -22,9 +25,18 @@
             <conv:ReadingStatusToBrushConverter x:Key="ReadingStatusBrush" />
             <conv:AnalyzeButtonTextConverter x:Key="AnalyzeButtonTextConverter" />
             <conv:CountToVisibilityConverter x:Key="CountToVisibilityConverter" />
+            <conv:MilToBrushConverter x:Key="MilToBrush" />
+            <conv:MilToTooltipConverter x:Key="MilToTooltip" />
+            <conv:MilToTextConverter x:Key="MilToText" />
+            <conv:ResourceKeyToBrushConverter x:Key="ResourceKeyToBrushConverter" />
+            <conv:InverseBoolToVisConverter x:Key="InverseBoolToVisConverter" />
+            <conv:EnumToVisibilityConverter x:Key="EnumToVisibilityConverter" />
 
             <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
                 <views:DashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:VehicleSelectionViewModel}">
+                <views:VehicleSelectionView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:VehicleViewModel}">
                 <views:VehicleView />
@@ -46,6 +58,18 @@
             <DataTemplate DataType="{x:Type vm:ObdIIViewModel}">
                 <views:ObdIIView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:AutoScanViewModel}">
+                <views:AutoScanView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ReadinessViewModel}">
+                <views:ReadinessView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:FreezeFrameViewModel}">
+                <views:FreezeFrameView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:EcuIdentificationViewModel}">
+                <views:EcuIdentificationView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
                 <views:FaultCodesView />
             </DataTemplate>
@@ -53,7 +77,7 @@
                 <views:ControlUnitsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
-                <views:ReportsView />
+                <views:PlaceholderView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:ReportsViewModel}">
                 <views:ReportsView />

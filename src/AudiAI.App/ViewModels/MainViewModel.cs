@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Windows.Input;
 using System.Windows.Threading;
 using AudiAI.App.Services;
 using AudiAI.Communication.Sessions;
@@ -27,16 +26,14 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly VagCatalogViewModel _vag;
     private readonly IDiagnosticSessionManager? _sessions;
     private readonly AiMechanicViewModel _aiMechanic;
-    private readonly HistoryViewModel _history;
-    private readonly SettingsViewModel _settings;
-    private readonly ReportsViewModel _reports;
-    private readonly ECUCodingViewModel _ecuCoding;
-    private readonly AdaptationsViewModel _adaptations;
     private readonly AutoScanViewModel _autoScan;
     private readonly ReadinessViewModel _readiness;
     private readonly FreezeFrameViewModel _freezeFrame;
     private readonly EcuIdentificationViewModel _ecuIdentification;
+    private readonly VehicleSelectionViewModel _vehicleSelection;
+    private readonly DiagnosticWorkspace? _workspace;
     private readonly DispatcherTimer _batteryTimer;
+    private bool _refreshingBattery;
     private string _previousPageKey = string.Empty;
 
     public MainViewModel(
@@ -58,7 +55,11 @@ public sealed partial class MainViewModel : ObservableObject
         ReadinessViewModel readiness,
         FreezeFrameViewModel freezeFrame,
         EcuIdentificationViewModel ecuIdentification,
-        IDiagnosticSessionManager? sessions = null)
+        VehicleSelectionViewModel vehicleSelection,
+        IDiagnosticSessionManager? sessions = null,
+        AppSettingsService? uiSettings = null,
+        LocalizationService? localization = null,
+        DiagnosticWorkspace? workspace = null)
     {
         _vehicleProfileRegistry = vehicleProfileRegistry;
         _dashboard = dashboard;
@@ -69,39 +70,90 @@ public sealed partial class MainViewModel : ObservableObject
         _vag = vag;
         _sessions = sessions;
         _aiMechanic = aiMechanic;
-        _history = history;
-        _settings = settings;
-        _reports = reports;
-        _ecuCoding = ecuCoding;
-        _adaptations = adaptations;
         _autoScan = autoScan;
         _readiness = readiness;
         _freezeFrame = freezeFrame;
         _ecuIdentification = ecuIdentification;
+        _vehicleSelection = vehicleSelection;
+        _workspace = workspace;
+        if (_workspace is not null)
+        {
+            _dashboard.Workspace = _workspace;
+            _autoScan.Workspace = _workspace;
+            _diagnostics.Workspace = _workspace;
+            _liveData.Workspace = _workspace;
+            _aiMechanic.Workspace = _workspace;
+            _workspace.Changed += (_, _) => InvalidateDiagnosticResults();
+        }
 
-        // 15-page navigation matching the Professional OEM Dark UI spec
+        _uiSettings = uiSettings;
+        Text = localization ?? new LocalizationService();
+        Text.SetCulture(uiSettings?.Current.UiLanguage == "en-US" ? "en-US" : "sv-SE");
+        IsLightTheme = uiSettings?.Current.UseLightTheme ?? false;
+        IsEnglish = Text.CurrentCulture.Name == "en-US";
+
+        var overview = new NavigationGroup("Group_Overview", Text);
+        var diagnostic = new NavigationGroup("Group_Diagnostics", Text);
+        var advanced = new NavigationGroup("Group_Advanced", Text);
+        var intelligence = new NavigationGroup("Group_Intelligence", Text);
+        var system = new NavigationGroup("Group_System", Text);
         Pages =
         [
-            new NavigationEntry("dashboard", "Dashboard", "◈", dashboard),
-            new NavigationEntry("vehicle", "Vehicle Overview", "▤", vehicle),
-            new NavigationEntry("hardware", "Hardware Manager", "⊙", interfaces),
-            new NavigationEntry("faultcodes", "Fault Codes", "⌁", diagnostics),
-            new NavigationEntry("aimechanic", "AI Mechanic", "✦", aiMechanic),
-            new NavigationEntry("reports", "Reports", "◷", reports),
-            new NavigationEntry("settings", "Settings", "⚙", settings),
-            new NavigationEntry("autoscan", "Auto Scan", "🔍", _autoScan),
-            new NavigationEntry("readiness", "Readiness", "📋", _readiness),
-            new NavigationEntry("freezeframe", "Freeze Frame", "❄", _freezeFrame),
-            new NavigationEntry("ecuid", "ECU ID", "🆔", _ecuIdentification),
-            new NavigationEntry("obdii", "OBD-II", "🔧", _obdII),
-            new NavigationEntry("livedata", "Live Data", "📈", liveData),
-            new NavigationEntry("controlunits", "Control Units", "▦", vag),
-            new NavigationEntry("ecucoding", "ECU Coding", "⚙", ecuCoding),
-            new NavigationEntry("adaptations", "Adaptations", "⚙", adaptations)
+            new("dashboard", "Nav_Dashboard", "\uE80F", dashboard, overview),
+            new("vehicleselection", "Nav_VehicleSelection", "\uE804", vehicleSelection, overview),
+            new("vehicle", "Nav_Vehicle", "\uE946", vehicle, overview),
+            new("autoscan", "Nav_AutoScan", "\uE721", autoScan, diagnostic),
+            new("hardware", "Nav_Hardware", "\uE88E", interfaces, diagnostic),
+            new("controlunits", "Nav_ControlUnits", "\uE950", vag, diagnostic),
+            new("faultcodes", "Nav_FaultCodes", "\uE7BA", diagnostics, diagnostic),
+            new("livedata", "Nav_LiveData", "\uE9D2", liveData, diagnostic),
+            new("freezeframe", "Nav_FreezeFrame", "\uE8B3", freezeFrame, diagnostic),
+            new("readiness", "Nav_Readiness", "\uE9D5", readiness, diagnostic),
+            new("ecuid", "Nav_EcuId", "\uE8A5", ecuIdentification, diagnostic),
+            new("obdii", "Nav_ObdII", "\uE90F", obdII, diagnostic),
+            new("measuring", "Nav_Measuring", "\uE9D2", null, advanced),
+            new("ecucoding", "Nav_ECUCoding", "\uE943", ecuCoding, advanced, enabled: false),
+            new("adaptations", "Nav_Adaptations", "\uE945", adaptations, advanced, enabled: false),
+            new("basicsettings", "Nav_BasicSettings", "\uE9E9", null, advanced),
+            new("outputtests", "Nav_OutputTests", "\uE768", null, advanced),
+            new("servicefunctions", "Nav_ServiceFunctions", "\uE90F", null, advanced),
+            new("aimechanic", "Nav_AIMechanic", "\uE99A", aiMechanic, intelligence),
+            new("reports", "Nav_Reports", "\uE9F9", reports, intelligence),
+            new("history", "Nav_History", "\uE81C", history, intelligence, enabled: false),
+            new("protocol", "Nav_Protocol", "\uE756", null, system),
+            new("settings", "Nav_Settings", "\uE713", settings, system)
         ];
+
+        foreach (var page in Pages)
+        {
+            page.Group.Register(page);
+        }
+
+        // Planned, unavailable features start collapsed so the available diagnostics fit
+        // without scrolling; every page stays in Pages and stays reachable by command.
+        advanced.IsExpanded = false;
 
         SelectedPage = Pages[0];
         _interfaces.Interfaces.CollectionChanged += (_, _) => UpdateSummaries();
+        _vehicleProfileRegistry.PropertyChanged += (_, _) => UpdateProfile();
+        _interfaces.PropertyChanged += (_, _) => UpdateConnectionStatus();
+        Text.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == "Item[]")
+            {
+                UpdateConnectionSummary();
+            }
+        };
+        _autoScan.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(AutoScanViewModel.LastResult))
+            {
+                _dashboard.ApplyScan(_autoScan.LastResult);
+                _vag.ApplyScan(_autoScan.LastResult);
+            }
+        };
+        UpdateProfile();
+        ConnectionSummary = Text["Shell_SearchingInterfaces"];
         UpdateSummaries();
         ApplyBattery(BatteryGauge.Compute(null));
 
@@ -109,7 +161,24 @@ public sealed partial class MainViewModel : ObservableObject
         // is already open — it never opens one by itself.
         _batteryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _batteryTimer.Tick += async (_, _) => await RefreshBatteryAsync();
-        _batteryTimer.Start();
+        if (!_interfaces.IsQualification)
+        {
+            _batteryTimer.Start();
+        }
+    }
+
+    private void InvalidateDiagnosticResults()
+    {
+        _dashboard.ResetWorkspace();
+        _vag.ApplyScan(null);
+        _autoScan.ResetWorkspace();
+        _diagnostics.ResetWorkspace();
+        if (_workspace?.HasSession == true)
+            _liveData.OnSessionStarted(_workspace.Session!.Id, _workspace.IsSimulated);
+        else
+            _liveData.ResetWorkspace();
+        _aiMechanic.ResetWorkspace();
+        ApplyBattery(BatteryGauge.Compute(null));
     }
 
     public ObservableCollection<NavigationEntry> Pages { get; }
@@ -121,7 +190,7 @@ public sealed partial class MainViewModel : ObservableObject
     private string vehicleSummary = string.Empty;
 
     [ObservableProperty]
-    private string connectionSummary = "Söker gränssnitt…";
+    private string connectionSummary = string.Empty;
 
     [ObservableProperty]
     private string batteryVoltageText = "–";
@@ -135,8 +204,6 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool isSidebarCollapsed = false;
 
-    public string PhaseLabel => "Fas 7 · skrivskyddad";
-
     [RelayCommand]
     private void ToggleSidebar()
     {
@@ -146,7 +213,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Navigate(NavigationEntry? entry)
     {
-        if (entry is not null)
+        if (entry?.IsAvailable == true)
         {
             SelectedPage = entry;
         }
@@ -164,22 +231,49 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     public async Task RefreshBatteryAsync()
     {
-        int? millivolts = null;
-
-        var connectedRow = _interfaces.Interfaces.FirstOrDefault(row => row.IsConnected);
-        if (connectedRow is not null && _sessions is not null)
+        if (_interfaces.IsQualification || _refreshingBattery)
         {
-            try
-            {
-                millivolts = await _sessions.TryReadBatteryMillivoltsAsync(connectedRow.Descriptor.Id);
-            }
-            catch (Exception ex)
-            {
-                Log.Warning(ex, "Kunde inte läsa batterispänning för {InterfaceId}", connectedRow.Descriptor.Id);
-            }
+            return;
         }
 
-        ApplyBattery(BatteryGauge.Compute(millivolts));
+        var work = _workspace?.Capture() ?? default;
+        int? millivolts = null;
+        _refreshingBattery = true;
+        try
+        {
+            if (_sessions is not null)
+            {
+                foreach (var row in _interfaces.Interfaces.Where(row => row.IsConnected).ToArray())
+                {
+                    if (!await _sessions.TryGetSessionIsOpen(row.Descriptor.Id))
+                    {
+                        _interfaces.MarkSessionClosed(row.Descriptor.Id);
+                    }
+                }
+
+                var open = _interfaces.Interfaces.Where(row => row.IsConnected).Take(2).ToArray();
+                if (open.Length == 1)
+                {
+                    var row = open[0];
+                    millivolts = await _sessions.TryReadBatteryMillivoltsAsync(row.Descriptor.Id);
+                    if (!row.IsConnected || !_interfaces.Interfaces.Contains(row)
+                        || _interfaces.Interfaces.Count(candidate => candidate.IsConnected) != 1)
+                    {
+                        millivolts = null;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Kunde inte uppdatera anslutningsstatus och batterispänning");
+        }
+        finally
+        {
+            _refreshingBattery = false;
+        }
+
+        if (work.IsCurrent) ApplyBattery(BatteryGauge.Compute(millivolts));
     }
 
     private void ApplyBattery(BatteryGaugeSnapshot snapshot)
@@ -187,10 +281,20 @@ public sealed partial class MainViewModel : ObservableObject
         BatteryVoltageText = snapshot.VoltageText;
         BatteryFillHeight = snapshot.FillFraction * BatteryFillMaxHeight;
         BatteryState = snapshot.State;
+        OnPropertyChanged(nameof(BatterySourceText));
     }
 
     partial void OnSelectedPageChanged(NavigationEntry? value)
     {
+        if (_interfaces.IsQualification)
+        {
+            if (value?.Key == "hardware")
+            {
+                _ = _interfaces.RefreshAsync();
+            }
+            return;
+        }
+
         // Auto Scan (new dedicated page)
         if (value?.Key == "autoscan")
         {
@@ -202,6 +306,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (value?.Key == "livedata")
         {
             // En gång när sidan visas; pollingen startas manuellt med knappen.
+            _liveData.SetSessionState(HasOpenSession, _workspace?.IsSimulated == true);
             _ = _liveData.RefreshStateAsync();
         }
 
@@ -225,10 +330,9 @@ public sealed partial class MainViewModel : ObservableObject
             _ = _interfaces.RefreshAsync();
         }
 
-        // Control Units (was VAG-katalog)
-        if (value?.Key == "controlunits")
+        if (value?.Key == "readiness")
         {
-            // VAG-katalog initialiseras vid visning om det behövs
+            _ = _readiness.RefreshStateAsync();
         }
 
         // Freeze Frame (Mode 02)
@@ -260,21 +364,23 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void UpdateSummaries()
     {
-        var profile = _vehicleProfileRegistry.SelectedProfile;
-        VehicleSummary = $"{profile.Manufacturer} {profile.Model} · {profile.ModelYear} · {profile.EngineCode}";
+        UpdateConnectionSummary();
+        _dashboard.Apply(_interfaces.Interfaces);
+        ObserveInterfaces();
 
+        // A scan can change which row is connected; repaint the corner gauge right away.
+        _ = RefreshBatteryAsync();
+    }
+
+    private void UpdateConnectionSummary()
+    {
         var total = _interfaces.Interfaces.Count;
         var ready = _interfaces.Interfaces.Count(row => row.Availability is InterfaceAvailability.DriverReady
             or InterfaceAvailability.DevicePresent
             or InterfaceAvailability.Connected);
 
         ConnectionSummary = total == 0
-            ? "Inga gränssnitt hittade"
-            : $"{ready} av {total} gränssnitt redo";
-
-        _dashboard.Apply(_interfaces.Interfaces);
-
-        // A scan can change which row is connected; repaint the corner gauge right away.
-        _ = RefreshBatteryAsync();
+            ? Text["Shell_NoInterfaces"]
+            : Text.GetString("Shell_InterfacesReady", ready, total);
     }
 }

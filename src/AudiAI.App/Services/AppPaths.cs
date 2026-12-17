@@ -11,7 +11,10 @@ public static class AppPaths
 {
     public const string DefaultVcdsLabelsDirectory = @"C:\Ross-Tech\VCDS\Labels";
 
-    public static string RootDirectory { get; } = Path.Combine(
+    public static string RootDirectory { get; } =
+        Environment.GetEnvironmentVariable("DIAGCORE_DATA_DIRECTORY") is { Length: > 0 } directory
+            ? Path.GetFullPath(directory)
+            : Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AudiAIDiagnostic");
 
@@ -53,6 +56,10 @@ public sealed class AppSettings
     public AiProviderSettings Ai { get; set; } = new();
 
     public string? PreferredInterfaceId { get; set; }
+
+    public bool UseLightTheme { get; set; }
+
+    public string UiLanguage { get; set; } = "sv-SE";
 
     /// <summary>Override för VCDS label-katalog. Null = auto-upptäckt standardväg.</summary>
     public string? VcdsLabelsPath { get; set; }

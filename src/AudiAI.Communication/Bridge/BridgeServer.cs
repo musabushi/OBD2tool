@@ -1,5 +1,9 @@
 using System.Text.Json;
+using AudiAI.Communication.ObdII;
 using AudiAI.Core.Bridge;
+using AudiAI.Core.ObdII;
+using AudiAI.Core.Uds;
+using ObdIIMode = AudiAI.Core.ObdII.ObdIIMode;
 
 namespace AudiAI.Communication.Bridge;
 
@@ -15,13 +19,16 @@ public sealed class BridgeServer
     private readonly TextReader _input;
     private readonly TextWriter _output;
     private readonly Action<string>? _log;
+    private readonly ObdQualificationContext _qualificationContext;
 
-    public BridgeServer(IPassThruApi api, TextReader input, TextWriter output, Action<string>? log = null)
+    public BridgeServer(IPassThruApi api, TextReader input, TextWriter output, Action<string>? log = null,
+        ObdQualificationContext? qualificationContext = null)
     {
         _api = api ?? throw new ArgumentNullException(nameof(api));
         _input = input ?? throw new ArgumentNullException(nameof(input));
         _output = output ?? throw new ArgumentNullException(nameof(output));
         _log = log;
+        _qualificationContext = qualificationContext ?? ObdQualificationContext.None;
     }
 
     public string Backend => _api.Name;
@@ -94,7 +101,11 @@ public sealed class BridgeServer
             {
                 BridgeMethods.Ping => Ok(
                     request.Id,
-                    new PingResult(true, BridgeProtocol.Version, _api.Name)),
+                    new PingResult(true, BridgeProtocol.Version, _api.Name)
+                    {
+                        CorrelatesPhysicalIso15765 = _api is J2534.J2534NativeApi or SimulatedPassThru,
+                        IsSimulated = _api is SimulatedPassThru
+                    }),
                 BridgeMethods.Open => HandleOpen(request),
                 BridgeMethods.Close => HandleClose(request),
                 BridgeMethods.Connect => HandleConnect(request),
@@ -189,6 +200,38 @@ public sealed class BridgeServer
             throw new BadRequestException($"obdRequest 'data' is not valid hex: {ex.Message}");
         }
 
+        if (requestBytes.Length == 0)
+        {
+            throw new BadRequestException("obdRequest 'data' decoded to an empty request.");
+        }
+
+        // Scenario restriction enforcement at the bridge boundary - BEFORE native WriteMsgs.
+        // The x86 bridge host does not own the application session GUID; the app-side session
+        // enforces session and responder binding before it forwards a request here.
+        var obdRequest = requestBytes.Length == 1
+            ? new ObdIIRequest(requestBytes[0])
+            : new ObdIIRequest(
+                requestBytes[0],
+                requestBytes[1],
+                requestBytes.Length > 2 ? requestBytes[2..] : Array.Empty<byte>());
+        var authFailure = _qualificationContext.ValidateScenarioAuthorization(obdRequest);
+        if (authFailure is not null)
+        {
+            _log?.Invoke($"Kvalificering: OBD-förfrågan avvisad vid brygggräns - {authFailure.Message}");
+            return Error(request.Id, BridgeErrorCodes.InvalidRequest, authFailure.Message);
+        }
+
+        // Keep the existing app request shapes, including the zero placeholder for Mode 03/07
+        // and the optional frame number for Mode 02.
+        if (requestBytes is not (
+            [ObdIIMode.ShowCurrentData or ObdIIMode.RequestVehicleInformation, _] or
+            [ObdIIMode.ShowFreezeFrameData, _] or [ObdIIMode.ShowFreezeFrameData, _, _] or
+            [ObdIIMode.ShowConfirmedDTCs or ObdIIMode.ShowPendingDTCs] or
+            [ObdIIMode.ShowConfirmedDTCs or ObdIIMode.ShowPendingDTCs, 0]))
+        {
+            throw new BadRequestException("obdRequest requires a supported read-only mode and payload length.");
+        }
+
         var writeStatus = _api.WriteMsgs(parameters.ChannelId, requestBytes);
         _log?.Invoke($"obdRequest: wrote {writeStatus} bytes on channel {parameters.ChannelId}");
 
@@ -203,12 +246,19 @@ public sealed class BridgeServer
 
     /// <summary>
     /// Read-only UDS request/response on a configurable CAN id (default 0x7E0, engine).
-    /// The response is expected on <c>canId + 8</c>. Nothing here can write to an ECU:
-    /// the payload is whatever the caller sends, and the UDS service only encodes read
-    /// services (0x22, 0x19 0x02).
+    /// The response is expected on <c>canId + 8</c>. The bridge only forwards the
+    /// project's supported read services (0x22, 0x19 0x02).
     /// </summary>
     private BridgeResponse HandleUdsRequest(BridgeRequest request)
     {
+        // Qualification enforcement at bridge boundary - UDS rejected during OBD-II qualification
+        if (_qualificationContext.HasQualificationGate)
+        {
+            _log?.Invoke($"Kvalificering: UDS-förfrågan avvisad vid brygggräns - OBD-II-kvalificering är aktiv");
+            return Error(request.Id, BridgeErrorCodes.InvalidRequest,
+                "UDS-trafik är avstängd under kontrollerad OBD-II-kvalificering. Förfrågan skickades inte.");
+        }
+
         var parameters = RequireParams<UdsRequestParams>(request);
 
         if (string.IsNullOrWhiteSpace(parameters.Data))
@@ -224,6 +274,11 @@ public sealed class BridgeServer
         catch (FormatException ex)
         {
             throw new BadRequestException($"udsRequest 'data' is not valid hex: {ex.Message}");
+        }
+
+        if (!UdsProtocol.IsReadOnlyRequest(requestBytes))
+        {
+            throw new BadRequestException("udsRequest requires a supported read-only service and payload length.");
         }
 
         var canId = parameters.CanId ?? 0x7E0;
@@ -255,7 +310,7 @@ public sealed class BridgeServer
     {
         var parameters = RequireParams<BatteryVoltageParams>(request);
         var millivolts = _api.ReadBatteryMillivolts(parameters.DeviceId);
-        return Ok(request.Id, new BatteryVoltageResult(millivolts, millivolts / 1000.0));
+        return Ok(request.Id, new AudiAI.Core.Bridge.BatteryVoltageResult(millivolts, millivolts / 1000.0));
     }
 
     private static T RequireParams<T>(BridgeRequest request) where T : class

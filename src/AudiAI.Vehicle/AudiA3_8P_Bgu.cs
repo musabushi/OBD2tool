@@ -14,6 +14,7 @@ public static class AudiA3_8P_Bgu
     {
         Manufacturer = "Audi",
         Model = "A3 8P",
+        Platform = "PQ35",
         ModelYear = 2007,
         Engine = "1.6 MPI",
         EngineCode = "BGU",

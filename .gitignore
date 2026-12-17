@@ -17,6 +17,31 @@ logs/
 .opencode/
 vas-usb-investigation.txt
 
+# Lokalt testdata: per-sessionskataloger, insamlade loggar och bevis
+# (aldrig VIN, serienummer eller fångad trafik i Git)
+local/
+
 
 # macOS metadata
 ._*
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.key
+secrets.json
+appsettings.Local.json
+appsettings.Secrets.json
+
+# Local AI configuration
+.codex/
+.orca/
+
+# Diagnostic captures
+*.pcap
+*.pcapng
+*.blf
+*.asc

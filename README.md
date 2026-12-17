@@ -1,237 +1,217 @@
-# AUDI AI DIAGNOSTIC
+# DiagCore AI
 
-A Windows workshop application for read-only vehicle diagnostics with an AI-assisted fault
-analysis layer. The first supported vehicle is an **Audi A3 8P, model year 2007, 1.6 MPI (BGU),
-manual transmission**.
+**Unified Windows diagnostic application for Audi, Volkswagen, Seat, Škoda, CUPRA and Volkswagen Commercial Vehicles.**
 
-> **Status: Phase 7 complete; AI-mekaniker med offline regelbaserad analys och valfri AI-formulering (moln eller lokal).**  
-> The application starts, discovers installed diagnostic interfaces, stores its data and can open a
-> diagnostic session on exactly one discovered interface at a time: J2534 through the 32-bit host,
-> VAS 6154 through VW's D-PDU API over USB (with TCP/DoIP as a fallback). Over an open session it can
-> read Mode 01 PIDs,
-> confirmed DTCs and the VIN, show live values in an OBD-II measurement table and on the **Livedata**
-> page with a live chart, and read VIN and DTCs over read-only UDS on the **Diagnostik** page.
-> The **AI-mekaniker** page captures a fresh snapshot and shows ranked hypotheses with evidence and
-> next checks — offline by default, with optional AI rephrasing (OpenAI-compatible endpoint, cloud
-> or local Ollama/LM Studio). Nothing is ever written to the vehicle.
+Read-only vehicle diagnostics with transport-level qualification, Motorsport telemetry visualization, and AI-assisted fault analysis.
+
+> **Status: v0.1.0-dev — Unified development baseline**  
+> Integrated checkpoints: Diagnostics `831a7d8` · Application `b1a127e` · Research `1af7a5d`  
+> Tag: [`v0.1.0-dev`](https://github.com/musabushi/OBD2tool/releases/tag/v0.1.0-dev)
+
+---
 
 ## What works today
 
 | Area | State |
 | --- | --- |
-| WPF shell, dark workshop theme, sidebar navigation | Working |
-| Audi A3 8P / 1.6 MPI BGU vehicle profile with 20 sensor definitions | Working |
-| J2534 discovery across the 64-bit **and** 32-bit registry views | Working |
-| J2534 driver architecture check from the PE header (no DLL is loaded) | Working |
-| VAS 6154 detection through USB / Plug and Play | Working |
-| 32-bit bridge probe: loads a J2534 driver, checks exports, calls `PassThruOpen`/`Close` | Working — the attached adapter answers `STATUS_NOERROR` (no channel, no vehicle traffic) |
-| 32-bit bridge protocol v3: `ping`/`open`/`connect`/`disconnect`/`obdRequest`/`udsRequest`/`batteryVoltage` over JSON lines, with timeout and error mapping | Working against the simulator and the J2534 host |
-| Dual-interface diagnostic sessions, one interface per session (never mixed) | Implemented; J2534 device open verified, VAS 6154 runs over the D-PDU API (awaiting on-car verification) |
-| VAS 6154 over VW's D-PDU API (`PDUAPI_VW.dll`, ISO 22900-2): module select, ISO-TP ComLogicalLink, read-only 0x22 / 0x19 0x02 / OBD 01/02/09 | Implemented and unit-tested with a fake API; module discovery verified against the installed DLL (no vehicle traffic) |
-| Per-interface **Anslut** / **Koppla från** in the interface table, with honest success/error text | Working |
-| Read-only OBD-II: Mode 01 live data, Mode 03 DTCs, Mode 09 VIN | Implemented; awaiting verification on the car |
-| **OBD-II** page: per-sensor buttons, supported-PID scan, measurement table, save to JSON | Working |
-| **Livedata** page: 2 s polling of every catalogue PID, one tile per sensor, ring buffer per sensor | Working (simulator); awaiting the car |
-| Live chart on the Livedata page (LiveCharts2, max 120 points = ~4 min at 2 s) | Working; history only from live readings |
-| Read-only UDS over J2534: `0x22` ReadDataByIdentifier (VIN `0xF190`) and `0x19 0x02` ReadDtcByStatusMask | Implemented and tested against the simulator; ECU addresses/DIDs awaiting on-car verification |
-| **Diagnostik** page: ECU picker (engine/gearbox/ABS), VIN and DTC read buttons, DTC list | Working (simulator); the same read-only UDS path runs over J2534 and the VAS 6154 D-PDU API |
-| SQLite database created by EF Core migration | Working |
-| File logging (`%LOCALAPPDATA%\AudiAIDiagnostic\logs`) | Working |
-| Automated tests | 404 passing (402 + 2 host tests) |
-| VAG-specific diagnostics | VCDS label-läsare i `AudiAI.Vehicle`; sidan **VAG-katalog** i appen (artikelnummer + chassibläddring, skrivskyddat, ingen hårdvara) |
-| AI analysis | **Implemented** (Phase 7) — offline rules (misfire, lean, catalyst, thermostat, EVAP, idle, generic codes), optional AI rephrasing (OpenAI-compatible endpoint, cloud or local), opt-in, VIN never sent |
-| PDF reports, history, localization | **Implemented** (Phase 8) — QuestPDF-rapporter, databas-historik med paginering och `.resx`-lokalisering (`sv`/`en`) |
+| **Transport-level OBD-II qualification** — HW04–HW12 scenario isolation, HW04/HW10 bitmap-only restrictions, session/responder isolation, zero unauthorized native transmission | ✅ Implemented & tested |
+| **Motorsport GUI** — RPM/Coolant/Voltage gauges, theme-aware telemetry graphs (dark/light), provenance-styled live data (simulated vs physical) | ✅ Implemented & tested |
+| **Universal VAG vehicle selection** — 6 profiles (Audi A3 8P BGU/BSE, etc.), VIN/ECU-based identification | ✅ Implemented |
+| **ECU topology** — Logical/physical address distinction, verification states, gateway routing | ✅ Implemented & tested |
+| **VAS 6154 TP2.0** — Identification sequence, ISO-TP ComLogicalLink, proper teardown | ✅ Implemented & tested |
+| **J2534 x86 host** — Self-contained single-file (95.7 MB), 32-bit verified, simulator + offline tests pass | ✅ Implemented & tested |
+| **Offline VAG measuring block decoder** — Reusable, MIT-licensed, 403 lines, 20+ test vectors | ✅ Implemented & tested |
+| **Read-only OBD-II** — Mode 01 live data, Mode 03 DTCs, Mode 09 VIN, PID bitmap discovery | ✅ Implemented |
+| **Read-only UDS** — 0x22 ReadDataByIdentifier, 0x19 0x02 ReadDTCByStatusMask | ✅ Implemented |
+| **AI-assisted fault analysis** — Offline rule engine + optional AI rephrasing (OpenAI-compatible, cloud/local) | ✅ Implemented |
+| **PDF reports, history, localization** — QuestPDF, SQLite/EF Core, Swedish/English `.resx` | ✅ Implemented |
+| **Automated tests** | ✅ **852 passing** (844 unit + 8 x86 host) |
+
+---
 
 ## Safety
 
-This build is strictly read-only. There is no ECU flashing, no immobilizer access, no security
-access bypass, no actuator activation and no undocumented write. Fault codes are never cleared
-automatically. No AI-generated command can reach a vehicle: the AI layer can only analyse data it
-is handed.
+- **Strictly read-only** — no ECU flashing, no immobilizer access, no security access bypass, no actuator activation, no undocumented writes
+- **Fault codes never cleared automatically**
+- **AI layer only analyses data it is handed** — no AI-generated command reaches the vehicle
+- **Transport-level authorization at native send boundaries** — `ObdRequestBoundary` enforces qualification before any traffic
+- **Automatic polling restrictions during qualification** — no unauthorized reads
+- **Stale telemetry rejection** — late results discarded by session-aware buffers
+- **Simulation vs physical provenance** — every measurement tagged (`MeasurementProvenance`)
+
+---
 
 ## Requirements
 
 - Windows 10 version 2004 (build 19041) or later, or Windows 11
-- .NET 10 SDK (this repository is pinned to `10.0.404` in `global.json`)
-- No ODIS installation is required or modified
+- .NET 10 SDK (pinned to `10.0.404` in `global.json`)
+- No ODIS installation required or modified
 
-## Build, run and test
+---
+
+## Quick Start
 
 ```powershell
+# Clone
+git clone https://github.com/musabushi/OBD2tool.git
+cd OBD2tool
+
+# Build & test (Release)
 dotnet restore
 dotnet build AudiAIDiagnostic.sln -c Release
 dotnet test AudiAIDiagnostic.sln -c Release
-dotnet run --project src\AudiAI.App
+
+# Launch (auto-builds missing components, resolves J2534 host)
+.\Launch-DiagCoreAI.ps1
+
+# Or with simulator mode
+.\Launch-DiagCoreAI.ps1 --simulate
 ```
 
-The J2534 session needs the separate 32-bit host. Publish it once (x86 .NET runtime is not
-installed system-wide, so the host is self-contained):
+### Launcher Options
 
-```powershell
-dotnet publish src\AudiAI.J2534Host -c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts\j2534host
-```
+| Flag | Description |
+| --- | --- |
+| `--simulate` | Enable simulator mode (forwarded to app) |
+| `--no-splash` | Disable splash screen (forwarded to app) |
+| `--log-level=Debug` | Set log level (also accepts `--log-level Debug`) |
+| `--qualify-hw04` … `--qualify-hw12` | Qualification scenario flags (forwarded unchanged) |
+| `--qualify-obd2-vas` / `--qualify-obd2-j2534` | Transport qualification (forwarded unchanged) |
 
-During development `J2534HostLocator` finds `artifacts\j2534host` from the repository root; a
-published app looks for the same folder next to `AudiAI.App.exe`.
+The launcher:
+- Resolves `AudiAI.App.exe` and `AudiAI.J2534Host.exe` from the repository
+- Auto-builds missing components in Release
+- Verifies J2534 host is 32-bit (IMAGE_FILE_MACHINE_I386)
+- Sets `AUDIAI_J2534_HOST_EXE` environment variable
 
-The application writes to `%LOCALAPPDATA%\AudiAIDiagnostic`:
+---
 
-- `audi-ai-diagnostic.db` - SQLite database
-- `logs\audi-ai-YYYYMMDD.log` - rolling log
-- `settings.json` - created only when settings are saved
+## Desktop Shortcut
 
-## Interface discovery on the development machine
+A **DiagCore AI** shortcut is created on your Desktop during setup (or run `create_shortcut.ps1` manually).
 
-Discovery is read-only and reports what it actually found. On this machine the 64-bit
-`HKLM\SOFTWARE\PassThruSupport.04.04` key does not exist; all providers live in the 32-bit view:
+---
 
-| Provider | Driver | Architecture | Reported state |
-| --- | --- | --- | --- |
-| Drew Technologies - MongoosePro JLR | `monpj432.dll` 1.1.16.0 | x86 | Incompatible with this 64-bit process |
-| SPX Corporation - SPX-MVCI | `C:\SPX\spxvci32.dll` | x86 | Incompatible with this 64-bit process |
-| DENSO - TIS Techstream VIM | `ComTol32.dll` 13.0.12.0 | x86 | Incompatible with this 64-bit process |
-| VAS 6154 | usbrndis6 (ACTIA I+ME) | USB/RNDIS | Connected: `USB\VID_103A&PID_6154\111111`. Not a J2534 device — opened through VW's D-PDU API (`PDUAPI_VW.dll`) over USB; TCP/DoIP on `192.168.13.69:13400` is only a fallback (port 13400 did not answer on the bench). |
-
-"0 of 4 ready" is therefore the honest result: every installed J2534 driver is 32-bit and cannot
-be loaded into the 64-bit UI process. `AudiAI.Bridge32` is the x86 host for them.
-
-The bridge was published self-contained for `win-x86` and used to probe all three drivers
-(`--probe <dll>`). Each one loaded, exposed the complete documented J2534 export set, and answered
-`PassThruOpen` with `8 ERR_DEVICE_NOT_CONNECTED` — no adapter was physically attached at test
-time. This proves the 32-bit path works; it does **not** prove any vehicle communication.
-Details and the exact vendor messages are in `DEVELOPMENT.md`.
-
-When the MongoosePro JLR adapter was attached, Windows detected it but reported code 39
-(`CM_PROB_DRIVER_FAILED_LOAD`). The cause is not a missing or outdated driver: the current official
-download from Drew Technologies/OPUS IVS ships a byte-identical 2012 `dtmonpro.sys`, and the block
-is the **Windows Driver Policy** added by the 2026 security updates, which no longer trusts drivers
-signed only through the old cross-signing program (`sha1RSA`, 2013). Code Integrity event 3077
-names the driver and policy `{8F9CB695-5D48-48D6-A329-7202B44607E3}`. Memory integrity is not the
-blocker. Details, evidence and the two available remedies are in "Adapter hardware status" in
-`DEVELOPMENT.md`; `tools\WindowsDriverPolicy.ps1` reproduces the diagnosis.
-
-The documented `CiTool --remove-policy` call is refused with `0x80070005` on this build, so the
-enforcement policy was removed manually on 2026-12-07 (with backups). After the restart the adapter
-answers `PassThruOpen` with `STATUS_NOERROR`; whether it can talk to an A3 8P is still unverified.
-See "Manual policy removal" in `DEVELOPMENT.md`.
-
-Note that the installed Drew Technologies adapter is **MongoosePro JLR**, not the VAG variant.
-Whether it can communicate with an A3 8P is unverified and must not be claimed before it is
-tested on the car.
-
-## Repository layout
+## Architecture
 
 ```
 AudiAIDiagnostic.sln
 src/
-  AudiAI.App/            WPF shell, MVVM view models, views, theme, settings
-  AudiAI.Core/           domain models and all transport interfaces (no dependencies)
-  AudiAI.Communication/  read-only J2534/VAS discovery, bridge protocol/client, sessions and UDS
-  AudiAI.Vehicle/        vehicle profiles, sensor catalogue, UDS catalogue, profile validation
-  AudiAI.AI/             AI provider settings, rule-based engine and optional OpenAI-compatible refiner
-  AudiAI.Storage/        EF Core DbContext, entities, migrations
-  AudiAI.Reporting/      QuestPDF diagnostic report generator
-  AudiAI.Bridge32/       x86 helper host: driver probe and bridge protocol server
-  AudiAI.J2534Host/      x86 host for the native J2534 backend used by diagnostic sessions
+  AudiAI.App/              WPF shell, Motorsport MVVM, themes, gauges, graphs
+  AudiAI.Core/             Domain models, transport interfaces, abstractions
+  AudiAI.Communication/    J2534/VAS discovery, sessions, UDS, qualification
+  AudiAI.Vehicle/          VAG profiles, sensor catalogue, measuring block decoder
+  AudiAI.AI/               Rule engine + optional AI rephrasing
+  AudiAI.Storage/          EF Core, SQLite, migrations
+  AudiAI.Reporting/        QuestPDF diagnostic reports
+  AudiAI.Bridge32/         x86 bridge probe & protocol server
+  AudiAI.J2534Host/        x86 self-contained J2534 host (single-file)
 tests/
-  AudiAI.Tests/          xUnit tests for discovery, profiles, storage, view models and sessions
-  AudiAI.J2534HostTests/ opt-in process test for the published 32-bit host
+  AudiAI.Tests/            844 unit tests (qualification, sessions, decoder, UI, VM)
+  AudiAI.J2534HostTests/   8 x86 host tests (simulator + offline)
 tools/
-  WindowsDriverPolicy.ps1  diagnoses (and optionally disables) the 2026 driver-signing policy
-  AudiAI.VwDpduProbe/      read-only D-PDU probe for VW PDUAPI_VW.dll (PDUConstruct/PDUGetModuleIds,
-                           no vehicle traffic; net10.0 console, no project references)
+  LaunchHardwareTest/      14 hardware launch scripts (HW01–HW13)
+  CollectEvidence/         Evidence collection for physical tests
+  VAS-OBD-II-Test/         VAS D-PDU OBD validation tool
 ```
 
-## What is simulated
+### Key Components
 
-Nothing is simulated as if it were real. The only non-live components are clearly labelled
-placeholders:
+| Component | Purpose |
+| --- | --- |
+| `ObdRequestBoundary` | Transport-level gate: enforces qualification before native send |
+| `ObdQualificationPolicy` | HW04–HW12 scenario rules, bitmap-only for HW04/HW10 |
+| `DiagnosticSessionManager` | Session lifecycle, responder isolation, one interface per session |
+| `Vas6154Tp20Session` | TP2.0 identification, ComLogicalLink, proper teardown |
+| `VagMeasuringBlockDecoder` | Offline decoder (MIT), reusable, no vehicle needed |
+| `MeasurementProvenance` | Enum: `Simulated` / `Physical` / `Unknown` on every telemetry point |
 
-- `UnavailableAiMechanicService` returns "not activated in this phase".
-- `UnavailableReportGenerator` returns a failure instead of writing a fake PDF.
-- `SimulatedPassThru` implements the J2534 state machine in memory for the bridge tests and
-  `--bridge --simulate`. It never touches hardware and reports `backend: "simulator"` on `ping`.
-  It answers OBD-II reads and, for the simulated ECUs `0x7E0`/`0x7E1`, read-only UDS (VIN, one
-  DTC, negative responses). An address outside those ECUs stays silent instead of inventing data.
-- The bridge has no method that clears codes, writes data, opens a security session, activates an
-  actuator or starts a routine. `udsRequest` only transports the payload it is given; the app
-  encodes exactly `0x22` and `0x19 0x02` and refuses `0x10`/`0x14`/`0x27`/`0x2E`/`0x31` locally.
+---
 
-## Bridge protocol
+## Interface Discovery
 
-`AudiAI.Bridge32 --bridge --simulate` (and the same simulator inside `AudiAI.J2534Host`) speaks a
-versioned line protocol (one JSON object per line) over stdin/stdout. Version 3 is additive and
-provides `ping`, `open`, `close`, `connect`, `disconnect`, `obdRequest`, `udsRequest` and
-`batteryVoltage`. `udsRequest` takes a hex payload plus optional `canId` (default `0x7E0`) and
-`timeoutMs` (default 1000); the response is read from `canId + 8`. `BridgeClient` in
-`AudiAI.Communication` starts the process, matches responses by id and times out instead of
-hanging. Driver failures keep their documented J2534 status code, and unknown methods are
-rejected, including anything that looks like a vehicle write.
-
-```powershell
-dotnet publish src\AudiAI.Bridge32 -c Release -r win-x86 --self-contained -p:PublishSingleFile=true -o artifacts\bridge32
-'{"v":3,"id":1,"method":"ping"}' | & artifacts\bridge32\AudiAI.Bridge32.exe --bridge --simulate
-```
-
-Read-only UDS over the same transport:
-
-```powershell
-'{"v":3,"id":2,"method":"udsRequest","params":{"channelId":1,"data":"22F190","canId":2016}}'
-```
-
-The simulator is used by the bridge tests and `--bridge --simulate`. The native J2534 backend
-lives in the separate 32-bit `AudiAI.J2534Host --j2534` process, which is what the diagnostic
-session starts; it loads the real driver and performs only read requests (`obdRequest`,
-`udsRequest`, `batteryVoltage`) on an open channel. No protocol method clears codes, writes data,
-starts a security session or activates an actuator. Details in `DEVELOPMENT.md`.
-
-## Diagnostic sessions
-
-`InterfacesViewModel` exposes one **Anslut** button per discovered interface and one **Koppla
-från** button once connected. The session manager opens at most one session per interface and
-binds each session to exactly one transport:
-
-| Interface | Transport | Open step |
+| Transport | Discovery | Connection |
 | --- | --- | --- |
-| J2534 | `BridgeClient` → 32-bit `AudiAI.J2534Host --j2534` → vendor DLL | `PassThruOpen`, then `PassThruClose` on disconnect |
-| VAS 6154 | VW D-PDU API (`PDUAPI_VW.dll`, ISO 22900-2) → USB; TCP/DoIP to `192.168.13.69:13400` as fallback | `PDUConstruct` → `PDUModuleConnect` → `PDUCreateComLogicalLink` → `PDUConnect`, then `Disconnect`/`DestroyComLogicalLink`/`PDUModuleDisconnect`/`PDUDestruct` on close |
+| **J2534** | 32-bit & 64-bit registry views, PE header arch check | `BridgeClient` → `AudiAI.J2534Host --j2534` → vendor DLL |
+| **VAS 6154** | USB/PnP detection, `PDUAPI_VW.dll` (ISO 22900-2) | D-PDU API over USB; TCP/DoIP fallback |
 
-Rules enforced by the code and tests:
+Rules enforced:
+- J2534 and VAS never mixed in one session
+- Nothing connects automatically — user clicks **Anslut**
+- Failed open shows real exception, never false connection
+- Only device open/close and read-only requests
 
-- J2534 and VAS are never mixed in one session; the technology comes from the discovered
-  descriptor and an unknown technology is rejected.
-- Nothing connects automatically at startup. The user clicks **Anslut**.
-- A failed open keeps the row disconnected and shows the real exception text; it never reports a
-  false connection.
-- The USB path for the VAS cable (`OpenUsbAsync` / `WinUsbDevice` / `Vas6154UsbProtocol`) is kept as
-  an experimental fallback when the D-PDU API is unavailable; it remains unverified against physical
-  hardware.
-- Only device/TCP open-close and read-only requests happen. There is no clear-DTC, no write, no
-  security access and no actuator activation. UDS is limited to `0x22` and `0x19 0x02` on both
-  transports; anything else is refused locally before any traffic.
+---
 
-The VAS DoIP port `13400` was not listening when checked on the test bench, so the VAS TCP path
-is implemented and unit-tested against a fake listener but unverified against the cable. The VAS
-6154 is opened through VW's D-PDU API over USB; that path is unit-tested with a fake API and its
-module discovery has been verified against the installed `PDUAPI_VW.dll`, but a read on the car is
-still pending. The
-MongoosePro JLR adapter answers `PassThruOpen` (`STATUS_NOERROR`), but `PassThruConnect` against
-the car has not been run.
+## Simulator
+
+`SimulatedPassThru` implements J2534 state machine in memory for bridge tests and `--simulate`:
+- Reports `backend: "simulator"` on `ping`
+- Answers OBD-II reads and UDS (0x22 VIN, 0x19 0x02 DTCs) for ECUs 0x7E0/0x7E1
+- Addresses outside known ECUs stay silent (no invented data)
+- No clear-codes, writes, security access, or actuator activation
+
+---
 
 ## What remains before on-car claims
 
-The session layer, read-only OBD-II, read-only UDS and the live chart are implemented and tested
-against the simulator. Still unverified on the car:
+| # | Verification |
+| --- | --- |
+| 1 | `PassThruConnect` against car (ignition on, engine off) — JLR variant unverified |
+| 2 | OBD-II reads (VIN, DTCs, supported PIDs, live data) on real A3 8P |
+| 3 | UDS addresses 0x7E0/0x7E1/0x7E2 and DID 0xF190 on car |
+| 4 | VAS 6154 D-PDU API path (module connect + read-only 0x22/0x19 0x02) |
+| 5 | Package published `AudiAI.J2534Host` with deployed app |
 
-1. prove `PassThruConnect` against the car with the ignition on and the engine off — the JLR
-   variant's ability to speak the A3 8P protocol is still unverified;
-2. verify OBD-II reads (VIN, DTCs, supported PIDs, live data) on a real A3 8P;
-3. verify the UDS addresses `0x7E0`/`0x7E1`/`0x7E2` and DID `0xF190` on the car — the catalogue
-   entries are deliberately marked "verifieras mot bilen";
-4. verify the VAS 6154 D-PDU API path with the cable in the car (module connect and a read-only
-   `0x22`/`0x19 0x02` exchange); TCP/DoIP and the experimental USB fallback stay unverified;
-5. package the published `AudiAI.J2534Host` folder with the app (the locator finds it during
-   development, but a clean deployed build still needs the publish step above).
+No ECU write, clear-DTC, security access, coding, or actuator activation exists in this build.
 
-No ECU write, clear-DTC, security access, coding or actuator activation exists in this build. See
-`DEVELOPMENT.md` for the roadmap and its gates.
+---
+
+## Engineering Skills (11)
+
+All skills preserved in `.agents/skills/`:
+- `automotive-library-integration`
+- `automotive-protocol-engineering`
+- `automotive-research`
+- `diagnostic-quality-assurance`
+- `dpdu-api`
+- `ecu-topology-discovery`
+- `elm327-stn-engineering`
+- `j2534-passthru`
+- `vag-diagnostics`
+- `vehicle-identification`
+
+---
+
+## Knowledge Base
+
+| Area | Path |
+| --- | --- |
+| ECU addressing & VAG topology | `docs/knowledge-base/ecu-addressing.md` |
+| J2534 reference & VW D-PDU | `docs/knowledge-base/j2534-reference.md` |
+| KWP2000 / BSE / Simos 7.1 | `docs/knowledge-base/kwp2000-bse-simos71-research.md` |
+| Diagnostic safety & hardware validation | `docs/knowledge-base/diagnostic-safety.md` |
+| Research index | `docs/research/README.md` |
+
+---
+
+## License
+
+MIT for reusable components (measuring block decoder, etc.). See `THIRD-PARTY-NOTICES.md` for attributions.
+
+Application code: proprietary — see `LICENSE` (if present) or contact author.
+
+---
+
+## Roadmap
+
+See [`docs/product/development-roadmap.md`](docs/product/development-roadmap.md) — updated with **v0.1.0-dev milestone**.
+
+---
+
+## Repository Status
+
+- **Default branch**: `master` (tagged `v0.1.0-dev`)
+- **Integration branches preserved locally**: `diagcore-application`, `diagcore-diagnostics`, `diagcore-research`, `integration/master-unified`
+- **Working tree**: Clean
+- **No secrets**: Gitleaks scan clean on integration range

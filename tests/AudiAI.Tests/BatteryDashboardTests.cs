@@ -18,9 +18,40 @@ public sealed class BatteryDashboardTests
     private static ObdIIRequest Pid42Request() =>
         new(ObdIIMode.ShowCurrentData, ObdIIProtocol.ControlModuleVoltagePid);
 
+    private static ObdIIRequest Mode01(byte pid) => new(ObdIIMode.ShowCurrentData, pid);
+
+    private static ObdIIResponse BitmapBlock(byte blockPid, params byte[] pids) =>
+        new(0x41, blockPid, BuildBitmapForBlock(blockPid, pids));
+
+    private static byte[] BuildBitmapForBlock(byte blockPid, byte[] pids)
+    {
+        var bitmap = new byte[4];
+        foreach (var pid in pids)
+        {
+            var blockBase = ObdPidSupport.BlockPidFor(pid);
+            if (blockBase != blockPid) continue; // PID not in this block
+            var index = pid - blockBase - 1;
+            bitmap[index / 8] |= (byte)(0x80 >> (index % 8));
+        }
+        return bitmap;
+    }
+
+    private static FakeClient CreateClient(bool isOpen = true)
+    {
+        var client = new FakeClient { IsOpen = isOpen };
+        // Advertise PID 0x00, 0x20, 0x40 chain for PID 0x42 (block 0x40 covers 0x41-0x60)
+        // Block 0x00 (0x01-0x20) advertises next block 0x20
+        client.Responses[Mode01(0x00)] = BitmapBlock(0x00, 0x20);
+        // Block 0x20 (0x21-0x40) advertises next block 0x40
+        client.Responses[Mode01(0x20)] = BitmapBlock(0x20, 0x40);
+        // Block 0x40 (0x41-0x60) advertises PID 0x42
+        client.Responses[Mode01(0x40)] = BitmapBlock(0x40, 0x42);
+        return client;
+    }
+
     private static DashboardViewModel CreateDashboard(FakeClient client) =>
         new(
-            VehicleProfileRegistry.CreateDefault().SelectedProfile,
+            VehicleProfileRegistry.CreateDefault(),
             new BatteryVoltageService(client));
 
     [Fact]
@@ -37,7 +68,7 @@ public sealed class BatteryDashboardTests
     [Fact]
     public async Task LiveSession_ShowsVoltageAndLiveStatus()
     {
-        var client = new FakeClient { IsOpen = true };
+        var client = CreateClient();
         client.Responses[Pid42Request()] = new ObdIIResponse(0x41, 0x42, [0x31, 0x38]); // 12.6 V
         var dashboard = CreateDashboard(client);
 
@@ -52,7 +83,7 @@ public sealed class BatteryDashboardTests
     [Fact]
     public async Task UnsupportedPid_ShowsNA()
     {
-        var client = new FakeClient { IsOpen = true };
+        var client = CreateClient();
         client.Failures[Pid42Request()] = ObdIIResult.Failed("ECU negative response: mode 0x01, error 0x31.");
         var dashboard = CreateDashboard(client);
 
@@ -66,7 +97,7 @@ public sealed class BatteryDashboardTests
     [Fact]
     public async Task DisconnectedAfterLive_ClearsTheValue_NoStaleReading()
     {
-        var client = new FakeClient { IsOpen = true };
+        var client = CreateClient();
         client.Responses[Pid42Request()] = new ObdIIResponse(0x41, 0x42, [0x38, 0x40]); // 14.4 V
         var dashboard = CreateDashboard(client);
 

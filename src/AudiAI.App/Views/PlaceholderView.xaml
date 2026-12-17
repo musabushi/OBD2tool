@@ -8,7 +8,7 @@
                 HorizontalAlignment="Center"
                 Padding="32">
             <StackPanel>
-                <Border Background="{StaticResource AccentSoftBrush}"
+                <Border Background="{DynamicResource AccentSoftBrush}"
                         CornerRadius="999"
                         Padding="12,5"
                         HorizontalAlignment="Left">
@@ -16,9 +16,9 @@
                 </Border>
 
                 <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" Margin="0,18,0,0" />
-                <TextBlock Text="{Binding Description}" Foreground="{StaticResource TextSecondaryBrush}"
+                <TextBlock Text="{Binding Description}" Foreground="{DynamicResource TextSecondaryBrush}"
                            TextWrapping="Wrap" Margin="0,8,0,0" />
-                <TextBlock Text="{Binding Body}" Foreground="{StaticResource TextSecondaryBrush}"
+                <TextBlock Text="{Binding Body}" Foreground="{DynamicResource TextSecondaryBrush}"
                            TextWrapping="Wrap" Margin="0,16,0,0" FontSize="12" />
             </StackPanel>
         </Border>

@@ -1,5 +1,7 @@
 using System.Text;
+using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
+using AudiAI.AI;
 using AudiAI.Communication.ObdII;
 using AudiAI.Core.Abstractions;
 using AudiAI.Core.Models;
@@ -11,9 +13,13 @@ namespace AudiAI.Tests;
 public sealed class AiMechanicViewModelTests
 {
     private static AiMechanicViewModel Create(
-        FakeSnapshotService snapshot, FakeMechanicService mechanic) =>
-        new(snapshot, mechanic, AudiA3_8P_Bgu.Create(),
-            new AudiAI.AI.AiProviderSettings { Provider = AudiAI.AI.AiProviderKind.None });
+        FakeSnapshotService snapshot, FakeMechanicService mechanic)
+    {
+        var registry = VehicleProfileRegistry.CreateDefault();
+        registry.SelectProfile("audi-a3-8p-2007-bgu");
+        return new AiMechanicViewModel(snapshot, mechanic, registry,
+            new AiProviderSettings { Provider = AiProviderKind.None });
+    }
 
     [Fact]
     public async Task NoSession_CannotAnalyzeAndSendsNothing()
