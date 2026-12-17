@@ -33,6 +33,27 @@
 | ReadDataByLocalIdentifier | Vendor-specific | **BLOCKED** | Service definition + reference response |
 | Input/Output Control | N/A (write) | **BLOCKED** | Out of scope (read-only only) |
 
+## Offline Decoder Milestone (Checkpoint `84999b0`, 17 Dec 2026)
+
+A reusable **offline** measuring block decoder has been implemented with no physical transport dependency.
+
+| Component | Source | Status |
+|-----------|--------|--------|
+| Formula table (167 formulas, IDs 1–181) | `kw1281test` `Blocks/SensorValue.cs` (MIT, Greg Menounos) | **OFFLINE VERIFIED** — unit-tested against upstream test vectors |
+| Group read parsing (echo + 3-byte cells, trailing 0x25 trim) | `kw1281test` `Tester.Kwp2000Diag.ReadKwp2000MeasuringBlock` | **OFFLINE VERIFIED** — unit-tested with synthetic vectors |
+| Label correlation (VCDS .lbl → group/field metadata) | `VagLabelLibrary` + `VagMeasuringBlockDecoder` | **OFFLINE VERIFIED** — unit-tested with temporary label files |
+
+**Upstream pinned:** `gmenounos/kw1281test@1725b4fad9b616c7e8967fe9366d1929b65398ae` (v1.0.15, 2026-12-16, MIT License)
+
+**License notice preserved** in `VagMeasuringBlockDecoder.cs` header and `THIRD-PARTY-NOTICES.md` (to be maintained).
+
+### What the Offline Decoder Does NOT Provide
+- ECU-specific group number → field mapping for BSE/SIMOS71
+- Physical addressing (CAN IDs) for TP2.0 measuring block requests
+- Session prerequisite confirmation (whether `0x10` startDiagnosticSession is required before `0x21` on this variant)
+- Timing parameters (P2/P3/P4) for service 0x21 on TP2.0
+- Negative response handling for BSE/SIMOS71-specific NRCs
+
 ## Key Findings
 
 1. **Transport is TP2.0 over CAN** (protocol 100, `MSP_VW2000LP_on_TP20`), NOT ISO-TP (protocol 2) or functional OBD (protocol 10). The ECU identification uses KWP2000 application layer (`1A 9B`/`5A 9B`) inside TP2.0 transport.
@@ -45,15 +66,18 @@
 
 5. **Measuring blocks (MWB) are vendor-specific** - VAG MWB numbers (e.g., 001, 002, 030) require a mapping table per ECU variant. No public documentation for BSE/SIMOS71.
 
-## Required Evidence for Implementation
+6. **ISO-TP CAN addresses `0x7E0/0x7E8` do NOT apply to VW TP2.0** — TP2.0 negotiates physical request/response IDs dynamically (DestAddr/TesterAddr). Do not assume fixed ISO-TP addressing for KWP2000/TP2.0.
 
-Before any KWP2000 service beyond identification can be implemented, the following must be provided:
+## Required Evidence for Physical Service 0x21 Implementation
 
-1. **Service definition** - Exact KWP2000 SID, request format, positive/negative response format
+Before KWP2000 measuring block read (service 0x21) can be enabled on physical transport:
+
+1. **Service definition** - Exact KWP2000 SID, request format, positive/negative response format for BSE/SIMOS71
 2. **Reference response** - Sanitized byte capture from verified tool (ODIS/VCDS) on BSE/SIMOS71
-3. **Scaling/decoding rules** - For measuring blocks: formula, unit, valid range
-4. **Addressing confirmation** - Physical vs functional addressing for each service
-5. **Timing parameters** - P2/P3/P4 times from MDF or empirical measurement
+3. **ECU-specific group map** - Which group numbers exist and their field positions for this variant
+4. **Addressing confirmation** - Physical vs functional addressing for service 0x21 on TP2.0
+5. **Session prerequisite** - Whether `0x10` startDiagnosticSession is required before `0x21` on this variant (variant-specific; do not generalize)
+6. **Timing parameters** - P2/P3/P4 times from MDF or empirical measurement
 
 ## Current Implementation Status
 
@@ -61,16 +85,18 @@ Before any KWP2000 service beyond identification can be implemented, the followi
 |---------|--------|
 | TP2.0 channel setup + `1A 9B` identification | **IMPLEMENTED & TESTED** |
 | KWP2000 DTC retrieval | **BLOCKED** |
-| KWP2000 Measuring blocks | **BLOCKED** |
+| KWP2000 Measuring blocks (physical) | **BLOCKED** — awaiting service evidence |
+| Offline measuring block decoder | **IMPLEMENTED & TESTED** — `VagMeasuringBlockDecoder` (checkpoint `84999b0`) |
 | KWP2000 VIN read | **BLOCKED** |
 | KWP2000 Freeze Frame | **BLOCKED** |
 
 ## Next Steps
 
 1. Obtain VCDS/ODIS reference logs for DTC read (`18`/`58`?) and measuring blocks on BSE/SIMOS71
-2. Document exact request/response byte sequences
-3. Implement only services with complete evidence
+2. Document exact request/response byte sequences for service 0x21
+3. Map ECU-specific measuring block groups for BSE/SIMOS71
 4. Keep all undocumented operations blocked per diagnostic-safety.md
+5. Do not enable physical 0x21 transmission until all evidence items above are satisfied
 
 ## References
 
@@ -79,3 +105,4 @@ Before any KWP2000 service beyond identification can be implemented, the followi
 - [ACTIA IME TP2.0 example] - `1A 9B`/`5A 9B` for different ECU
 - [ISO 14230-3] - KWP2000 application layer standard (reference only)
 - [Diagnostiksäkerhet](../diagnostic-safety.md) - Project safety rules
+- [kw1281test upstream] - https://github.com/gmenounos/kw1281test (MIT, commit 1725b4fa)

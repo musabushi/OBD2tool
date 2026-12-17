@@ -29,6 +29,27 @@
 | VIN-avläsning | Okänd (UDS `0x22 F190` ej bekräftad på KWP) | — | 🚫 **BLOCKERAD** | Ingen tjänstdefinition + referenssvar |
 | ECU HW/SW Version | Del av `1A 9B` svar | 48 byte i svar | ⚠️ **DELVis** | Full parsing av `5A 9B` nyttolast krävs |
 
+## Offline Decoder Milestone (Checkpoint `84999b0`, 17 Dec 2026)
+
+En återanvändbar **offline** mätblock-avkodare har implementerats utan fysisk transportberoende.
+
+| Komponent | Källa | Status |
+|-----------|-------|--------|
+| Formeltabell (167 formler, ID 1–181) | `kw1281test` `Blocks/SensorValue.cs` (MIT, Greg Menounos) | **OFFLINE VERIFIERAD** — enhetstestade mot upstream testvektorer |
+| Gruppavläsning (eko + 3-byte celler, trailing 0x25 trim) | `kw1281test` `Tester.Kwp2000Diag.ReadKwp2000MeasuringBlock` | **OFFLINE VERIFIERAD** — enhetstestade med syntetiska vektorer |
+| Etikettkorrelation (VCDS .lbl → grupp/fält metadata) | `VagLabelLibrary` + `VagMeasuringBlockDecoder` | **OFFLINE VERIFIERAD** — enhetstestade med temporära label-filer |
+
+**Upstream pinnad:** `gmenounos/kw1281test@1725b4fad9b616c7e8967fe9366d1929b65398ae` (v1.0.15, 2026-12-16, MIT-licens)
+
+**Licensmeddelande bevarat** i `VagMeasuringBlockDecoder.cs` header.
+
+### Vad den Offline Avkodaren INTE Ger
+- ECU-specifik gruppnummer → fält-mappning för BSE/SIMOS71
+- Fysisk adressering (CAN-ID) för TP2.0 mätblockbegäran
+- Sessionskrav bekräftelse (om `0x10` startDiagnosticSession krävs före `0x21` på denna variant)
+- Tidsparametrar (P2/P3/P4) för tjänst 0x21 på TP2.0
+- Negativt svar-hantering för BSE/SIMOS71-specifika NRC:er
+
 ## Referens från ODIS Service 26.0.1 den 13 december 2026
 
 **Verifierad i ODIS på testfordonet Audi A3 8P.** Den befintliga sessionsloggen `engine.log` med roterade delar visade VAS6154A över USB med Volkswagens D-PDU API. Vid 15.04.39 fick ODIS inget svar på Tester Present för motorns UDS-länk. Därefter gick `LL_EnginContrModul1KWP2000CAN20` till COMMUNICATION och ODIS registrerade flera lyckade svar. I statusöversikten hade 17 olika länkar med suffixet `KWP2000CAN20` status IDENTIFIED. Där ingick motorstyrdonet (diagnosadress 01, `Simos_EU_IV`) och gateway (19). Adresserna i översikten är logiska diagnosadresser.

@@ -16,6 +16,9 @@ internal static class Invariant
 /// (MIT License, Copyright © 2021-2026 Greg Menounos, pinned at 1725b4fad9b616c7e8967fe9366d1929b65398ae v1.0.15).
 /// This is a standalone offline decoder with no transport dependencies.
 /// </summary>
+/// <remarks>
+/// Third-party notices: see <c>THIRD-PARTY-NOTICES.md</c> in the repository root.
+/// </remarks>
 public sealed class VagMeasuringBlockDecoder
 {
     /// <summary>
