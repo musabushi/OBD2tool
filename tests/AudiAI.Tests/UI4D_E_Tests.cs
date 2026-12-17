@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Collections.Generic;
 using AudiAI.App.Controls;
 using AudiAI.App.Services;
 using AudiAI.App.ViewModels;
@@ -284,7 +285,8 @@ public sealed class UI4D_E_Tests
     [InlineData(3001, true)]
     public void GapThreshold_IsStrictAndReachesChart(int milliseconds, bool gap)
     {
-        var (vm, _) = CreateLive();
+        var rpm = ObdSensorCatalogue.Create().Single(s => s.Key == "engine.rpm");
+        var (vm, _) = CreateLive([rpm]);
         var tile = Assert.Single(vm.Tiles);
         var series = new TelemetrySeriesViewModel(tile.Key, tile.DisplayName, tile.Unit);
         series.AddPoint(new(DateTimeOffset.UnixEpoch, 1, MeasurementProvenance.Simulated, Guid.Empty));
@@ -303,15 +305,24 @@ public sealed class UI4D_E_Tests
     [Fact]
     public async Task Replacement_ClearsPausedTelemetryAndAcceptsFirstReadingOfNewSession()
     {
-        var (vm, _) = CreateLive();
+        var rpm = ObdSensorCatalogue.Create().Single(s => s.Key == "engine.rpm");
+        var (vm, client) = CreateLive([rpm]);
         var first = Guid.NewGuid();
+        client.SessionId = first;
         vm.OnSessionStarted(first, true);
         await vm.RefreshAsync();
+
+        // Debug: check tile status
+        var tile = Assert.Single(vm.Tiles);
+        Assert.Equal(ReadingStatus.Live, tile.Status);
+        Assert.NotNull(tile.NumericValue);
+
         var series = Assert.Single(vm.SeriesBySensor).Value;
         Assert.Equal(first, Assert.Single(series.Points.ToList())!.SessionId);
         Assert.Equal(MeasurementProvenance.Simulated, series.CurrentProvenance);
         vm.ToggleChartPauseCommand.Execute(null);
         var replacement = Guid.NewGuid();
+        client.SessionId = replacement;
         vm.OnSessionStarted(replacement, false);
         Assert.False(vm.IsChartPaused);
         Assert.Empty(vm.ChartSeries);
@@ -334,14 +345,21 @@ public sealed class UI4D_E_Tests
     [Fact]
     public async Task InFlightRefresh_ReplacementRejectsOldReadingBeforeTileOrHistoryUpdate()
     {
+        var rpm = ObdSensorCatalogue.Create().Single(s => s.Key == "engine.rpm");
         var pending = new TaskCompletionSource<ObdIIResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (vm, client) = CreateLive(pending.Task);
-        vm.OnSessionStarted(Guid.NewGuid(), true);
+        var (vm, client) = CreateLive([rpm]);
+        client.AsyncResponses[Mode01(0x0C)] = pending.Task;
+        var session1 = Guid.NewGuid();
+        client.SessionId = session1;
+        vm.OnSessionStarted(session1, true);
         var read = vm.RefreshAsync();
         Assert.False(read.IsCompleted);
-        VerifyOneRead(client);
-        vm.OnSessionStarted(Guid.NewGuid(), false);
-        pending.SetResult(Response());
+        // Two requests are in flight: bitmap block 0x00 (immediate) and PID 0x0C (pending)
+        Assert.Equal(2, client.SendCalls);
+        var session2 = Guid.NewGuid();
+        client.SessionId = session2;
+        vm.OnSessionStarted(session2, false);
+        pending.SetResult(RpmResponse());
         await read;
         Assert.False(vm.Tiles[0].HasValue);
         Assert.Null(vm.Tiles[0].NumericValue);
@@ -377,17 +395,19 @@ public sealed class UI4D_E_Tests
     [Fact]
     public async Task SwitchingEveryPresentationMode_KeepsSelectionAndDoesNotTriggerAnotherRead()
     {
-        var (vm, client) = CreateLive();
+        var rpm = ObdSensorCatalogue.Create().Single(s => s.Key == "engine.rpm");
+        var (vm, client) = CreateLive([rpm]);
         await vm.StartPollingAsync();
         try
         {
             var selected = Assert.Single(vm.Tiles);
+            var initialCalls = client.SendCalls;
             foreach (var mode in Enum.GetValues<LiveDataPresentationMode>())
             {
                 vm.PresentationMode = mode;
                 Assert.Same(selected, vm.SelectedTile);
                 Assert.True(vm.IsPolling);
-                VerifyOneRead(client);
+                Assert.Equal(initialCalls, client.SendCalls);
             }
         }
         finally
@@ -407,18 +427,85 @@ public sealed class UI4D_E_Tests
     }
 
     // Same RPM vector as LiveDataViewModelTests. These are in-memory clients only.
-    private static ObdIIResult Response() => ObdIIResult.Ok(new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B]));
-
-    private static (LiveDataViewModel, Mock<IOBDIIClient>) CreateLive(Task<ObdIIResult>? pending = null)
+    private static ObdIIResponse BitmapBlock(byte blockPid, params byte[] pids)
     {
-        var client = new Mock<IOBDIIClient>();
-        client.SetupGet(c => c.IsOpen).Returns(true);
-        client.Setup(c => c.SendRequestAsync(It.IsAny<ObdIIRequest>(), It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()))
-            .Returns(pending ?? Task.FromResult(Response()));
-        var rpm = ObdSensorCatalogue.Create().Single(s => s.Key == "engine.rpm");
-        return (new LiveDataViewModel(new LiveDataService(client.Object), [rpm]), client);
+        var bitmap = new byte[4];
+        foreach (var pid in pids)
+        {
+            var blockBase = ObdPidSupport.BlockPidFor(pid);
+            if (blockBase != blockPid) continue;
+            var index = pid - blockBase - 1;
+            bitmap[index / 8] |= (byte)(0x80 >> (index % 8));
+        }
+        return new ObdIIResponse(0x41, blockPid, bitmap);
     }
 
-    private static void VerifyOneRead(Mock<IOBDIIClient> client) =>
-        client.Verify(c => c.SendRequestAsync(It.IsAny<ObdIIRequest>(), It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()), Times.Once);
+    private sealed class FakeObdClient : IOBDIIClient, IObdSessionContext
+    {
+        public Dictionary<ObdIIRequest, ObdIIResponse> Responses { get; } = new();
+        public Dictionary<ObdIIRequest, ObdIIResult> Failures { get; } = new();
+        public Dictionary<ObdIIRequest, Task<ObdIIResult>> AsyncResponses { get; } = new();
+        public bool IsOpen { get; set; }
+        public Guid? SessionId { get; set; }
+        public int SendCalls { get; private set; }
+
+        public Task OpenAsync(CancellationToken cancellationToken = default)
+        {
+            IsOpen = true;
+            return Task.CompletedTask;
+        }
+
+        public Task CloseAsync(CancellationToken cancellationToken = default)
+        {
+            IsOpen = false;
+            SessionId = null;
+            return Task.CompletedTask;
+        }
+
+        public Task<ObdIIResult> SendRequestAsync(
+            ObdIIRequest request, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+        {
+            SendCalls++;
+            if (AsyncResponses.TryGetValue(request, out var asyncResponse))
+            {
+                return asyncResponse;
+            }
+            if (Failures.TryGetValue(request, out var failure))
+            {
+                return Task.FromResult(failure);
+            }
+
+            return Responses.TryGetValue(request, out var response)
+                ? Task.FromResult(ObdIIResult.Ok(response))
+                : Task.FromResult(ObdIIResult.Failed("No simulated response."));
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private static (LiveDataViewModel vm, FakeObdClient client) CreateLive(IReadOnlyList<SensorDefinition> sensors, bool open = true)
+    {
+        var client = new FakeObdClient { IsOpen = open };
+        // Advertise PID 0x00 support for all tested PIDs in block 0x00 (0x01-0x20)
+        var allPids = sensors.Where(s => s.ObdPid is >= 0x01 and <= 0x20).Select(s => (byte)s.ObdPid!.Value).ToArray();
+        if (allPids.Length > 0)
+        {
+            client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, 0x00)] = BitmapBlock(0x00, allPids);
+        }
+        // Set up default live responses for all sensors (can be overridden by tests)
+        foreach (var sensor in sensors.Where(s => s.ObdPid is not null))
+        {
+            var pid = (byte)sensor.ObdPid!.Value;
+            client.Responses[new ObdIIRequest(ObdIIMode.ShowCurrentData, pid)] = new ObdIIResponse(0x41, pid, [0x0B, 0x2B]);
+        }
+        var vm = new LiveDataViewModel(new LiveDataService(client), sensors);
+        return (vm, client);
+    }
+
+    private static ObdIIRequest Mode01(byte pid) => new(ObdIIMode.ShowCurrentData, pid);
+
+    private static ObdIIResult RpmResponse() => ObdIIResult.Ok(new ObdIIResponse(0x41, 0x0C, [0x0B, 0x2B]));
+
+    private static void VerifyOneRead(FakeObdClient client) =>
+        Assert.Equal(1, client.SendCalls);
 }
